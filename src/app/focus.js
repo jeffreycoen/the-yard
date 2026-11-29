@@ -34,7 +34,7 @@ function focusOpen() {
 // with its chance to hit and its health. A reticle starts at a random point; the aim stick (or the mouse) steers it and it sways as his hold does; FIRE shoots
 // along the line under it. The panel's size, grid and reticle speed are my choices.
 const MG = { rate: 0.12, gw: 48, gh: 72, cw: 160, ch: 240, sp: 200, upd: 200 };
-const FSLOW = 0.12; // shots fired from FOCUS play at this rate until their rounds land: the same as the panel itself (0.2 before version 65)
+const FSLOW = 1; // shots fired from FOCUS play at normal speed (version 71: the slow motion looked laggy; it was 0.12 from version 65, 0.2 before)
 const MGP = [
   null,
   ['head', 'head'],
