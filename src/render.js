@@ -1,32 +1,11 @@
 // ===== render.js : raw WebGL2 renderer. One instanced draw for the whole scene. =====
 // Instance record (16 floats): pos + shape | quat xyzw | half extents + alpha | color + material
 (function (G) {
-  'use strict';
-  const MAXL = 18;
-  // materials
-  const MAT = {
-    PLAIN: 0,
-    GROUND: 1,
-    WALL: 2,
-    CRATE: 3,
-    HOLLOW: 4,
-    DRUM: 5,
-    CONT: 6,
-    FENCE: 7,
-    ROCK: 8,
-    METAL: 9,
-    CLOTH: 10,
-    EMIS: 11,
-    HAZARD: 12,
-    GHOST: 13,
-    FLOOR: 14,
-    MAST: 15,
-    CARD: 16,
-    GEAR: 17,
-    SKIN: 18,
-    CAMO: 19,
-  };
-  const VS = `#version 300 es
+'use strict';
+const MAXL = 18;
+// materials
+const MAT = { PLAIN: 0, GROUND: 1, WALL: 2, CRATE: 3, HOLLOW: 4, DRUM: 5, CONT: 6, FENCE: 7, ROCK: 8, METAL: 9, CLOTH: 10, EMIS: 11, HAZARD: 12, GHOST: 13, FLOOR: 14, MAST: 15, CARD: 16, GEAR: 17, SKIN: 18, CAMO: 19 };
+const VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 nrm;
 layout(location=2) in vec4 i0; layout(location=3) in vec4 i1; layout(location=4) in vec4 i2; layout(location=5) in vec4 i3;
 uniform mat4 uVP; uniform mat4 uLVP; uniform float uShadow;
@@ -50,7 +29,7 @@ void main(){
   gl_Position = uVP * vec4(w, 1.0);
   if (uShadow > 0.5 && (abs(i3.w - 7.0) < 0.5 || abs(i3.w - 11.0) < 0.5 || abs(i3.w - 13.0) < 0.5 || abs(i3.w - 14.0) < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
-  const FS = `#version 300 es
+const FS = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
 in vec3 vN; in vec3 vW; in vec4 vL; in vec4 vC; in float vF; in vec3 vLoc; in vec3 vLN; in vec3 vS;
 uniform sampler2DShadow uSh; uniform vec3 uLD; uniform float uFlat; uniform vec4 uFlatC;
@@ -196,521 +175,195 @@ void main(){
   col = 1.0 - exp(-col * 1.55);
   o = vec4(col, 1.0);
 }`;
-  const SHFS = `#version 300 es
+const SHFS = `#version 300 es
 precision mediump float; out vec4 o; void main(){ o = vec4(1.0); }`;
-  const LVS = `#version 300 es
+const LVS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec4 c; uniform mat4 uVP; out vec4 vc; void main(){ vc = c; gl_Position = uVP * vec4(p, 1.0); gl_PointSize = 5.0; }`;
-  const LFS = `#version 300 es
+const LFS = `#version 300 es
 precision mediump float; in vec4 vc; out vec4 o; void main(){ o = vc; }`;
-  const PVS = `#version 300 es
+const PVS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec4 c; layout(location=2) in float sz; uniform mat4 uVP; uniform float uPx; out vec4 vc;
 void main(){ vc = c; gl_Position = uVP * vec4(p, 1.0); gl_PointSize = max(1.5, sz * uPx); }`;
-  const PFS = `#version 300 es
+const PFS = `#version 300 es
 precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.12, d); o = vec4(vc.rgb, vc.a * a); }`;
 
-  function compile(gl, vs, fs) {
-    const p = gl.createProgram();
-    for (const [t, s] of [
-      [gl.VERTEX_SHADER, vs],
-      [gl.FRAGMENT_SHADER, fs],
-    ]) {
-      const sh = gl.createShader(t);
-      gl.shaderSource(sh, s);
-      gl.compileShader(sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(sh));
-      gl.attachShader(p, sh);
-    }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
-    return p;
+function compile(gl, vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
   }
-  function cubeMesh(N) {
-    const pos = [],
-      nrm = [],
-      idx = [];
-    const faces = [
-      [0, 1, 2, 1],
-      [0, 1, 2, -1],
-      [1, 2, 0, 1],
-      [1, 2, 0, -1],
-      [2, 0, 1, 1],
-      [2, 0, 1, -1],
-    ];
-    for (const [a, b, c, s] of faces) {
-      const base = pos.length / 3;
-      for (let j = 0; j <= N; j++)
-        for (let i = 0; i <= N; i++) {
-          const v = [0, 0, 0];
-          v[a] = s;
-          v[b] = ((i / N) * 2 - 1) * s;
-          v[c] = (j / N) * 2 - 1;
-          pos.push(v[0], v[1], v[2]);
-          const n = [0, 0, 0];
-          n[a] = s;
-          nrm.push(n[0], n[1], n[2]);
-        }
-      for (let j = 0; j < N; j++)
-        for (let i = 0; i < N; i++) {
-          const k = base + j * (N + 1) + i;
-          idx.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1);
-        }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
+  return p;
+}
+function cubeMesh(N) {
+  const pos = [], nrm = [], idx = [];
+  const faces = [[0, 1, 2, 1], [0, 1, 2, -1], [1, 2, 0, 1], [1, 2, 0, -1], [2, 0, 1, 1], [2, 0, 1, -1]];
+  for (const [a, b, c, s] of faces) {
+    const base = pos.length / 3;
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const v = [0, 0, 0]; v[a] = s; v[b] = (i / N * 2 - 1) * s; v[c] = j / N * 2 - 1;
+      pos.push(v[0], v[1], v[2]); const n = [0, 0, 0]; n[a] = s; nrm.push(n[0], n[1], n[2]);
     }
-    return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), idx: new Uint16Array(idx) };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = base + j * (N + 1) + i; idx.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1);
+    }
   }
-  const CAP = 4096;
-  function Renderer(canvas) {
-    const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true, stencil: true });
-    if (!gl) throw new Error('WebGL2 is not available on this device.');
-    this.gl = gl;
-    this.canvas = canvas;
-    this.prog = compile(gl, VS, FS);
-    this.shProg = compile(gl, VS, SHFS);
-    this.lProg = compile(gl, LVS, LFS);
-    this.pProg = compile(gl, PVS, PFS);
-    this.U = {};
-    for (const n of ['uVP', 'uLVP', 'uShadow', 'uSh', 'uLD', 'uFlat', 'uFlatC', 'uLP', 'uLC', 'uRes', 'uMap'])
-      this.U[n] = gl.getUniformLocation(this.prog, n);
-    this.SU = {
-      uVP: gl.getUniformLocation(this.shProg, 'uVP'),
-      uLVP: gl.getUniformLocation(this.shProg, 'uLVP'),
-      uShadow: gl.getUniformLocation(this.shProg, 'uShadow'),
-    };
-    const m = cubeMesh(5);
-    this.nIdx = m.idx.length;
-    this.vao = gl.createVertexArray();
-    gl.bindVertexArray(this.vao);
-    const vb = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-    gl.bufferData(gl.ARRAY_BUFFER, m.pos, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-    const nb = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, nb);
-    gl.bufferData(gl.ARRAY_BUFFER, m.nrm, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
-    const ib = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
-    this.inst = new Float32Array(CAP * 16);
-    this.ibuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.ibuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.inst.byteLength, gl.DYNAMIC_DRAW);
-    for (let k = 0; k < 4; k++) {
-      gl.enableVertexAttribArray(2 + k);
-      gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 64, k * 16);
-      gl.vertexAttribDivisor(2 + k, 1);
-    }
-    gl.bindVertexArray(null);
-    // overlay lines/triangles
-    this.lvao = gl.createVertexArray();
-    gl.bindVertexArray(this.lvao);
-    this.lbuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.lbuf);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
-    gl.bindVertexArray(null);
-    // particles: pos, color, size
-    this.pvao = gl.createVertexArray();
-    gl.bindVertexArray(this.pvao);
-    this.pbuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.pbuf);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 12);
-    gl.enableVertexAttribArray(2);
-    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 32, 28);
-    gl.bindVertexArray(null);
-    // shadow map
-    this.shSize = 2048;
-    this.shTex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.shTex);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, this.shSize, this.shSize);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    this.shFbo = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shTex, 0);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const ld = [-0.42, -0.66, 0.5];
-    const l = Math.hypot(...ld);
-    this.ld = ld.map((v) => v / l);
-    this.lvp = lightMatrix(this.ld);
-    this.vp = new Float32Array(16);
-    this.draws = 0;
-    this.n = 0;
-    this.nOps = 0;
-    this.nGhost = 0;
-    this.ghostStart = 0;
-    this.lp = new Float32Array(MAXL * 4);
-    this.lc = new Float32Array(MAXL * 3);
-    this.nLights = 0;
-    this.map = [26, 32];
+  return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), idx: new Uint16Array(idx) };
+}
+const CAP = 4096;
+function Renderer(canvas) {
+  const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true, stencil: true });
+  if (!gl) throw new Error('WebGL2 is not available on this device.');
+  this.gl = gl; this.canvas = canvas;
+  this.prog = compile(gl, VS, FS); this.shProg = compile(gl, VS, SHFS); this.lProg = compile(gl, LVS, LFS); this.pProg = compile(gl, PVS, PFS);
+  this.U = {}; for (const n of ['uVP', 'uLVP', 'uShadow', 'uSh', 'uLD', 'uFlat', 'uFlatC', 'uLP', 'uLC', 'uRes', 'uMap']) this.U[n] = gl.getUniformLocation(this.prog, n);
+  this.SU = { uVP: gl.getUniformLocation(this.shProg, 'uVP'), uLVP: gl.getUniformLocation(this.shProg, 'uLVP'), uShadow: gl.getUniformLocation(this.shProg, 'uShadow') };
+  const m = cubeMesh(5); this.nIdx = m.idx.length;
+  this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao);
+  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, m.pos, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, m.nrm, gl.STATIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+  this.inst = new Float32Array(CAP * 16); this.ibuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.ibuf); gl.bufferData(gl.ARRAY_BUFFER, this.inst.byteLength, gl.DYNAMIC_DRAW);
+  for (let k = 0; k < 4; k++) { gl.enableVertexAttribArray(2 + k); gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 64, k * 16); gl.vertexAttribDivisor(2 + k, 1); }
+  gl.bindVertexArray(null);
+  // overlay lines/triangles
+  this.lvao = gl.createVertexArray(); gl.bindVertexArray(this.lvao); this.lbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.lbuf);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+  gl.bindVertexArray(null);
+  // particles: pos, color, size
+  this.pvao = gl.createVertexArray(); gl.bindVertexArray(this.pvao); this.pbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pbuf);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 32, 28);
+  gl.bindVertexArray(null);
+  // shadow map
+  this.shSize = 2048; this.shTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.shTex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, this.shSize, this.shSize);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  this.shFbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shTex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const ld = [-0.42, -0.66, 0.5]; const l = Math.hypot(...ld); this.ld = ld.map((v) => v / l);
+  this.lvp = lightMatrix(this.ld);
+  this.vp = new Float32Array(16); this.draws = 0; this.n = 0; this.nOps = 0; this.nGhost = 0; this.ghostStart = 0;
+  this.lp = new Float32Array(MAXL * 4); this.lc = new Float32Array(MAXL * 3); this.nLights = 0; this.map = [26, 32];
+}
+function lightMatrix(d) {
+  const b = [-d[0], -d[1], -d[2]]; let r = [b[2], 0, -b[0]]; const rl = Math.hypot(...r); r = r.map((v) => v / rl);
+  const u = [b[1] * r[2] - b[2] * r[1], b[2] * r[0] - b[0] * r[2], b[0] * r[1] - b[1] * r[0]];
+  const s = 1 / 44, sz = -1 / 90; const out = new Float32Array(16);
+  out[0] = r[0] * s; out[4] = r[1] * s; out[8] = r[2] * s; out[12] = 0;
+  out[1] = u[0] * s; out[5] = u[1] * s; out[9] = u[2] * s; out[13] = 0;
+  out[2] = b[0] * sz; out[6] = b[1] * sz; out[10] = b[2] * sz; out[14] = 0;
+  out[15] = 1; return out;
+}
+// ---- instance list ----
+Renderer.prototype.begin = function () { this.n = 0; this.nOps = 0; this.nGhost = 0; this.ghostStart = 0; this.nLights = 0; };
+// shape: 0 box, 1 ellipsoid, 2 rounded box, 3 + t round limb along y whose lower end is narrower by t (0 to 0.9). q is x,y,z,w.
+Renderer.prototype.push = function (x, y, z, qx, qy, qz, qw, sx, sy, sz, shape, r, g, b, mat, alpha) {
+  if (this.n >= CAP) return; const k = this.n * 16, a = this.inst;
+  a[k] = x; a[k + 1] = y; a[k + 2] = z; a[k + 3] = shape;
+  a[k + 4] = qx; a[k + 5] = qy; a[k + 6] = qz; a[k + 7] = qw;
+  a[k + 8] = sx; a[k + 9] = sy; a[k + 10] = sz; a[k + 11] = alpha === undefined ? 1 : alpha;
+  a[k + 12] = r; a[k + 13] = g; a[k + 14] = b; a[k + 15] = mat;
+  this.n++;
+};
+Renderer.prototype.light = function (x, y, z, radius, r, g, b) {
+  if (this.nLights >= MAXL) return; const k = this.nLights;
+  this.lp[k * 4] = x; this.lp[k * 4 + 1] = y; this.lp[k * 4 + 2] = z; this.lp[k * 4 + 3] = radius;
+  this.lc[k * 3] = r; this.lc[k * 3 + 1] = g; this.lc[k * 3 + 2] = b; this.nLights++;
+};
+Renderer.prototype.draw = function (cam, ov, parts) {
+  const gl = this.gl, U = this.U; this.draws = 0;
+  const W = this.canvas.width, H = this.canvas.height;
+  cam.viewProj(this.vp);
+  const nSolid = this.nGhost > 0 ? this.ghostStart : this.n;
+  for (let k = this.nLights; k < MAXL; k++) this.lp[k * 4 + 3] = 0;
+  gl.bindBuffer(gl.ARRAY_BUFFER, this.ibuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, this.n * 16);
+  // shadow pass
+  gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFbo); gl.viewport(0, 0, this.shSize, this.shSize);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.colorMask(false, false, false, false);
+  gl.useProgram(this.shProg); gl.uniformMatrix4fv(this.SU.uVP, false, this.lvp); gl.uniformMatrix4fv(this.SU.uLVP, false, this.lvp); gl.uniform1f(this.SU.uShadow, 1);
+  gl.bindVertexArray(this.vao); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+  gl.drawElementsInstanced(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_SHORT, 0, nSolid); this.draws++;
+  gl.colorMask(true, true, true, true); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  // main pass
+  gl.viewport(0, 0, W, H); gl.clearColor(0.02, 0.04, 0.07, 1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+  gl.useProgram(this.prog);
+  gl.uniformMatrix4fv(U.uVP, false, this.vp); gl.uniformMatrix4fv(U.uLVP, false, this.lvp); gl.uniform3fv(U.uLD, this.ld); gl.uniform1f(U.uFlat, 0); gl.uniform1f(U.uShadow, 0);
+  gl.uniform4fv(U.uLP, this.lp); gl.uniform3fv(U.uLC, this.lc); gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uMap, this.map[0], this.map[1]);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.shTex); gl.uniform1i(U.uSh, 0);
+  // everything but the operative first, then the operative marking the stencil where it is visible
+  this.range(this.nOps, nSolid - this.nOps);
+  if (this.nOps > 0) { gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.ALWAYS, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); this.range(0, this.nOps); gl.disable(gl.STENCIL_TEST); }
+  // ground overlays (cones, rings)
+  if (ov) this.drawOverlay(ov);
+  // silhouette: the operative behind things
+  if (this.nOps > 0) {
+    gl.useProgram(this.prog); gl.uniform1f(U.uFlat, 1); gl.uniform4f(U.uFlatC, 0.3, 0.9, 1.0, 0.5);
+    gl.depthFunc(gl.GREATER); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.NOTEQUAL, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+    gl.bindVertexArray(this.vao); this.range(0, this.nOps); gl.disable(gl.STENCIL_TEST);
+    gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(U.uFlat, 0);
   }
-  function lightMatrix(d) {
-    const b = [-d[0], -d[1], -d[2]];
-    let r = [b[2], 0, -b[0]];
-    const rl = Math.hypot(...r);
-    r = r.map((v) => v / rl);
-    const u = [b[1] * r[2] - b[2] * r[1], b[2] * r[0] - b[0] * r[2], b[0] * r[1] - b[1] * r[0]];
-    const s = 1 / 44,
-      sz = -1 / 90;
-    const out = new Float32Array(16);
-    out[0] = r[0] * s;
-    out[4] = r[1] * s;
-    out[8] = r[2] * s;
-    out[12] = 0;
-    out[1] = u[0] * s;
-    out[5] = u[1] * s;
-    out[9] = u[2] * s;
-    out[13] = 0;
-    out[2] = b[0] * sz;
-    out[6] = b[1] * sz;
-    out[10] = b[2] * sz;
-    out[14] = 0;
-    out[15] = 1;
-    return out;
-  }
-  // ---- instance list ----
-  Renderer.prototype.begin = function () {
-    this.n = 0;
-    this.nOps = 0;
-    this.nGhost = 0;
-    this.ghostStart = 0;
-    this.nLights = 0;
-  };
-  // shape: 0 box, 1 ellipsoid, 2 rounded box, 3 + t round limb along y whose lower end is narrower by t (0 to 0.9). q is x,y,z,w.
-  Renderer.prototype.push = function (x, y, z, qx, qy, qz, qw, sx, sy, sz, shape, r, g, b, mat, alpha) {
-    if (this.n >= CAP) return;
-    const k = this.n * 16,
-      a = this.inst;
-    a[k] = x;
-    a[k + 1] = y;
-    a[k + 2] = z;
-    a[k + 3] = shape;
-    a[k + 4] = qx;
-    a[k + 5] = qy;
-    a[k + 6] = qz;
-    a[k + 7] = qw;
-    a[k + 8] = sx;
-    a[k + 9] = sy;
-    a[k + 10] = sz;
-    a[k + 11] = alpha === undefined ? 1 : alpha;
-    a[k + 12] = r;
-    a[k + 13] = g;
-    a[k + 14] = b;
-    a[k + 15] = mat;
-    this.n++;
-  };
-  Renderer.prototype.light = function (x, y, z, radius, r, g, b) {
-    if (this.nLights >= MAXL) return;
-    const k = this.nLights;
-    this.lp[k * 4] = x;
-    this.lp[k * 4 + 1] = y;
-    this.lp[k * 4 + 2] = z;
-    this.lp[k * 4 + 3] = radius;
-    this.lc[k * 3] = r;
-    this.lc[k * 3 + 1] = g;
-    this.lc[k * 3 + 2] = b;
-    this.nLights++;
-  };
-  Renderer.prototype.draw = function (cam, ov, parts) {
-    const gl = this.gl,
-      U = this.U;
-    this.draws = 0;
-    const W = this.canvas.width,
-      H = this.canvas.height;
-    cam.viewProj(this.vp);
-    const nSolid = this.nGhost > 0 ? this.ghostStart : this.n;
-    for (let k = this.nLights; k < MAXL; k++) this.lp[k * 4 + 3] = 0;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.ibuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, this.n * 16);
-    // shadow pass
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFbo);
-    gl.viewport(0, 0, this.shSize, this.shSize);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
-    gl.depthMask(true);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.colorMask(false, false, false, false);
-    gl.useProgram(this.shProg);
-    gl.uniformMatrix4fv(this.SU.uVP, false, this.lvp);
-    gl.uniformMatrix4fv(this.SU.uLVP, false, this.lvp);
-    gl.uniform1f(this.SU.uShadow, 1);
-    gl.bindVertexArray(this.vao);
-    gl.enable(gl.CULL_FACE);
-    gl.cullFace(gl.BACK);
-    gl.drawElementsInstanced(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_SHORT, 0, nSolid);
-    this.draws++;
-    gl.colorMask(true, true, true, true);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    // main pass
-    gl.viewport(0, 0, W, H);
-    gl.clearColor(0.02, 0.04, 0.07, 1);
-    gl.clearStencil(0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
-    gl.useProgram(this.prog);
-    gl.uniformMatrix4fv(U.uVP, false, this.vp);
-    gl.uniformMatrix4fv(U.uLVP, false, this.lvp);
-    gl.uniform3fv(U.uLD, this.ld);
-    gl.uniform1f(U.uFlat, 0);
-    gl.uniform1f(U.uShadow, 0);
-    gl.uniform4fv(U.uLP, this.lp);
-    gl.uniform3fv(U.uLC, this.lc);
-    gl.uniform2f(U.uRes, W, H);
-    gl.uniform2f(U.uMap, this.map[0], this.map[1]);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.shTex);
-    gl.uniform1i(U.uSh, 0);
-    // everything but the operative first, then the operative marking the stencil where it is visible
-    this.range(this.nOps, nSolid - this.nOps);
-    if (this.nOps > 0) {
-      gl.enable(gl.STENCIL_TEST);
-      gl.stencilFunc(gl.ALWAYS, 1, 255);
-      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-      this.range(0, this.nOps);
-      gl.disable(gl.STENCIL_TEST);
-    }
-    // ground overlays (cones, rings)
-    if (ov) this.drawOverlay(ov);
-    // silhouette: the operative behind things
-    if (this.nOps > 0) {
-      gl.useProgram(this.prog);
-      gl.uniform1f(U.uFlat, 1);
-      gl.uniform4f(U.uFlatC, 0.3, 0.9, 1.0, 0.5);
-      gl.depthFunc(gl.GREATER);
-      gl.depthMask(false);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.enable(gl.STENCIL_TEST);
-      gl.stencilFunc(gl.NOTEQUAL, 1, 255);
-      gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-      gl.bindVertexArray(this.vao);
-      this.range(0, this.nOps);
-      gl.disable(gl.STENCIL_TEST);
-      gl.depthFunc(gl.LEQUAL);
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
-      gl.uniform1f(U.uFlat, 0);
-    }
-    // ghosts (appended after the solid instances)
-    if (this.nGhost > 0) {
-      gl.useProgram(this.prog);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false);
-      gl.bindVertexArray(this.vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.ibuf);
-      for (let k = 0; k < 4; k++) gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 64, this.ghostStart * 64 + k * 16);
-      gl.drawElementsInstanced(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_SHORT, 0, this.nGhost);
-      this.draws++;
-      for (let k = 0; k < 4; k++) gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 64, k * 16);
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
-    }
-    if (parts && parts.n > 0) this.drawParticles(parts, cam);
-    if (ov && ov.top) this.drawOverlay(ov.top, true);
-    gl.bindVertexArray(null);
-  };
-  Renderer.prototype.range = function (start, count) {
-    const gl = this.gl;
-    if (count <= 0) return;
-    gl.bindVertexArray(this.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.ibuf);
-    for (let k = 0; k < 4; k++) gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 64, start * 64 + k * 16);
-    gl.drawElementsInstanced(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_SHORT, 0, count);
-    this.draws++;
+  // ghosts (appended after the solid instances)
+  if (this.nGhost > 0) {
+    gl.useProgram(this.prog); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.ibuf);
+    for (let k = 0; k < 4; k++) gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 64, this.ghostStart * 64 + k * 16);
+    gl.drawElementsInstanced(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_SHORT, 0, this.nGhost); this.draws++;
     for (let k = 0; k < 4; k++) gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 64, k * 16);
-  };
-  Renderer.prototype.drawParticles = function (P, cam) {
-    const gl = this.gl;
-    gl.useProgram(this.pProg);
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.pProg, 'uVP'), false, this.vp);
-    gl.uniform1f(gl.getUniformLocation(this.pProg, 'uPx'), this.canvas.height / (2 * cam.zoom));
-    gl.bindVertexArray(this.pvao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.pbuf);
-    gl.bufferData(gl.ARRAY_BUFFER, P.buf.subarray(0, P.n * 8), gl.STREAM_DRAW);
-    gl.enable(gl.BLEND);
-    gl.depthMask(false);
-    if (P.nAlpha > 0) {
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.drawArrays(gl.POINTS, 0, P.nAlpha);
-      this.draws++;
-    }
-    if (P.n - P.nAlpha > 0) {
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-      gl.drawArrays(gl.POINTS, P.nAlpha, P.n - P.nAlpha);
-      this.draws++;
-    }
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
-  };
-  Renderer.prototype.drawOverlay = function (ov, noDepth) {
-    const gl = this.gl;
-    gl.useProgram(this.lProg);
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.lProg, 'uVP'), false, this.vp);
-    gl.bindVertexArray(this.lvao);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.depthMask(false);
-    if (noDepth) gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.CULL_FACE);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.lbuf);
-    if (ov.nt > 0) {
-      gl.bufferData(gl.ARRAY_BUFFER, ov.tris.subarray(0, ov.nt * 7), gl.STREAM_DRAW);
-      gl.drawArrays(gl.TRIANGLES, 0, ov.nt);
-      this.draws++;
-    }
-    if (ov.nl > 0) {
-      gl.bufferData(gl.ARRAY_BUFFER, ov.lines.subarray(0, ov.nl * 7), gl.STREAM_DRAW);
-      gl.drawArrays(gl.LINES, 0, ov.nl);
-      this.draws++;
-    }
-    if (ov.np > 0) {
-      gl.bufferData(gl.ARRAY_BUFFER, ov.pts.subarray(0, ov.np * 7), gl.STREAM_DRAW);
-      gl.drawArrays(gl.POINTS, 0, ov.np);
-      this.draws++;
-    }
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
-    gl.enable(gl.CULL_FACE);
-  };
-  // overlay builder
-  function Overlay(cap) {
-    this.tris = new Float32Array(cap * 7);
-    this.lines = new Float32Array(cap * 7);
-    this.pts = new Float32Array(8000 * 7);
-    this.nt = 0;
-    this.nl = 0;
-    this.np = 0;
-    this.cap = cap;
+    gl.depthMask(true); gl.disable(gl.BLEND);
   }
-  Overlay.prototype.clear = function () {
-    this.nt = 0;
-    this.nl = 0;
-    this.np = 0;
-  };
-  Overlay.prototype.v = function (arr, n, x, y, z, c) {
-    const k = n * 7;
-    arr[k] = x;
-    arr[k + 1] = y;
-    arr[k + 2] = z;
-    arr[k + 3] = c[0];
-    arr[k + 4] = c[1];
-    arr[k + 5] = c[2];
-    arr[k + 6] = c[3];
-  };
-  Overlay.prototype.tri = function (a, b, c, col, colB) {
-    if (this.nt + 3 > this.cap) return;
-    this.v(this.tris, this.nt++, a[0], a[1], a[2], col);
-    this.v(this.tris, this.nt++, b[0], b[1], b[2], colB || col);
-    this.v(this.tris, this.nt++, c[0], c[1], c[2], colB || col);
-  };
-  Overlay.prototype.line = function (a, b, col, colB) {
-    if (this.nl + 2 > this.cap) return;
-    this.v(this.lines, this.nl++, a[0], a[1], a[2], col);
-    this.v(this.lines, this.nl++, b[0], b[1], b[2], colB || col);
-  };
-  // a line with real width (metres), flat in the ground plane
-  Overlay.prototype.wline = function (a, b, wd, col, colB) {
-    if (this.nt + 6 > this.cap) return;
-    const dx = b[0] - a[0],
-      dz = b[2] - a[2],
-      l = Math.hypot(dx, dz);
-    if (l < 1e-6) return;
-    const nx = (-dz / l) * wd * 0.5,
-      nz = (dx / l) * wd * 0.5,
-      cb = colB || col,
-      T = this.tris;
-    this.v(T, this.nt++, a[0] - nx, a[1], a[2] - nz, col);
-    this.v(T, this.nt++, a[0] + nx, a[1], a[2] + nz, col);
-    this.v(T, this.nt++, b[0] + nx, b[1], b[2] + nz, cb);
-    this.v(T, this.nt++, a[0] - nx, a[1], a[2] - nz, col);
-    this.v(T, this.nt++, b[0] + nx, b[1], b[2] + nz, cb);
-    this.v(T, this.nt++, b[0] - nx, b[1], b[2] - nz, cb);
-  };
-  Overlay.prototype.pt = function (a, col) {
-    if (this.np + 1 > 8000) return;
-    this.v(this.pts, this.np++, a[0], a[1], a[2], col);
-  };
-  Overlay.prototype.ring = function (x, z, r, y, col, seg, wd) {
-    seg = seg || 40;
-    let px = x + r,
-      pz = z;
-    for (let i = 1; i <= seg; i++) {
-      const a = (i / seg) * Math.PI * 2;
-      const nx = x + Math.cos(a) * r,
-        nz = z + Math.sin(a) * r;
-      if (wd) this.wline([px, y, pz], [nx, y, nz], wd, col);
-      else this.line([px, y, pz], [nx, y, nz], col);
-      px = nx;
-      pz = nz;
-    }
-  };
-  Overlay.prototype.arc = function (x, z, r, y, a0, a1, col, wd, seg) {
-    seg = seg || 24;
-    let pa = a0;
-    for (let i = 1; i <= seg; i++) {
-      const a = a0 + ((a1 - a0) * i) / seg;
-      this.wline(
-        [x + Math.sin(pa) * r, y, z + Math.cos(pa) * r],
-        [x + Math.sin(a) * r, y, z + Math.cos(a) * r],
-        wd,
-        col,
-      );
-      pa = a;
-    }
-  };
-  Overlay.prototype.disc = function (x, z, r, y, col, seg, colE) {
-    seg = seg || 32;
-    for (let i = 0; i < seg; i++) {
-      const a0 = (i / seg) * Math.PI * 2,
-        a1 = ((i + 1) / seg) * Math.PI * 2;
-      this.tri(
-        [x, y, z],
-        [x + Math.cos(a0) * r, y, z + Math.sin(a0) * r],
-        [x + Math.cos(a1) * r, y, z + Math.sin(a1) * r],
-        col,
-        colE,
-      );
-    }
-  };
-  Overlay.prototype.box = function (ab, col) {
-    const [a, b, c, d, e, f] = ab;
-    const P = [
-      [a, b, c],
-      [d, b, c],
-      [d, b, f],
-      [a, b, f],
-      [a, e, c],
-      [d, e, c],
-      [d, e, f],
-      [a, e, f],
-    ];
-    const E = [
-      [0, 1],
-      [1, 2],
-      [2, 3],
-      [3, 0],
-      [4, 5],
-      [5, 6],
-      [6, 7],
-      [7, 4],
-      [0, 4],
-      [1, 5],
-      [2, 6],
-      [3, 7],
-    ];
-    for (const [i, j] of E) this.line(P[i], P[j], col);
-  };
+  if (parts && parts.n > 0) this.drawParticles(parts, cam);
+  if (ov && ov.top) this.drawOverlay(ov.top, true);
+  gl.bindVertexArray(null);
+};
+Renderer.prototype.range = function (start, count) {
+  const gl = this.gl; if (count <= 0) return; gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.ibuf);
+  for (let k = 0; k < 4; k++) gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 64, start * 64 + k * 16);
+  gl.drawElementsInstanced(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_SHORT, 0, count); this.draws++;
+  for (let k = 0; k < 4; k++) gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 64, k * 16);
+};
+Renderer.prototype.drawParticles = function (P, cam) {
+  const gl = this.gl; gl.useProgram(this.pProg);
+  gl.uniformMatrix4fv(gl.getUniformLocation(this.pProg, 'uVP'), false, this.vp); gl.uniform1f(gl.getUniformLocation(this.pProg, 'uPx'), this.canvas.height / (2 * cam.zoom));
+  gl.bindVertexArray(this.pvao); gl.bindBuffer(gl.ARRAY_BUFFER, this.pbuf); gl.bufferData(gl.ARRAY_BUFFER, P.buf.subarray(0, P.n * 8), gl.STREAM_DRAW);
+  gl.enable(gl.BLEND); gl.depthMask(false);
+  if (P.nAlpha > 0) { gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.POINTS, 0, P.nAlpha); this.draws++; }
+  if (P.n - P.nAlpha > 0) { gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.drawArrays(gl.POINTS, P.nAlpha, P.n - P.nAlpha); this.draws++; }
+  gl.depthMask(true); gl.disable(gl.BLEND);
+};
+Renderer.prototype.drawOverlay = function (ov, noDepth) {
+  const gl = this.gl; gl.useProgram(this.lProg); gl.uniformMatrix4fv(gl.getUniformLocation(this.lProg, 'uVP'), false, this.vp);
+  gl.bindVertexArray(this.lvao); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  if (noDepth) gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.bindBuffer(gl.ARRAY_BUFFER, this.lbuf);
+  if (ov.nt > 0) { gl.bufferData(gl.ARRAY_BUFFER, ov.tris.subarray(0, ov.nt * 7), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, ov.nt); this.draws++; }
+  if (ov.nl > 0) { gl.bufferData(gl.ARRAY_BUFFER, ov.lines.subarray(0, ov.nl * 7), gl.STREAM_DRAW); gl.drawArrays(gl.LINES, 0, ov.nl); this.draws++; }
+  if (ov.np > 0) { gl.bufferData(gl.ARRAY_BUFFER, ov.pts.subarray(0, ov.np * 7), gl.STREAM_DRAW); gl.drawArrays(gl.POINTS, 0, ov.np); this.draws++; }
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
+};
+// overlay builder
+function Overlay(cap) { this.tris = new Float32Array(cap * 7); this.lines = new Float32Array(cap * 7); this.pts = new Float32Array(8000 * 7); this.nt = 0; this.nl = 0; this.np = 0; this.cap = cap; }
+Overlay.prototype.clear = function () { this.nt = 0; this.nl = 0; this.np = 0; };
+Overlay.prototype.v = function (arr, n, x, y, z, c) { const k = n * 7; arr[k] = x; arr[k + 1] = y; arr[k + 2] = z; arr[k + 3] = c[0]; arr[k + 4] = c[1]; arr[k + 5] = c[2]; arr[k + 6] = c[3]; };
+Overlay.prototype.tri = function (a, b, c, col, colB) { if (this.nt + 3 > this.cap) return; this.v(this.tris, this.nt++, a[0], a[1], a[2], col); this.v(this.tris, this.nt++, b[0], b[1], b[2], colB || col); this.v(this.tris, this.nt++, c[0], c[1], c[2], colB || col); };
+Overlay.prototype.line = function (a, b, col, colB) { if (this.nl + 2 > this.cap) return; this.v(this.lines, this.nl++, a[0], a[1], a[2], col); this.v(this.lines, this.nl++, b[0], b[1], b[2], colB || col); };
+// a line with real width (metres), flat in the ground plane
+Overlay.prototype.wline = function (a, b, wd, col, colB) {
+  if (this.nt + 6 > this.cap) return; const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz); if (l < 1e-6) return;
+  const nx = -dz / l * wd * 0.5, nz = dx / l * wd * 0.5, cb = colB || col, T = this.tris;
+  this.v(T, this.nt++, a[0] - nx, a[1], a[2] - nz, col); this.v(T, this.nt++, a[0] + nx, a[1], a[2] + nz, col); this.v(T, this.nt++, b[0] + nx, b[1], b[2] + nz, cb);
+  this.v(T, this.nt++, a[0] - nx, a[1], a[2] - nz, col); this.v(T, this.nt++, b[0] + nx, b[1], b[2] + nz, cb); this.v(T, this.nt++, b[0] - nx, b[1], b[2] - nz, cb);
+};
+Overlay.prototype.pt = function (a, col) { if (this.np + 1 > 8000) return; this.v(this.pts, this.np++, a[0], a[1], a[2], col); };
+Overlay.prototype.ring = function (x, z, r, y, col, seg, wd) { seg = seg || 40; let px = x + r, pz = z; for (let i = 1; i <= seg; i++) { const a = i / seg * Math.PI * 2; const nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r; if (wd) this.wline([px, y, pz], [nx, y, nz], wd, col); else this.line([px, y, pz], [nx, y, nz], col); px = nx; pz = nz; } };
+Overlay.prototype.arc = function (x, z, r, y, a0, a1, col, wd, seg) { seg = seg || 24; let pa = a0; for (let i = 1; i <= seg; i++) { const a = a0 + (a1 - a0) * i / seg; this.wline([x + Math.sin(pa) * r, y, z + Math.cos(pa) * r], [x + Math.sin(a) * r, y, z + Math.cos(a) * r], wd, col); pa = a; } };
+Overlay.prototype.disc = function (x, z, r, y, col, seg, colE) { seg = seg || 32; for (let i = 0; i < seg; i++) { const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2; this.tri([x, y, z], [x + Math.cos(a0) * r, y, z + Math.sin(a0) * r], [x + Math.cos(a1) * r, y, z + Math.sin(a1) * r], col, colE); } };
+Overlay.prototype.box = function (ab, col) { const [a, b, c, d, e, f] = ab; const P = [[a, b, c], [d, b, c], [d, b, f], [a, b, f], [a, e, c], [d, e, c], [d, e, f], [a, e, f]]; const E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]; for (const [i, j] of E) this.line(P[i], P[j], col); };
 
-  G.render = { Renderer, Overlay, MAT, MAXL };
+G.render = { Renderer, Overlay, MAT, MAXL };
 })(typeof globalThis !== 'undefined' ? (globalThis.G = globalThis.G || {}) : this);

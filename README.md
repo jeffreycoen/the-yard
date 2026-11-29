@@ -12,22 +12,25 @@ Needs Node 22 or newer. Nothing to install.
 node src/build.mjs
 ```
 
-This joins the sources into `src/shell.html` and writes `src/index.html`, the playable page. Open that file in a browser. The order the sources are joined in is listed in `src/sources.json`; `game.js` and `app.js` are kept as folders of smaller files (`src/game/`, `src/app/`). See [MAP.md](MAP.md).
+This joins the sources into `src/shell.html` and writes `src/index.html`, the playable page. Open that file in a browser. The order the files are joined in is listed in `src/build.mjs`: `ref.js`, `core.js`, `mech.gen.js`, `body.js`, `lib.js`, `game.js`, `cam.js`, `tests.js`, `render.js`, `scene.js`, `app.js`.
 
 ## Tests
 
 The tests are built into the game (`src/tests.js`) and also run in Node:
 
 ```
-node tools/run-tests.cjs --quick
-node tools/run-tests.cjs
+node src/run-tests.cjs --quick
+node src/run-tests.cjs
 ```
 
 The full run takes over an hour because some tests run movement searches inside the engine. `src/ref.js` holds a recorded reference run (seed, inputs and the expected world hash) that the replay test checks.
 
 ## What is where
 
-See [MAP.md](MAP.md): every source file and its job, the tools, and how to format. `notes.md` is the running build log: every version, what was measured, and which numbers are guesses. Older entries in it name scripts by their old place in `src/`; they now live in `tools/` or `tools/old/`.
+- `src/` holds the game sources, the page shell, the build script, and the bench and check scripts (`*.cjs`). The scripts load the game files from their own folder, so run them from the repository root as `node src/<script>.cjs`. About 17 of the older bench scripts still name folders from the machine they were written on (`/home/user/...`, `/mnt/project-files/...`) and need that path changed before they run.
+- `src/found/` holds movement sets saved from earlier bench searches.
+- `src/mkmech.cjs` (with `mech.pre.js` and `mech.post.js`) first made `mech.gen.js` from the coldsnap walker. `mech.gen.js` has been edited by hand since, so it is the source now; do not regenerate it.
+- `notes.md` is the running build log: every version, what was measured, and which numbers are guesses.
 
 ## Publishing
 
