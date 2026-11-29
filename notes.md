@@ -777,3 +777,15 @@ Fixed: when a zombie was stood up by rule, its 480 settling steps also ran every
 Tried and left out: a top turning speed for the arms (8 radians a second): the crawl closed far less ground (2 of 12 runs reached him).
 
 New reference run recorded (seed 1718867504, hash de666bfa).
+
+## Version 73: a scripted walk, with real physics on contact
+
+While a zombie walks upright and nothing touches it, a walk cycle poses its body instead of the solver (src/game/zombie-walk.js, ZW). Its hips move toward its goal at 0.9 m/s, or straight at him while hunting within 4 m, and turn at up to 1.6 rad/s. Steps last 0.62 s, with both feet down for 18% of each. A foot that is down stays exactly where it was set (measured 0 mm of slide). The legs reach their feet through their own hinges, at angles worked out from where the hips and feet are; the body's pose is rebuilt from joint angles to within about 2 mm of the real body. The arms swing 0.18 rad. Its links are held out of the solver meanwhile, as an unaware zombie's are.
+
+It goes to the real physics body, from the exact pose and speeds the cycle had, when: a round, blow or thrown thing strikes it (before the strike is worked out); any of its links touches anything but the ground (Rook, another zombie, a wall, a prop); or it comes within 1.2 m of him. It comes back into the cycle, eased in over 0.3 s, after standing steady on its own for 0.75 s: upright, slower than 0.35 m/s, unhurt in the legs, more than 1.7 m from him, and going somewhere. A held (unaware) zombie that notices him walks off in the cycle directly. Since walking is now faster than its crawl, ZD.walkV is 0.9 m/s, so a downed zombie that can stand tries to get up.
+
+Measured (tools/walk-test.cjs, 6 seeds, him 8 m ahead or 60 degrees to the side): 10 of 12 runs reach him, in about 8 s (version 72: 9 of 12 in about 26 s, mostly crawling). The 2 misses: one walked into something and was handed to physics, then fell; one stood still with its goal out of reach (31337, 60 degrees). While walking, one zombie costs 70 to 160 ms of machine time per game second (version 72: 250 to 400). Once they are on him and on the ground, the cost is as before.
+
+Shortfalls: after a handover while walking, the physics body usually falls within about 3 s, because coldsnap's balance cannot catch its walking speed. So a hit nearly always knocks it down, and it falls as it reaches him. In 1 of 3 test hits it stayed up and walked on 4 s later. A part can jump about 5 cm at handover (a foot meeting the ground). The head and the pack are posed rigid on the chest while walking. The walk does not climb steps or slopes beyond following the ground height; anything it meets hands it to physics. Real gun rounds were not fired in the Node test (the harness's rounds did not fly); the hit path was tested with the strike rule directly.
+
+New reference run recorded (seed 184832932, hash 47f21fcd).

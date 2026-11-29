@@ -183,7 +183,7 @@ function planZ(g, e) {
       if (!mech.frozen && !zStirs(mech) && (fallen || mech.state.mode !== 'FALLEN')) zFreeze(g, e, true);
       return fallen ? null : { ty: 'zgo', tx: x, tz: z, ex: x, ez: z };
     } /* unaware: it stands, or lies, where it is, and once at rest it is held there by rule, as at the start */
-    if (mech.frozen) {
+    if (mech.frozen && !mech.zwA) {
       if (!fallen) {
         let W = t;
         if (!lineFree(g.M, x, z, t[0], t[1])) {

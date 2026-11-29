@@ -57,7 +57,11 @@ function zTick(g) {
   const Z = zEnts(g);
   if (!Z.length || Z.every((e) => e.park)) return;
   mscale(1);
-  for (const e of Z) zPre(g, e, zOf(g, e));
+  for (const e of Z) {
+    const m = zOf(g, e);
+    if (m.zwA) zwStep(g, e, m);
+    else zPre(g, e, m);
+  } /* (version 73) a zombie in the scripted walk is posed by its cycle, not ordered */
   if (ZD.farIT) {
     const o = op(g);
     for (const e of Z) {
@@ -76,10 +80,12 @@ function zTick(g) {
     for (let i = 1; i < zw.mechs.length; i++)
       if (zw.mechs[i].zd && s.yard && !zw.mechs[i].frozen) zHold(g, zw, zw.mechs[i]);
     zTouch(g, zw);
+    zwTouch(g, zw);
     for (const m of zw.mechs) mechSync(g, m);
   }
   zw.events.length = 0;
   for (const e of Z) zPost(g, e, zOf(g, e));
+  for (const e of Z) zwCheck(g, e, zOf(g, e));
   mscale(0);
 }
 // FROZEN (version 65): a zombie that has not yet seen, heard or smelt him is held by rule where it stands: its body is not stepped, its joints not solved,
@@ -87,7 +93,13 @@ function zTick(g) {
 // when it is struck, or when something moving touches it (Rook, another zombie, a thrown or falling thing).
 function zFreeze(g, e, on) {
   const m = zOf(g, e);
-  if (!m || !!m.frozen === !!on) return;
+  if (!m || m.zwA)
+    return; /* in the scripted walk: the walk holds it, and only a hit, a touch or coming near him lets it go */
+  if (!on && m.frozen && zwCan(g, e, m, 1)) {
+    zwOn(g, e, m);
+    return;
+  } /* held and now aware, standing: it walks off in the cycle */
+  if (!!m.frozen === !!on) return;
   m.frozen = on ? 1 : 0;
   for (const b of m.links) {
     b.frozen = on ? 1 : 0;

@@ -171,6 +171,7 @@ function zAfter(g, e, mech, cr) {
 function zStruck(g, e, sb, imp, x, y, z, ob) {
   const mech = zOf(g, e);
   if (!mech || e.st === ST.DOWN) return;
+  if (mech.zwA) zwOff(g, e, mech, 'hit');
   if (mech.frozen) zAlert(g, e, 'hit');
   const pe = ob != null && ob >= 0 ? entOfBody(g, ob) : null;
   if (pe && pe.wid && BLOW[pe.wid] && (pe.k === 'swing' || pe.t === 'decoy' || pe.k === 'brick')) {

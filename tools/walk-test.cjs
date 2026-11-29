@@ -74,7 +74,16 @@ for (let q = 0; q < secs * 4 && Gm.alive(o); q++) {
         ', falls ' +
         falls +
         ', rises ' +
-        (e.rises | 0),
+        (e.rises | 0) +
+        (m.zwA ? ', scripted walk' : '') +
+        (e.act && e.act.tx != null ? ', going to ' + e.act.tx.toFixed(1) + ',' + e.act.tz.toFixed(1) : ', no order') +
+        ' (it ' +
+        ((m.hull.pos.x / 4).toFixed(1) + ',' + (m.hull.pos.z / 4).toFixed(1)) +
+        ', him ' +
+        w.F[o.b * S].toFixed(1) +
+        ',' +
+        w.F[o.b * S + 2].toFixed(1) +
+        ')',
     );
   if (reach != null && q > reach * 4 + 8) break;
 }
@@ -85,6 +94,9 @@ console.log(
     ang,
     reachedAt: reach,
     fellAt,
+    walkOn: e.zwOn | 0,
+    walkOff: e.zwOff | 0,
+    lastWhy: e.zwWhy || null,
     end: +dist().toFixed(2),
     falls,
     rises: e.rises | 0,

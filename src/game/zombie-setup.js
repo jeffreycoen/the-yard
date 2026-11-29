@@ -13,7 +13,7 @@ const ZD = {
   right: 1,
   retry: 8,
   gasTry: 4e6,
-  walkV: 0.15,
+  walkV: 0.9,
   crawlV: 0.45,
   noCrawl: 0,
   pace: 0.55,

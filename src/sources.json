@@ -17,6 +17,7 @@
       "zombie-grip-reach.js",
       "zombie-crawl.js",
       "zombie-tick.js",
+      "zombie-walk.js",
       "zombie-senses.js",
       "rounds-in-flesh.js",
       "rook-walk.js",
