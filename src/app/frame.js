@@ -1,0 +1,324 @@
+// app.js, part: each frame: the game step and effects. The parts are joined in the order src/sources.json lists and share one scope.
+function frame(t) {
+  requestAnimationFrame(frame);
+  {
+    const F = A.fps || (A.fps = { n: 0, t0: t });
+    F.n++;
+    if (t - F.t0 >= 500) {
+      const el = document.getElementById('fps');
+      if (el) el.textContent = Math.round((F.n * 1000) / (t - F.t0)) + ' fps';
+      F.n = 0;
+      F.t0 = t;
+    }
+  } /* frames drawn per second, counted over each half second */
+  const g = A.g;
+  if (!g) return;
+  const dt = Math.min(0.1, (t - (A.last || t)) / 1000);
+  A.last = t;
+  A.frameN++;
+  const s = g.s,
+    F = g.w.F,
+    I = g.w.I;
+  // replay driver
+  if (A.replay && !s.res) {
+    const R = A.replay;
+    R.t += dt;
+    if (R.i < R.log.length && R.t > 0.25) {
+      A.prevF.set(F);
+      Gm.cmd(g, R.log[R.i++]);
+      R.t = 0;
+      scanEnts();
+    } else if (R.i >= R.log.length && !R.done) {
+      R.done = true;
+      const h = Gm.hashGame(g);
+      showRadio(
+        'REPLAY',
+        'Final hash ' +
+          h.toString(16).padStart(8, '0') +
+          (h === R.want ? ' matches the run.' : ' does NOT match the run (' + R.want.toString(16) + ').'),
+      );
+      A.replayOk = h === R.want;
+    }
+  }
+  chainTick();
+  // TIME RUNNING (auto-pause on): when nothing else is under way, an order given during the last slice starts, else the next quarter second of time is let pass.
+  // Paused, or while a screen is open, no new slice starts. The game starts paused. An order given while paused starts and holds until Play.
+  if (s.live && !s.res && !A.replay && !s.over && s.phase === 'player') {
+    if (A.pend.length) doCmd(A.pend.shift());
+    else if ((A.play || s.live === 2) && !A.modal && !A.intro && !A.run && !A.focus) {
+      A.prevF.set(F);
+      const sv = stickVec(),
+        o = Gm.op(g),
+        moving = sv || (o && o.stk);
+      if (
+        Gm.cmd(g, s.live === 2 ? twinSlice(g, sv) : sv ? ['w', 6, sv[0], sv[1]] : ['w', moving ? 6 : Gm.LIVE.slice])
+      ) {
+        /* with the stick in use, slices of a tenth of a second so he answers it quickly */ if (++A.slices % 8 === 0)
+          save();
+      } else A.play = false;
+    }
+  }
+  // fixed-step resolution; the quiet tail of an action (everything nearly still) runs fast
+  if (s.res) {
+    const zm = zMoving(g);
+    let rate = A.replay ? 3 : s.yard ? 1 : s.phase === 'enemy' ? 1.5 : 1.15;
+    if (A.ff && !zm) rate *= 4;
+    if (A.quiet && !zm) rate *= 6; // the yard plays at real speed; nothing is hurried while the zombie moves
+    if (s.live === 1 && !A.play && !s.res.slice && !A.replay) rate = 0; // paused mid-action: the action holds where it is; a slice of plain running time is let finish (a quarter second at most)
+    if (s.live && s.res.slice) rate = Math.min(rate, 1);
+    if (s.live === 2 && A.slow) rate = FSLOW; // called shots play out slowed (0.4 before version 59)
+    if (s.live === 2 && A.mg) rate = MG.rate; // FOCUS: time at 0.12 (a quarter before version 59) while the panel is open
+    AU.rate =
+      s.live === 2 && A.mg ? MG.rate : s.live === 2 && A.slow ? FSLOW : 1; /* world sounds follow the same slowing */
+    if (A.freeze > 0) {
+      A.freeze -= dt;
+      rate = 0;
+    } // a hard hit holds the picture for a moment
+    A.acc += dt * rate;
+    let n = 0;
+    const t0 = performance.now();
+    while (A.acc >= C.DT && g.s.res && n < 40) {
+      A.prevF.set(F);
+      const nb = s.noise.length,
+        nf = (s.fx || []).length;
+      const busy = Gm.tick(g);
+      A.acc -= C.DT;
+      n++;
+      fxScan(g, nb, nf);
+      if (busy === 'wait') {
+        const tw = performance.now();
+        while (g.s.res && Gm.tick(g) === 'wait' && performance.now() - tw < 45);
+        A.acc = 0;
+        break;
+      }
+      /* while it works out how to move no game time passes; the page spends up to 45 ms of each frame on that search */ if (
+        A.freeze > 0
+      ) {
+        A.acc = 0;
+        break;
+      }
+    }
+    if (s.live === 1 && (s.pauseN | 0) !== A.pauseN) {
+      A.pauseN = s.pauseN | 0;
+      if (A.play) {
+        A.play = false;
+        SFX.blip();
+        refreshHUD();
+      }
+    } // stopped by itself: from this very step
+    if (n) A.stepMs = A.stepMs * 0.9 + ((performance.now() - t0) / n) * 0.1;
+    let mv = 0;
+    for (let b = 1; b < g.w.n; b++) {
+      const fl = I[b * NI + IO.FL];
+      if (!(fl & FL.F_ACTIVE) || fl & (FL.F_STATIC | FL.F_SLEEP)) continue;
+      const o = b * S;
+      const v2 = F[o + O.VX] ** 2 + F[o + O.VY] ** 2 + F[o + O.VZ] ** 2;
+      if (v2 > mv) mv = v2;
+      if (v2 > 6 && A.frameN % 3 === 0 && F[o + 1] < 1.2) {
+        const k = I[b * NI + IO.KD];
+        if (k === 6 || k === 7 || k === 9 || k === 10 || k === 3 || k === 4)
+          SCN.fxPuff(F[o], 0, F[o + 2], 1, k === 10 ? 1.4 : 0.55);
+      }
+    }
+    A.quiet = mv < 0.05 && !s.ents.some((e) => (e.t === 'charge' || e.t === 'drum') && e.st === ST.OK && e.fuse >= 0);
+    if (!g.s.res) {
+      A.acc = 0;
+      A.ff = false;
+      A.quiet = false;
+      refreshHUD();
+      if (g.s.phase === 'player') A.follow = true;
+    }
+  } else {
+    A.acc = 0;
+    A.quiet = false;
+  }
+  if (g.zbg && !A.replay)
+    Gm.zWork(
+      g,
+      s.res && !A.focus ? 8 : 20,
+    ); /* the zombie's search is worked on a few ms each frame while time runs, more while it stands still */
+  const alpha = s.res ? Math.min(1, A.acc / C.DT) : 1;
+  if (s.yard) {
+    hurtShow(g);
+    sickShow(g);
+  }
+  if (A.intro) introCam();
+  else if (s.live === 2 && !A.replay && Gm.alive(Gm.op(g))) {
+    if (!A.focus && !A.mg) retStep(g, dt);
+    if (A.mg) mgStep(g, dt);
+    camOnRook(alpha);
+    A.follow = false;
+  } /* two-stick play: the camera is held on Rook, his chest at the middle of the screen, whichever way it is turned, in Focus too */
+  if (s.live === 2) twinAimShow(g);
+  // camera follows Moth when it nears the screen edge
+  if (A.follow && !A.intro && !A.replay && Gm.alive(Gm.op(g))) {
+    const p = opPos(),
+      sp = A.cam.project(p[0], 0.9, p[1]);
+    const mx = A.cam.w * 0.22,
+      top = A.cam.h * 0.34,
+      bot = A.cam.h * 0.66;
+    if (sp[0] < mx || sp[0] > A.cam.w - mx || sp[1] < top || sp[1] > bot) {
+      const k = Math.min(1, dt * 3.5),
+        c = camAt(p);
+      A.cam.tx += (c[0] - A.cam.tx) * k;
+      A.cam.tz += (c[1] - A.cam.tz) * k;
+      A.cam.clamp();
+    }
+  }
+  // preview
+  if (A.aim && canAim()) {
+    const key = A.verb + ':' + A.aim[0] + ':' + A.aim[1] + ':' + aimPart() + ':' + (s.live ? s.steps >> 4 : 0); // with time running it is taken again about four times a second, as things move
+    if (A.sticky && isShot(A.verb) && Gm.aimExtra(PG(), A.verb, A.aim[0], A.aim[1], 1) >= 0 && t - A.prevAt > 100)
+      partWords(t);
+    if (key !== A.prevKey && t - A.prevAt > 45) {
+      const t0 = performance.now();
+      try {
+        A.prev = Gm.preview(PG(), A.verb, A.aim[0], A.aim[1], aimPart());
+        A.ch = Gm.hitChance(PG(), A.verb, A.aim[0], A.aim[1], aimPart());
+      } catch (err) {
+        A.prev = null;
+        A.ch = null;
+        if (!A.prevErr) {
+          A.prevErr = 1;
+          console.warn('preview', err);
+        }
+      }
+      /* a failed preview never stops the rest of the frame (the explosion was not drawn while one failed, version 65 fix) */ A.prevMs =
+        performance.now() - t0;
+      A.prevKey = key;
+      A.prevAt = t;
+    }
+  } else if (A.aim && !RB(s) && !A.focus) clearAim();
+  if (A.focus) {
+    const tf = s.ents[A.focus.t],
+      o2 = Gm.op(g);
+    if (s.over || !tf || !Gm.alive(tf) || tf.st === ST.DOWN || !o2 || !Gm.alive(o2) || !s.kit.ready[A.verb - VERB.W1]) {
+      focusClose(false);
+      showRadio('ROOK', 'Lost the shot.');
+    }
+  } /* focus never strands him: it closes itself when the shot is gone */
+  refreshAct();
+  if (A.frameN % 15 === 0) {
+    const wd = Gm.windAt(g),
+      el = $('wind');
+    if (wd && !s.over) {
+      const o3 = Gm.op(g),
+        p3 = o3 ? opPos() : [A.cam.tx, A.cam.tz],
+        a3 = A.cam.project(p3[0], 0, p3[1]),
+        b3 = A.cam.project(p3[0] + wd[0], 0, p3[1] + wd[1]),
+        ang = (Math.atan2(b3[1] - a3[1], b3[0] - a3[0]) * 180) / Math.PI;
+      el.style.display = 'flex';
+      el.firstChild.style.transform = 'rotate(' + ang.toFixed(0) + 'deg)';
+      el.lastChild.textContent = 'WIND ' + Math.hypot(wd[0], wd[1]).toFixed(1) + ' m/s';
+    } else el.style.display = 'none';
+  } /* which way the wind blows, turned to the screen */
+  if (s.live === 2 && s.yard && A.frameN % 15 === 0 && Gm.op(g)) yardLine(s, Gm.op(g));
+  if (s.live === 2 && A.frameN % 15 === 0) {
+    const sec = Math.floor((s.steps | 0) / 60),
+      tx = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    if ($('turn').textContent !== tx) $('turn').textContent = tx;
+  }
+  draw(alpha, t, dt);
+  hud(t);
+}
+function fxScan(g, nb, nf) {
+  const s = g.s,
+    F = g.w.F,
+    I = g.w.I;
+  for (let i = nb; i < s.noise.length; i++) {
+    const n = s.noise[i];
+    A.noiseFx.push({ x: n[0], z: n[1], r: n[2], t: 0 });
+    if (n[2] > 3) {
+      SFX.noise(n[2]);
+      if (n[2] < 20) SCN.fxPuff(n[0], 0.2, n[1], 4, 0.7);
+    }
+  }
+  const fx = s.fx || [];
+  for (let i = nf; i < fx.length; i++) {
+    SCN.fxBlast(fx[i][0], fx[i][1], fx[i][2], A.sc);
+    A.shake = 0.5;
+    SFX.blast();
+  }
+  scanEnts();
+  // tracers
+  for (let b = 1; b < g.w.n; b++) {
+    const k = I[b * NI + IO.KD];
+    if ((k !== 12 && k !== 13 && k !== 23) || !(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
+    const o = b * S;
+    if (F[o + O.VX] ** 2 + F[o + O.VZ] ** 2 < 100) continue;
+    A.trails.push({
+      a: [A.prevF[o], A.prevF[o + 1], A.prevF[o + 2]],
+      b: [F[o], F[o + 1], F[o + 2]],
+      c: k === 12 ? [0.4, 1, 1] : k === 13 ? [1, 0.9, 0.5] : [1, 0.45, 0.3],
+      t: 0,
+    });
+  }
+  // impacts: a thud for the hardest contact of the step, and a kick of the camera for the big ones
+  {
+    const w = g.w,
+      EV = w.EV;
+    let mx = 0,
+      ex = 0,
+      ez = 0;
+    for (let k = 0; k < w.nev; k++) {
+      const imp = EV[k * 6 + 2];
+      if (imp > mx) {
+        const ka = I[EV[k * 6] * NI + IO.KD],
+          kb = I[EV[k * 6 + 1] * NI + IO.KD];
+        if ((ka === 1 || kb === 1) && imp < 25) continue;
+        mx = imp;
+        ex = EV[k * 6 + 3];
+        ez = EV[k * 6 + 5];
+      }
+    }
+    const now = performance.now();
+    if (mx > 3 && now - A.lastThud > 70 && !A.ff) {
+      A.lastThud = now;
+      SFX.thud(mx);
+      if (mx > 30) {
+        const p = opPos(),
+          dx = ex - p[0],
+          dz = ez - p[1],
+          l = Math.hypot(dx, dz) || 1,
+          kk = Math.min(0.35, mx * 0.003);
+        A.kx += (dx / l) * kk;
+        A.kz += (dz / l) * kk;
+      }
+    }
+  }
+  // an enemy put out of the fight: the picture holds for a beat
+  {
+    let out = 0;
+    for (const e of s.ents)
+      if ((e.t === 'guard' || e.t === 'heavy' || e.t === 'dead') && (e.st === ST.STUN || e.st === ST.DOWN)) out++;
+    if (A.nOut >= 0 && out > A.nOut && !A.ff && !A.replay) {
+      A.freeze = 0.09;
+      SFX.down();
+      A.shake = Math.max(A.shake || 0, 0.12);
+    }
+    A.nOut = out;
+  }
+  let al = 0,
+    su = 0,
+    hp = 0;
+  for (const e of s.ents) {
+    if (e.st === ST.ALERT) al++;
+    if (e.st === ST.SUSP) su++;
+  }
+  if (al > (A.nAl || 0)) SFX.alert();
+  else if (su > (A.nSu || 0)) SFX.sus();
+  A.nAl = al;
+  A.nSu = su;
+  hp = 0;
+  for (const c of Gm.opsOf(g)) hp += Math.max(0, c.hp | 0);
+  if (A.lastHp !== undefined && hp < A.lastHp) {
+    A.shake = 0.35;
+    A.hurt = 1;
+    A.freeze = 0.12;
+    const p = opPos();
+    SCN.fxSpark(p[0], 1.1, p[1], 14, 1, 0.3, 0.2);
+    refreshHUD();
+  }
+  A.lastHp = hp;
+  if (s.radio.length > A.lastRadio) refreshHUD();
+}

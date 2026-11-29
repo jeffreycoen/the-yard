@@ -1,6 +1,8 @@
 # What lives where
 
-The page is plain JavaScript with no outside libraries. `src/build.mjs` joins the source files below, in this order, into `src/shell.html` and writes `src/index.html`. Each file is one self-contained block that puts what it offers on the shared object `G` (for example `G.core`, `G.game`), and later files use what earlier ones put there. The page code (`app.js`) reads the simulation through `G.game` and `G.core`.
+The page is plain JavaScript with no outside libraries. `src/build.mjs` joins the sources below, in the order `src/sources.json` lists, into `src/shell.html` and writes `src/index.html`. Each source is one self-contained block that puts what it offers on the shared object `G` (for example `G.core`, `G.game`), and later ones use what earlier ones put there.
+
+The two largest, `game.js` and `app.js`, are kept as folders of smaller files by job (`src/game/`, `src/app/`). Their parts are joined in the listed order inside one shared block, so a part can use any name from another part of the same folder, but a part cannot be loaded on its own. `src/join.cjs` does the joining for the build, and its `load()` runs the same code in Node for the tools. To add a part, put the file in the folder and add its name to `src/sources.json` where it belongs in the order. The page code (`app.js`) reads the simulation through `G.game` and `G.core`.
 
 ## The game (`src/`)
 
@@ -11,17 +13,17 @@ The page is plain JavaScript with no outside libraries. `src/build.mjs` joins th
 | `walker.js` | 5,400 | The walking machine the zombie's body is built on. First copied from coldsnap's walker and edited by hand since; this file is the source. |
 | `body.js` | 940 | A person's jointed body (sizes, weights, joint limits). |
 | `lib.js` | 50 | Movement starting sets found by earlier searches (numbers only). |
-| `game.js` | 10,500 | The rules and everything simulated: the yard and the old map, Rook, the zombie, weapons, rounds through flesh and bone, wounds, senses, wind and scent, searching and prying, the command log and replays. No page code. |
+| `game/` (35 files, 10,500 lines) | | The rules and everything simulated: the yard and the old map, Rook, the zombie, weapons, rounds through flesh and bone, wounds, senses, wind and scent, searching and prying, the command log and replays. No page code. Each file's first line says its job. |
 | `cam.js` | 210 | Camera maths and touch gestures. No page code. |
 | `tests.js` | 2,400 | The built-in tests. They run on the page and in Node. |
 | `render.js` | 720 | The WebGL2 drawing engine. |
 | `scene.js` | 2,050 | How things look: figures, guns, lamps, floors, blood and other effects. Draws only; never changes the game. |
-| `app.js` | 5,100 | The page: controls (two sticks, attack, focus), the on-screen readouts, menus and inventory, sound, the main loop. |
+| `app/` (20 files, 5,100 lines) | | The page: sound, controls (two sticks, attack, focus), the camera, the on-screen readouts, menus and inventory, drawing each frame. Each file's first line says its job. |
 | `shell.html` | 130 | The page's HTML and CSS. The joined code goes where it says `/*__CODE__*/`. |
 
-### Finding your way in `game.js` and `app.js`
+### Finding your way in `game/` and `app/`
 
-These two files are long. Big sections open with a comment whose first words are in capitals, so a search for the heading finds them. In `game.js`: `THE YARD`, `THE LAYOUT`, `CONTAINERS AND VEHICLES`, `COLDSNAP'S STICK FEED`, `CRAWLING`, `THE CRAB WALK`, `THE ARMY CRAWL`, `THE SURVIVOR'S BODY`, `SCRATCHES`, `THE LUNGE`, `LEANING IN TO BITE`, `FROZEN`, `WHAT THE CHARACTER SEES`, `WHAT IT KNOWS OF HIM`, `NERVES`, `MOVING AT A PERSON'S PACE`, `THE MACHINE'S LINKS AS A PERSON'S PARTS`, `WOUNDS ADD UP`, `WIND AND REAL FLIGHT`, `SCENT`, `COVER`, `FOCUS`, `THE MOVEMENT STICK`. Rounds through the zombie are `zRound`, blows are `zBlow`, wound effects are `zMechMul` and `zAfter`. In `app.js`: `HITS MADE VISIBLE`, `THE MOVEMENT STICK`, `TWO-STICK PLAY`, `THE CARRIED RETICLE`, `FOCUS`, `FIRE`, `THE OPENING SHOT`, `THE SIGNS THAT IT HURT HIM`, `TIME RUNNING`, `SIGHT`.
+Each part's first line names its job, and the file names follow it: for example `game/zombie-crawl.js`, `game/rounds-in-flesh.js`, `game/wounds.js`, `game/weapons-aim.js`, `app/sticks-reticle.js`, `app/focus.js`, `app/hud.js`. Within a part, big sections open with a comment whose first words are in capitals (`THE ARMY CRAWL`, `WOUNDS ADD UP`, `THE CARRIED RETICLE`), so searching the folder for a heading finds it. Rounds through the zombie are `zRound`, blows are `zBlow`, and wound effects are `zMechMul` and `zAfter`.
 
 ## Tools (`tools/`)
 
@@ -34,7 +36,7 @@ Run these from the repository root.
 - `mkref.cjs [seed]`: records a new reference run into `src/ref.js`.
 - `zbench.cjs`: the zombie movement bench.
 - `found/`: movement sets saved from earlier searches.
-- `old/`: every earlier one-off bench, lab and check script, kept for the record. Their paths were updated to the new layout, but many were written for one moment and may no longer run.
+- `old/`: every earlier one-off bench, lab and check script, kept for the record. They load the game through `src/join.cjs` like the others, but many were written for one moment and may no longer run.
 
 ## Formatting
 

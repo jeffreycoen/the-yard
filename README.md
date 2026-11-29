@@ -12,7 +12,7 @@ Needs Node 22 or newer. Nothing to install.
 node src/build.mjs
 ```
 
-This joins the sources into `src/shell.html` and writes `src/index.html`, the playable page. Open that file in a browser. The order the files are joined in is listed in `src/build.mjs`: `ref.js`, `core.js`, `walker.js`, `body.js`, `lib.js`, `game.js`, `cam.js`, `tests.js`, `render.js`, `scene.js`, `app.js`.
+This joins the sources into `src/shell.html` and writes `src/index.html`, the playable page. Open that file in a browser. The order the sources are joined in is listed in `src/sources.json`; `game.js` and `app.js` are kept as folders of smaller files (`src/game/`, `src/app/`). See [MAP.md](MAP.md).
 
 ## Tests
 

@@ -49,5 +49,30 @@
   "tests.js",
   "render.js",
   "scene.js",
-  "app.js"
+  {
+    "name": "app.js",
+    "dir": "app",
+    "parts": [
+      "base.js",
+      "sound.js",
+      "start.js",
+      "chain.js",
+      "aiming.js",
+      "sticks-reticle.js",
+      "attack.js",
+      "focus.js",
+      "input.js",
+      "intro-camera.js",
+      "commands-ui.js",
+      "hud.js",
+      "messages-help.js",
+      "inventory.js",
+      "menus.js",
+      "hurt-signs.js",
+      "frame.js",
+      "draw.js",
+      "labels.js",
+      "fog-minimap.js"
+    ]
+  }
 ]
