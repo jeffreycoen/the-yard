@@ -243,7 +243,7 @@ function tagEnt(g, e) { const o = Gm.op(g);
   A.tag = e.id; A.tagHold = true; const w = g.w; A.ret = [w.F[e.b * S] - w.F[o.b * S], w.F[e.b * S + 2] - w.F[o.b * S + 2]]; A.mouseAim = null; SFX.blip(); showRadio('ROOK', 'Tagged. I\'ll keep my eyes on it.'); return true; }
 function laserLine(g, t) { // [muzzle, end] of the laser in world space, or null when no gun is ready
   const o = Gm.op(g), v = twinVerb(g), dir = twinAimDir(g); if (!o || !v || !dir || v === VERB.GREN) return null; const wp = g.s.kit.ready[v - VERB.W1], W = Gm.WPN[wp.id]; if (W.c !== 'gun') return null;
-  const w = g.w, F = w.F; if (Gm.gunOk(g, o)) { const m = Gm.gunMuzzle(g, o); let T = 40; w.raycastSolid(m[0], m[1], m[2], m[3], m[4], m[5], T, o.b); if (w.rayT < T) T = w.rayT; if (m[4] < -1e-4) T = Math.min(T, -m[1] / m[4]); const cr = Gm.zOf(g); if (cr) { const hs = Gm.zLine(cr, m[0], m[1], m[2], [m[3], m[4], m[5]]); if (hs.length && hs[0].t0 < T) T = hs[0].t0; } return [[m[0], m[1], m[2]], [m[0] + m[3] * T, m[1] + m[4] * T, m[2] + m[5] * T], 0]; } /* the yard: the beam leaves the real rifle's muzzle along its bore, wherever his hold has it */
+  const w = g.w, F = w.F; if (Gm.gunOk(g, o)) { const m = Gm.gunMuzzle(g, o, heldId(g)); let T = 40; w.raycastSolid(m[0], m[1], m[2], m[3], m[4], m[5], T, o.b); if (w.rayT < T) T = w.rayT; if (m[4] < -1e-4) T = Math.min(T, -m[1] / m[4]); const cr = Gm.zOf(g); if (cr) { const hs = Gm.zLine(cr, m[0], m[1], m[2], [m[3], m[4], m[5]]); if (hs.length && hs[0].t0 < T) T = hs[0].t0; } return [[m[0], m[1], m[2]], [m[0] + m[3] * T, m[1] + m[4] * T, m[2] + m[5] * T], 0]; } /* the yard: the beam leaves the real rifle's muzzle along its bore, wherever his hold has it */
   const oo = o.b * S, off = 0.45 + (o.stance === Gm.STANCE.PRONE ? 0.35 : 0), sx = F[oo] + dir[0] * off, sz = F[oo + 2] + dir[1] * off, sy = F[oo + 1] + F[oo + O.HY] * 0.55;
   const lk = A.lock != null ? g.s.ents[A.lock] : null; let rise = 0; if (lk) { const hd = Math.hypot(F[lk.b * S] - sx, F[lk.b * S + 2] - sz) || 0.01; rise = (F[lk.b * S + 1] - sy) / hd; } /* at the figure's middle, as the shot is solved to arrive there; else level, as a shot at bare ground is fired */
   const sp = Gm.spreadOf(g, o, wp.id), ea = sp * (0.6 * Math.sin(t / 650) + 0.4 * Math.sin(t / 270 + 1.7)), eb = sp * (0.6 * Math.sin(t / 540 + 0.9) + 0.4 * Math.sin(t / 230 + 2.6)); /* the beam wanders over the same spread the shot's error is drawn from (shown, not drawn from the game's dice) */
@@ -259,6 +259,7 @@ function twinAimDir(g) { // world direction of the aim: toward the locked figure
 function twinAimQ(g, dir) { // the quantised aim the game takes: at the locked figure, else at the reticle point itself
   const w = g.w, o = Gm.op(g), lk = A.lock != null ? g.s.ents[A.lock] : null; let dx, dz; if (lk) { dx = w.F[lk.b * S] - w.F[o.b * S]; dz = w.F[lk.b * S + 2] - w.F[o.b * S + 2]; } else if (A.ret && Math.hypot(A.ret[0], A.ret[1]) > 0.5) { dx = A.ret[0]; dz = A.ret[1]; } else { dx = dir[0] * 12; dz = dir[1] * 12; } return Gm.quantAim(dx, dz);
 }
+function heldId(g) { const v = twinVerb(g), wp = v && v !== VERB.GREN ? g.s.kit.ready[v - VERB.W1] : null; return wp ? wp.id : null; } // the weapon in his hands
 function twinVerb(g) { const k = g.s.kit, i = A.wsel | 0; if (i === 2) { if (k.thr.gren > 0) return VERB.GREN; A.wsel = 0; return twinVerb(g); } return k.ready[i] ? VERB.W1 + i : k.ready[1 - i] ? VERB.W1 + 1 - i : 0; }
 // the spot aimed at, in the world: the locked figure's middle, else the ground under the reticle (the top of whatever is there). Returned as the line from the
 // rifle's muzzle: [up or down (hundred-thousandths of a radian), range (cm), direction across the ground x and z (ten-thousandths)], or null without a held rifle
@@ -266,7 +267,7 @@ function aimSpot(g, dir) {
   const o = Gm.op(g); if (!o || !Gm.gunOk(g, o)) return null; const w = g.w, F = w.F, lk = A.lock != null ? g.s.ents[A.lock] : null, ob = o.b * S; let tx, ty, tz;
   if (lk) { tx = F[lk.b * S]; ty = F[lk.b * S + 1]; tz = F[lk.b * S + 2]; }
   else { const R = A.ret && Math.hypot(A.ret[0], A.ret[1]) > 0.5 ? A.ret : [dir[0] * 12, dir[1] * 12]; tx = F[ob] + R[0]; tz = F[ob + 2] + R[1]; const hb = w.raycastSolid(tx, 6, tz, 0, -1, 0, 6, o.b); ty = hb >= 0 ? 6 - w.rayT : 0; }
-  const m0 = Gm.gunMuzzle(g, o), m = [m0[0] - m0[3] * 1.2, m0[1] - m0[4] * 1.2, m0[2] - m0[5] * 1.2], hx = tx - m[0], hz = tz - m[2], hl = Math.hypot(hx, hz); if (hl < 0.3) return null; /* from the shoulder pocket the bore turns about, so the line holds however the rifle is tipped */
+  const m0 = Gm.gunMuzzle(g, o, heldId(g)), m = [m0[0] - m0[3] * 1.2, m0[1] - m0[4] * 1.2, m0[2] - m0[5] * 1.2], hx = tx - m[0], hz = tz - m[2], hl = Math.hypot(hx, hz); if (hl < 0.3) return null; /* from the shoulder pocket the bore turns about, so the line holds however the rifle is tipped */
   return [Math.round(Math.atan2(ty - m[1], hl) * 1e5), Math.round(hl * 100), Math.round(hx / hl * 10000), Math.round(hz / hl * 10000)];
 }
 function twinSlice(g, sv) {
@@ -309,7 +310,7 @@ function mgClose() { A.mg = null; const el = $('mgp'); if (el) el.style.display 
 // the view from Rook's eye: a frame round the target's body, and for each point of the panel the part its line meets first, or cover, or nothing
 function mgView(g) {
   const s = g.s, w = g.w, F = w.F, o = Gm.op(g), t = s.ents[A.mg.t], zm = Gm.zOf(g, t), cr = Gm.zCr(zm), ob = o.b * S;
-  const m0 = Gm.gunOk(g, o) ? Gm.gunMuzzle(g, o) : null, eye = m0 ? [m0[0] - m0[3] * 1.2, m0[1] - m0[4] * 1.2 + 0.075, m0[2] - m0[5] * 1.2] : [F[ob], F[ob + 1] + F[ob + O.HY] * 0.65, F[ob + 2]]; /* his eye at the scope, just above the bore's shoulder pocket */ let cx = 0, cy = 0, cz = 0, n = 0; const L = cr.links;
+  const m0 = Gm.gunOk(g, o) ? Gm.gunMuzzle(g, o, heldId(g)) : null, eye = m0 ? [m0[0] - m0[3] * 1.2, m0[1] - m0[4] * 1.2 + 0.075, m0[2] - m0[5] * 1.2] : [F[ob], F[ob + 1] + F[ob + O.HY] * 0.65, F[ob + 2]]; /* his eye at the scope, just above the bore's shoulder pocket */ let cx = 0, cy = 0, cz = 0, n = 0; const L = cr.links;
   for (const b of L) { if (cr.lost && cr.lost[b.nm]) continue; cx += b.pos.x / 4; cy += b.pos.y / 4; cz += b.pos.z / 4; n++; } cx /= n; cy /= n; cz /= n;
   let c = [cx - eye[0], cy - eye[1], cz - eye[2]]; const d0 = Math.hypot(c[0], c[1], c[2]) || 1; c = c.map((v) => v / d0);
   let r = [c[1] * 0 - c[2] * 1, c[2] * 0 - c[0] * 0, c[0] * 1 - c[1] * 0]; const rl = Math.hypot(r[0], r[1], r[2]) || 1; r = r.map((v) => v / rl); const u = [r[1] * c[2] - r[2] * c[1], r[2] * c[0] - r[0] * c[2], r[0] * c[1] - r[1] * c[0]];
@@ -650,7 +651,7 @@ const ICODEFS = '<svg width="0" height="0" style="position:absolute" aria-hidden
   ['st-paper', '#f1ead4', '#dcd2b4', '#b4a985'], ['st-brick', '#c9694a', '#a24e33', '#6e2f1e'], ['st-tin', '#eef1f3', '#b3bac0', '#7b848b'], ['st-orange', '#f7ad55', '#e07b28', '#9a4b14'],
 ].map((c) => '<linearGradient id="' + c[0] + '" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="' + c[1] + '"/><stop offset=".5" stop-color="' + c[2] + '"/><stop offset="1" stop-color="' + c[3] + '"/></linearGradient>').join('') +
   '<radialGradient id="st-glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".95"/><stop offset=".5" stop-color="#ff8a3a" stop-opacity=".45"/><stop offset="1" stop-color="#ff5a1a" stop-opacity="0"/></radialGradient></defs></svg>';
-const ICOW = { ar: 'ar', r22: 'rifle', hunt: 'hunt', rev: 'pistol', shot: 'shotgun', xbow: 'xbow', knife: 'knife', pipe: 'pipe', hatchet: 'hatchet' };
+const ICOW = { p45: 'pistol', ar: 'ar', r22: 'rifle', hunt: 'hunt', rev: 'pistol', shot: 'shotgun', xbow: 'xbow', knife: 'knife', pipe: 'pipe', hatchet: 'hatchet' };
 function icoOf(it) { return it.k === 'wpn' ? ICOW[it.id] : it.k === 'tool' ? it.t : it.k === 'ammo' ? 'ammo' : it.k === 'thr' ? it.t : it.k; }
 function svgI(n) { if (!document.getElementById('st-steel')) document.body.insertAdjacentHTML('beforeend', ICODEFS); return '<svg viewBox="0 0 64 64" class="ic">' + (ICO[n] || '') + '</svg>'; }
 function catOf(it) { return it.k === 'wpn' ? 'cw' : it.k === 'tool' ? (it.t === 'bandage' ? 'cm' : 'ct') : it.k === 'med' ? 'cm' : it.k === 'ammo' ? 'ca' : it.k === 'thr' ? 'cx' : 'cg'; }

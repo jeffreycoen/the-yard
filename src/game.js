@@ -358,7 +358,7 @@ function newGame(seed, opts) { // opts.groups: how many groups of walking dead (
   // the machine
   if (M.spawns.hauler) { const L = M.spawns.haulerLoop; spawnMech(g, M.spawns.hauler[0], M.spawns.hauler[1], C.fm.atan2(L[1][0] - L[0][0], L[1][1] - L[0][1])); }
   for (const c of M.caches) { const b = w.addBox(c[0], 0.36, c[1], 0.42, 0.36, 0.3, 45, { kind: K.CACHE, friction: 0.7, restitution: 0, q: yawQ(c[2], 1) }); ent({ t: 'cache', b, st: ST.OK, loot: c[3], n: c[4] }); }
-  if (yard) { yardItems(g, ent); s.kit.thr.brick = 2; s.kit.ammo.a556 = 90; s.kit.pack.push(s.kit.ready[1]); s.kit.ready[1] = { id: 'ar', dur: 0, wear: 0 }; s.kit.thr.gren = 3; } /* the yard: the .22 and an assault rifle ready, the knife in his pack, three magazines of 30, three grenades */ // two bricks to throw
+  if (yard) { yardItems(g, ent); s.kit.thr.brick = 2; s.kit.ammo.a556 = 90; s.kit.pack.push(s.kit.ready[1]); s.kit.ready[1] = { id: 'ar', dur: 0, wear: 0 }; s.kit.thr.gren = 3; s.kit.ready[0] = { id: 'p45', dur: 0, wear: 0 }; s.kit.ammo.a45 = 21; s.kit.ammo.a22 = 0; } /* the yard: a .45 pistol (three magazines of 7) and an assault rifle ready (the .22 rifle is no longer in his starting kit; it stays in the game), the knife in his pack, three magazines of 30, three grenades */ // two bricks to throw
   if (!s.old) { // what everyone carries. Its own random stream, so nothing else on the map shifts.
     const rk = new RNG((seed ^ 0xdead1) >>> 0); let hi = 0;
     const HK = [['shot', 'shell', 3, 'pipe', { med: 1 }], ['hunt', 'rf', 4, 'knife', { food: 1 }], ['rev', 'a38', 5, 'pipe', { fuel: 1 }], ['rev', 'a38', 4, 'hatchet', { food: 1 }]];
@@ -929,6 +929,7 @@ const RND = { // m kg, v m/s at the muzzle, d m across, cd: drag in the body wit
   shot: { n: 'buckshot pellet', m: 0.0035, v: 370, d: 0.0084, cd: 0.47, wr: 1.0 },
   hunt: { n: 'rifle round', m: 0.0097, v: 820, d: 0.0123, cd: 0.9, wr: 3.0 }, // a soft point, counted at its opened width
   frag: { n: 'grenade fragment', m: 0.0006, v: 1400, d: 0.0055, cd: 1.6, wr: 1.5 }, // a notched-wire or cast-body fragment: weight and speed are my numbers in the published range
+  p45: { n: '.45 round', m: 0.0149, v: 253, d: 0.01148, cd: 0.8, wr: 1.2 }, // 230 grain full metal jacket at about 830 ft/s, the common published load; drag in flesh and crush width as the .38's (my numbers)
   ar: { n: '5.56 round', m: 0.0036, v: 990, d: 0.0057, cd: 1.1, wr: 2.5 }, // 55 grain at 990 m/s, as the published load; its drag in flesh (it yaws and breaks up) is my number
   xbow: { n: 'bolt', m: 0.026, v: 100, d: 0.0124, db: 0.006, cd: 0.5, wr: 1.3 }, // db: the width of its point, which is all that meets bone
 };
@@ -1338,11 +1339,12 @@ const WPN = {
   r22: { n: '.22 rifle', c: 'gun', a: 'a22', ap: 2, noise: 0, r: 0.03, m: 0.25, v: 90, edge: 4, dmg: 1 },
   rev: { n: 'Revolver', c: 'gun', a: 'a38', ap: 1, noise: 24, r: 0.035, m: 0.5, v: 75, edge: 3, dmg: 1 },
   shot: { n: 'Shotgun', c: 'gun', a: 'shell', ap: 2, noise: 32, r: 0.03, m: 0.6, v: 70, pel: 7, spread: 0.03, edge: 2.4, dmg: 2 },
+  p45: { n: '.45 pistol', c: 'gun', a: 'a45', ap: 1, noise: 28, r: 0.035, m: 0.5, v: 75, edge: 3, dmg: 1 }, // a seven-round pistol; noise between the revolver and the shotgun (my number)
   ar: { n: 'Assault rifle', c: 'gun', a: 'a556', ap: 1, noise: 40, r: 0.03, m: 0.3, v: 100, edge: 3.5, dmg: 2, burst: 3, gap: 5 }, // burst: three rounds a pull, gap steps apart (750 a minute)
   hunt: { n: 'Hunting rifle', c: 'gun', a: 'rf', ap: 2, noise: 36, r: 0.035, m: 0.6, v: 100, edge: 3.5, dmg: 2 },
   brick: { n: 'Brick', c: 'thrown', m: 2.5, edge: 1, dmg: 1 },
 };
-const AMMON = { bolt: 'bolts', a22: '.22 rounds', a38: '.38 rounds', shell: 'shells', rf: 'rifle rounds', a556: '5.56 rounds' };
+const AMMON = { a45: '.45 rounds', bolt: 'bolts', a22: '.22 rounds', a38: '.38 rounds', shell: 'shells', rf: 'rifle rounds', a556: '5.56 rounds' };
 const THRV = ['bottle', 'brick', 'petrol', 'flare', 'pipeb'], THRN = { bottle: 'Bottle', brick: 'Brick', petrol: 'Petrol bomb', flare: 'Flare', pipeb: 'Pipe bomb', gren: 'Grenade' };
 const FIRE = { r: 2.2, turns: 3, noise: 9 }, FLARE = { turns: 4, noise: 14 };
 function r22Noise(wp) { const r = RIFLE.n0 + RIFLE.wear * (wp.wear | 0); return r > RIFLE.max ? RIFLE.max : r; }
@@ -1358,8 +1360,8 @@ const SKW = { mech: 'Mechanics', brawn: 'Brawn', ath: 'Athletics', stealth: 'Ste
 const SKN = { rifle: 'Rifle', pistol: 'Pistol', shotgun: 'Shotgun', bow: 'Crossbow', hand: 'Hand weapons' };
 const ROOK_SK = { rifle: 75, pistol: 45, shotgun: 55, bow: 60, hand: 60, mech: 40, brawn: 55, ath: 55, stealth: 65, scav: 50, med: 35, thr: 50 };
 const HOLD_SK = [{ shotgun: 55, hand: 45 }, { rifle: 60, hand: 40 }, { pistol: 45, hand: 50 }, { pistol: 35, hand: 55 }];
-const WSK = { ar: 'rifle', r22: 'rifle', hunt: 'rifle', rev: 'pistol', shot: 'shotgun', xbow: 'bow', knife: 'hand', pipe: 'hand', hatchet: 'hand' };
-const SPR = { ar: 0.009, r22: 0.011, hunt: 0.007, rev: 0.018, shot: 0.02, xbow: 0.014, knife: 0.05, pipe: 0.09, hatchet: 0.08 }; // guns: radians at skill 64; hand weapons: metres
+const WSK = { p45: 'pistol', ar: 'rifle', r22: 'rifle', hunt: 'rifle', rev: 'pistol', shot: 'shotgun', xbow: 'bow', knife: 'hand', pipe: 'hand', hatchet: 'hand' };
+const SPR = { p45: 0.018, ar: 0.009, r22: 0.011, hunt: 0.007, rev: 0.018, shot: 0.02, xbow: 0.014, knife: 0.05, pipe: 0.09, hatchet: 0.08 }; // guns: radians at skill 64; hand weapons: metres
 const AIMF = { crouch: 0.8, prone: 0.6, moved: 1.35, hurt: 1.25, unskilled: 40 };
 function skillOf(e, wid) { const k = WSK[wid]; return e.sk && e.sk[k] !== undefined ? e.sk[k] : AIMF.unskilled; }
 function aimFactors(g, o) { const f = []; if (o.t === 'op') { if (o.stance === STANCE.CROUCH) f.push(['crouched', AIMF.crouch]); else if (o.stance === STANCE.PRONE) f.push(['prone', AIMF.prone]); if (o.mvT === g.s.turn) f.push(['moved', AIMF.moved]); else if (g.s.yard && o.stance !== STANCE.PRONE && braced(g, o)) f.push(['braced', BRACE.k]); if (o.hp < 3) f.push(['hurt', AIMF.hurt]); } else if ((o.bleed | 0) > 0) f.push(['hurt', AIMF.hurt]); return f; }
@@ -1460,7 +1462,7 @@ function fireRound(g, o, wid, dx, dz, dy, tb) {
 
 // a shot from the rifle he holds: from the muzzle, along the bore as it points this step, with the rifle's own velocity added; the round's momentum kicks the rifle back
 function gunFire(g, o, wid) {
-  const s = g.s, w = g.w, F = w.F, W = flyW(g, wid), m = gunMuzzle(g, o), gb = o.gun.b * S, n = W.pel || 1; let first = -1;
+  const s = g.s, w = g.w, F = w.F, W = flyW(g, wid), m = gunMuzzle(g, o, wid), gb = o.gun.b * S, n = W.pel || 1; let first = -1;
   for (let i = 0; i < n; i++) {
     const a = n > 1 ? (i - (n - 1) / 2) * W.spread : 0, up = n > 1 && a !== 0 ? ((i & 1) ? 0.5 : -0.5) * W.spread : 0; let ux = m[3] - m[5] * a, uy = m[4] + up, uz = m[5] + m[3] * a; const l = Math.hypot(ux, uy, uz); ux /= l; uy /= l; uz /= l;
     const b = w.addSphere(m[0] + ux * 0.02, m[1] + uy * 0.02, m[2] + uz * 0.02, W.r, W.m, { kind: K.SHOT, bullet: true, group: 1, friction: 0.4, restitution: 0.1, linDamp: 0, angDamp: 3 });
@@ -2768,7 +2770,8 @@ function buildGun(g, o) {
 }
 function gunOk(g, o) { return !!(o && o.gun && g.w.hingeAlive(o.gun.hy) && g.w.hingeAlive(o.gun.hp)); }
 function gunStance(g, o) { if (!gunOk(g, o)) return; const w = g.w, HF = w.HF, P = GUNB.piv[o.stance | 0], h = o.gun.hp * C.HS; HF[h] = P[0]; HF[h + 1] = P[1]; HF[h + 2] = P[2]; w.wake(o.b); w.wake(o.gun.b); } // the shoulder pocket moves with his stance
-function gunMuzzle(g, o) { const F = g.w.F, b = o.gun.b, m = qrotB(F, b, GUNB.muz[0], GUNB.muz[1], GUNB.muz[2] - GUNB.cz), d = qrotB(F, b, 0, 0, 1); return [F[b * S + O.PX] + m[0], F[b * S + O.PY] + m[1], F[b * S + O.PZ] + m[2], d[0], d[1], d[2]]; }
+const MUZ = { p45: [0, 0.03, 0.36] }; // a pistol's muzzle: just ahead of his front hand, where it is drawn (the held body is still the rifle's)
+function gunMuzzle(g, o, wid) { const F = g.w.F, b = o.gun.b, M = (wid && MUZ[wid]) || GUNB.muz, m = qrotB(F, b, M[0], M[1], M[2] - GUNB.cz), d = qrotB(F, b, 0, 0, 1); return [F[b * S + O.PX] + m[0], F[b * S + O.PY] + m[1], F[b * S + O.PZ] + m[2], d[0], d[1], d[2]]; }
 // the line a shot must leave on to arrive: toward a called part with its lead and drop, or level along the aim; aimed into the wind for what he reads of it
 function shotLine(g, o, wid, dx, dz, tb, sx, sy, sz) {
   const s = g.s, F = g.w.F, W = flyW(g, wid); let lx = 0, lz = 0, ly = 0;
@@ -2785,7 +2788,7 @@ function gunStep(g) {
   const v = s.kit && s.kit.ready ? s.kit.ready.find((r) => r && WPN[r.id] && WPN[r.id].c === 'gun') : null, sp = v && !s.sure ? spreadOf(g, o, v.id) : 0, a = Math.exp(-DT / GUNB.tau), kq = Math.sqrt(1 - a * a);
   G2.e[0] = G2.e[0] * a + kq * bell(s); G2.e[1] = G2.e[1] * a + kq * bell(s);
   let D = null; const up = s.aimd && alive(o) && o.st !== ST.DOWN && v;
-  if (up) { const l = Math.hypot(s.aimd[0], s.aimd[1]) || 1, m = gunMuzzle(g, o); D = shotLine(g, o, v.id, s.aimd[0] / l, s.aimd[1] / l, s.aimTb != null ? s.aimTb : -1, m[0], m[1], m[2]);
+  if (up) { const l = Math.hypot(s.aimd[0], s.aimd[1]) || 1, m = gunMuzzle(g, o, v.id); D = shotLine(g, o, v.id, s.aimd[0] / l, s.aimd[1] / l, s.aimTb != null ? s.aimTb : -1, m[0], m[1], m[2]);
     if (s.aimFy != null) { const h = Math.hypot(D[0], D[2]) || 1, zi = s.ents[s.zIdx], X = s.aimX || (zi ? Math.hypot(F[zi.b * S + O.PX] - m[0], F[zi.b * S + O.PZ] - m[2]) : 10), W = flyW(g, v.id), p = s.aimFy + 0.5 * C.GRAV * X / (W.v * W.v); D = [D[0] / h * Math.cos(p), Math.sin(p), D[2] / h * Math.cos(p)]; } /* a FOCUS shot: the line picked, raised for the drop at the target's range as a sighted-in scope does */
     const ea = G2.e[0] * sp, eb = G2.e[1] * sp; D = [D[0] - D[2] * ea, D[1] + eb, D[2] + D[0] * ea]; const dl = Math.hypot(D[0], D[1], D[2]) || 1; D = [D[0] / dl, D[1] / dl, D[2] / dl]; } /* kept a unit line: unnormalised, a steep aim never read as on the line and the shot went at the time limit */
   let yT = 0, pT = GUNB.low; if (D) { const L = qinvB(F, o.b, D[0], D[1], D[2]); yT = Math.atan2(L[0], L[2]); pT = Math.atan2(L[1], Math.hypot(L[0], L[2])); }

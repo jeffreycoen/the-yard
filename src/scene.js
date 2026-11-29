@@ -203,6 +203,11 @@ function longRifle() { // Rook's: along +z of the current frame
   p2(0, 0.065, 0.0, 0.02, 0.1, 0.02, CYL, GUN, MAT.METAL, HPI); p2(0, 0.065, 0.104, 0.016, 0.016, 0.004, ELL, [0.4, 0.75, 0.9], MAT.GEAR); p2(0, -0.05, 0.02, 0.014, 0.035, 0.03, SOFT, GUN, MAT.METAL); // scope, magazine
 }
 let GUNID = 'r22'; function setGun(id) { GUNID = id; }
+function pistol45() { // the .45: a dark steel slide and frame, the grip under his front hand, the muzzle at z 0.36 where its rounds leave (game.js MUZ)
+  p2(0, 0.03, 0.27, 0.0135, 0.016, 0.09, BOXS, GUN, MAT.METAL); p2(0, 0.008, 0.265, 0.012, 0.009, 0.08, BOXS, [0.1, 0.1, 0.11], MAT.METAL); // slide, frame
+  p2(0, -0.03, 0.205, 0.0125, 0.045, 0.02, BOXS, [0.16, 0.12, 0.09], MAT.GEAR, -0.25); p2(0, -0.012, 0.25, 0.004, 0.014, 0.016, BOXS, GUN, MAT.METAL); // grip, trigger guard
+  p2(0, 0.048, 0.35, 0.003, 0.004, 0.004, BOXS, GUN, MAT.METAL); p2(0, 0.03, 0.362, 0.006, 0.006, 0.003, CYL, [0.05, 0.05, 0.05], MAT.METAL, HPI); // front sight, bore
+}
 function assaultRifle() { // the assault rifle: black, with a pistol grip, a curved magazine and a carry handle; muzzle where the .22's is
   const BK = [0.07, 0.075, 0.08], DK = [0.12, 0.125, 0.13];
   p2(0, -0.005, -0.3, 0.022, 0.04, 0.13, SOFT, BK, MAT.GEAR); p2(0, 0.012, -0.13, 0.012, 0.06, 0.012, CYL, DK, MAT.METAL, HPI); // stock and buffer tube
@@ -312,7 +317,7 @@ function drawBody(g, w, b, t, opt) {
     if (kind !== K.PLATE) { tint = e.st === ST.DOWN ? 0.6 : 1; if (e.sick >= 0) { tr = 0.8; tg = 1.05; tb = 0.75; } if (e.st === ST.DORMANT) { tr = 0.8; tg = 0.95; tb = 1.15; } }
     if (kind !== K.PLATE || (e.plates && e.plates.indexOf(b) >= 0 && w.jointedTo && e.pl.some((P) => P[0] === b && w.jointedTo(P[1] < 0 ? e.b : e.rig.p[P[1]], b)))) { rigPart(e, b, role, kind, Math.hypot(F[e.b * S + O.VX], F[e.b * S + O.VZ]), t, hx, hy, hz); return; }
   }
-  if (kind === K.GUN) { fr(0, 0, -Gm.GUNB.cz, 0); if (GUNID === 'ar') assaultRifle(); else longRifle(); return; } // Rook's rifle, a body of its own
+  if (kind === K.GUN) { fr(0, 0, -Gm.GUNB.cz, 0); if (GUNID === 'ar') assaultRifle(); else if (GUNID === 'p45') pistol45(); else longRifle(); return; } // Rook's rifle, a body of its own
   if (kind === K.OP || kind === K.GUARD || kind === K.DEAD || kind === K.PRISONER) {
     let style = kind === K.OP ? 'op' : kind === K.DEAD ? 'dead' : kind === K.PRISONER ? 'varga' : (e && e.t === 'heavy' ? 'heavy' : 'guard');
     const sp = Math.hypot(F[o + O.VX], F[o + O.VZ]); const still = e && (e.st === ST.STUN || e.st === ST.DOWN);
