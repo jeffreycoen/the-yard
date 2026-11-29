@@ -562,8 +562,8 @@ function refreshAct() { // confirm bar and hint line; cheap, runs when its key c
 // THE YARD: the characters go unnamed on screen for now. Every name shown passes through here (the game keeps its own names inside)
 function unname(t) { return String(t).replace(/SILENT THAW/g, 'THE YARD').replace(/Kestrel Station/g, 'the station').replace(/\bROOK\b/g, 'YOU').replace(/\bMOTH\b/g, 'CAMP').replace(/(^|[.!?:]\s+|>\s*)Rook\b/g, '$1The survivor').replace(/\bRook\b/g, 'the survivor').replace(/(^|[.!?:]\s+|>\s*)Moth\b/g, '$1Camp').replace(/\bMoth\b/g, 'camp'); }
 function showRadio(who, txt) { const el = $('radio'); el.innerHTML = '<b>' + unname(who) + '</b> ' + unname(txt); el.classList.add('show'); clearTimeout(A.radioT); A.radioT = setTimeout(() => el.classList.remove('show'), 4200 + txt.length * 40); }
-function modal(html) { const m = $('modal'); m.innerHTML = '<div class="card">' + unname(html) + '</div>'; m.style.display = 'flex'; A.modal = true; return m; }
-function hideModal() { $('modal').style.display = 'none'; A.modal = false; }
+function modal(html) { const m = $('modal'); m.innerHTML = '<div class="card">' + unname(html) + '</div>'; m.style.display = 'flex'; A.modal = true; document.body.classList.add('mo'); return m; }
+function hideModal() { $('modal').style.display = 'none'; A.modal = false; document.body.classList.remove('mo'); }
 // is the zombie's real body moving? (its pieces in the main world only follow it, so the stillness check there cannot see it)
 function zMoving(g) { const s = g.s; if (!s.zw) return false; return Gm.zEnts(g).some((e) => zMoving1(g, e)); }
 function zMoving1(g, e) { if (!e || e.park) return false; const m = Gm.zOf(g, e); if (!m) return false; let v2 = 0; for (const b of m.links) { const q = b.v.x * b.v.x + b.v.y * b.v.y + b.v.z * b.v.z; if (q > v2) v2 = q; } return v2 / 4 > 0.0025; } // solver speeds are twice real ones
