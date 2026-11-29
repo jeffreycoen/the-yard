@@ -1,0 +1,10 @@
+{
+  "name": "the-yard",
+  "private": true,
+  "description": "The Yard: a browser survival game built as one page with its own physics engine.",
+  "scripts": {
+    "build": "node src/build.mjs",
+    "test": "node src/run-tests.cjs",
+    "test:quick": "node src/run-tests.cjs --quick"
+  }
+}
