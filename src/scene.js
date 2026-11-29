@@ -1,582 +1,2048 @@
 // ===== scene.js : how the world is dressed for drawing. Figures, lamps, floors, particles. =====
 // Render-only. Nothing here touches the simulation or its hash; Math.random is allowed here.
 (function (G) {
-'use strict';
-const C = G.core, S = C.S, NI = C.NI, O = C.O, IO = C.IO, FL = C.FLAG, Gm = G.game, K = Gm.K, ST = Gm.ST, MAT = G.render.MAT, MAXL = G.render.MAXL;
-let RR = null, bx = 0, by = 0, bz = 0, bqw = 1, bqx = 0, bqy = 0, bqz = 0, tint = 1, ghost = null, tr = 1, tg = 1, tb = 1;
-const T = [0, 0, 0];
-function rot(lx, ly, lz) {
-  const cx = bqy * lz - bqz * ly + bqw * lx, cy = bqz * lx - bqx * lz + bqw * ly, cz = bqx * ly - bqy * lx + bqw * lz;
-  T[0] = lx + 2 * (bqy * cz - bqz * cy); T[1] = ly + 2 * (bqz * cx - bqx * cz); T[2] = lz + 2 * (bqx * cy - bqy * cx);
-}
-// a part in the body's local frame; ax = extra rotation about local x
-function part(lx, ly, lz, sx, sy, sz, shape, col, mat, ax) {
-  rot(lx, ly, lz);
-  let qx = bqx, qy = bqy, qz = bqz, qw = bqw;
-  if (ax) { const h = ax * 0.5, s = Math.sin(h), c = Math.cos(h); qw = bqw * c - bqx * s; qx = bqw * s + bqx * c; qy = bqy * c + bqz * s; qz = bqz * c - bqy * s; }
-  if (ghost) RR.push(bx + T[0], by + T[1], bz + T[2], qx, qy, qz, qw, sx * 1.02, sy * 1.02, sz * 1.02, shape, ghost[0], ghost[1], ghost[2], MAT.GHOST, ghost[3]);
-  else if (mat === MAT.EMIS) RR.push(bx + T[0], by + T[1], bz + T[2], qx, qy, qz, qw, sx, sy, sz, shape, col[0], col[1], col[2], mat, 1);
-  else RR.push(bx + T[0], by + T[1], bz + T[2], qx, qy, qz, qw, sx, sy, sz, shape, col[0] * tint * tr, col[1] * tint * tg, col[2] * tint * tb, mat, 1);
-}
-// ---- figures: built from rounded boxes, balls and tapering round limbs, in sub-frames that turn about the body's x axis ----
-const BOXS = 0, ELL = 1, SOFT = 2, CYL = 3, HPI = Math.PI / 2;
-let fx = 0, fy = 0, fz = 0, fa = 0, fcs = 1, fsn = 0;
-function fr(x, y, z, a) { fx = x; fy = y; fz = z; fa = a; fcs = Math.cos(a); fsn = Math.sin(a); }
-function sub(lx, ly, lz, a) { fr(fx + lx, fy + ly * fcs - lz * fsn, fz + ly * fsn + lz * fcs, fa + a); }
-function p2(lx, ly, lz, sx, sy, sz, shape, col, mat, ax) { part(fx + lx, fy + ly * fcs - lz * fsn, fz + ly * fsn + lz * fcs, sx, sy, sz, shape, col, mat, fa + (ax || 0)); }
-// a round limb from point a to point b of the current body (body coordinates), radius r: for poses the pitch-only frames can't reach
-function seg(ax, ay, az, bx2, by2, bz2, r, col, mat, shape) {
-  let dx = bx2 - ax, dy = by2 - ay, dz = bz2 - az; const l = Math.hypot(dx, dy, dz) || 1e-6; dx /= l; dy /= l; dz /= l;
-  let w = 1 + dy, x = dz, z = -dx; if (w < 1e-6) { w = 0; x = 1; z = 0; } const n = Math.hypot(w, x, z); w /= n; x /= n; z /= n; // turns local y onto the limb
-  push4((ax + bx2) / 2, (ay + by2) / 2, (az + bz2) / 2, quatMul(bqw, bqx, bqy, bqz, w, x, 0, z), r, l / 2, r, shape == null ? CYL : shape, col, mat);
-}
-const _q = [0, 0, 0, 0];
-function quatMul(aw, ax, ay, az, cw, cx, cy, cz) { _q[0] = aw * cw - ax * cx - ay * cy - az * cz; _q[1] = aw * cx + ax * cw + ay * cz - az * cy; _q[2] = aw * cy - ax * cz + ay * cw + az * cx; _q[3] = aw * cz + ax * cy - ay * cx + az * cw; return _q; }
-function push4(lx, ly, lz, q, sx, sy, sz, shape, col, mat) { rot(lx, ly, lz); if (ghost) RR.push(bx + T[0], by + T[1], bz + T[2], q[1], q[2], q[3], q[0], sx * 1.02, sy * 1.02, sz * 1.02, shape, ghost[0], ghost[1], ghost[2], MAT.GHOST, ghost[3]); else RR.push(bx + T[0], by + T[1], bz + T[2], q[1], q[2], q[3], q[0], sx, sy, sz, shape, col[0] * tint * tr, col[1] * tint * tg, col[2] * tint * tb, mat, 1); }
-// the elbow of a two-part limb from shoulder s to hand h (lengths a, b), bent toward the pole direction p
-function elbow(s, h, a, b, p) {
-  let ux = h[0] - s[0], uy = h[1] - s[1], uz = h[2] - s[2]; let d = Math.hypot(ux, uy, uz) || 1e-6; ux /= d; uy /= d; uz /= d; d = Math.min(d, (a + b) * 0.999);
-  const x = (a * a - b * b + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, a * a - x * x)), pd = p[0] * ux + p[1] * uy + p[2] * uz; let vx = p[0] - pd * ux, vy = p[1] - pd * uy, vz = p[2] - pd * uz; const vl = Math.hypot(vx, vy, vz) || 1; vx /= vl; vy /= vl; vz /= vl;
-  return [s[0] + ux * x + vx * hh, s[1] + uy * x + vy * hh, s[2] + uz * x + vz * hh];
-}
-// Rook shouldering the long rifle: body bladed left side forward, butt in the right shoulder, cheek down on the stock, the right hand on the grip with the elbow out, the left hand under the fore-end with the elbow under the rifle
-// both arms from the shoulders to the hands (body coordinates), each bent at the elbow toward its pole
-function armsTo(L, k, R0, L0, gR, gL, pR, pL) {
-  const a = 0.26 * k, b = 0.27 * k, eR = elbow(R0, gR, a, b, pR), eL = elbow(L0, gL, a, b, pL);
-  for (const [S0, E, Hd] of [[R0, eR, gR], [L0, eL, gL]]) {
-    part(S0[0], S0[1], S0[2], 0.074 * k, 0.076 * k, 0.08 * k, ELL, L.suit, L.m); seg(S0[0], S0[1], S0[2], E[0], E[1], E[2], 0.068 * k, L.suit, L.m);
-    part(E[0], E[1], E[2], 0.057 * k, 0.057 * k, 0.06 * k, ELL, L.suit, L.m); const fx2 = E[0] + (Hd[0] - E[0]) * 0.8, fy2 = E[1] + (Hd[1] - E[1]) * 0.8, fz2 = E[2] + (Hd[2] - E[2]) * 0.8;
-    seg(E[0], E[1], E[2], fx2, fy2, fz2, 0.056 * k, L.suit, L.m); seg(fx2, fy2, fz2, Hd[0], Hd[1], Hd[2], 0.05 * k, L.gloves, MAT.GEAR); part(Hd[0], Hd[1], Hd[2], 0.045 * k, 0.05 * k, 0.05 * k, SOFT, L.gloves, MAT.GEAR);
+  'use strict';
+  const C = G.core,
+    S = C.S,
+    NI = C.NI,
+    O = C.O,
+    IO = C.IO,
+    FL = C.FLAG,
+    Gm = G.game,
+    K = Gm.K,
+    ST = Gm.ST,
+    MAT = G.render.MAT,
+    MAXL = G.render.MAXL;
+  let RR = null,
+    bx = 0,
+    by = 0,
+    bz = 0,
+    bqw = 1,
+    bqx = 0,
+    bqy = 0,
+    bqz = 0,
+    tint = 1,
+    ghost = null,
+    tr = 1,
+    tg = 1,
+    tb = 1;
+  const T = [0, 0, 0];
+  function rot(lx, ly, lz) {
+    const cx = bqy * lz - bqz * ly + bqw * lx,
+      cy = bqz * lx - bqx * lz + bqw * ly,
+      cz = bqx * ly - bqy * lx + bqw * lz;
+    T[0] = lx + 2 * (bqy * cz - bqz * cy);
+    T[1] = ly + 2 * (bqz * cx - bqx * cz);
+    T[2] = lz + 2 * (bqx * cy - bqy * cx);
   }
-}
-function rookAim(L, k, hipY, hipZ, lean, la, lb, st, pose) {
-  const TH = 0.6, c = Math.cos(TH), sn = Math.sin(TH), h = TH * 0.5, sw = bqw, sx = bqx, sy = bqy, sz = bqz;
-  const yq = quatMul(sw, sx, sy, sz, Math.cos(h), 0, Math.sin(h), 0); bqw = yq[0]; bqx = yq[1]; bqy = yq[2]; bqz = yq[3]; // the bladed frame
-  for (let i = 0; i < 2; i++) { const side = i ? 1 : -1; fr(side * 0.095 * k, hipY, hipZ, 0); leg(L, k, 0.8, la[i], lb[i], side, st); }
-  fr(0, hipY, hipZ, lean); torso(L, k, 1, st, pose);
-  bqw = sw; bqx = sx; bqy = sy; bqz = sz; // back to the body's own frame, which faces the target
-  const sh = (side) => { const x = side * 0.275 * k, y = hipY + 0.455 * Math.cos(lean), z = hipZ + 0.455 * Math.sin(lean); return [x * c + z * sn, y, -x * sn + z * c]; };
-  const R0 = sh(1), L0 = sh(-1), ry = R0[1] + 0.075, rx = 0.115, rz = R0[2] + 0.05 + 0.44; // the rifle's frame: the butt pad against the right shoulder
-  const gR = pose.gun ? pose.gun.gR : [rx, ry - 0.075, rz - 0.09], gL = pose.gun ? pose.gun.gL : [rx - 0.01, ry - 0.045, rz + 0.2];
-  armsTo(L, k, R0, L0, gR, gL, [1, -0.9, -0.2], [-0.25, -1, 0.1]);
-  if (!pose.gun) { fr(rx, ry, rz, 0); longRifle(); } // in the yard the rifle is a body of its own, drawn where it really is
-  fr(0.05, hipY, hipZ, lean); sub(0, 0.66, 0.03, 0.3 - lean * 0.6); head(L, st, pose); // the head down on the stock, a little to the right, eye behind the scope
-}
-const GUN = [0.08, 0.09, 0.1], WOOD = [0.30, 0.19, 0.10], STEEL = [0.55, 0.57, 0.6], BLOOD = [0.5, 0.08, 0.08], EYE = [0.05, 0.05, 0.06];
-// what each kind of figure wears. suit: upper body; suit2: legs; rig: vest and pads; m and m2: the cloth of each
-const LOOK = {
-  moth: { suit: [0.14, 0.27, 0.42], suit2: [0.10, 0.18, 0.29], rig: [0.20, 0.50, 0.64], gear: [0.06, 0.08, 0.12], boots: [0.05, 0.06, 0.08], gloves: [0.06, 0.08, 0.11], skin: [0.84, 0.68, 0.56], hood: [0.08, 0.13, 0.21], glow: [0.3, 0.95, 1.0], m: MAT.CLOTH, m2: MAT.CLOTH },
-  rook: { suit: [0.33, 0.39, 0.27], suit2: [0.25, 0.29, 0.21], rig: [0.40, 0.36, 0.23], gear: [0.13, 0.13, 0.10], boots: [0.10, 0.09, 0.07], gloves: [0.17, 0.16, 0.12], skin: [0.80, 0.64, 0.52], hood: [0.36, 0.40, 0.27], glow: [1.0, 0.85, 0.3], m: MAT.CAMO, m2: MAT.CAMO },
-  guard: { suit: [0.47, 0.51, 0.37], suit2: [0.24, 0.26, 0.25], rig: [0.28, 0.31, 0.23], gear: [0.13, 0.12, 0.10], boots: [0.07, 0.07, 0.08], gloves: [0.16, 0.15, 0.13], skin: [0.90, 0.71, 0.58], hat: [0.36, 0.39, 0.30], fur: [0.66, 0.58, 0.44], m: MAT.CAMO, m2: MAT.CLOTH },
-  heavy: { suit: [0.24, 0.24, 0.28], suit2: [0.16, 0.16, 0.19], rig: [0.44, 0.13, 0.11], gear: [0.09, 0.09, 0.10], boots: [0.05, 0.05, 0.06], gloves: [0.08, 0.08, 0.09], skin: [0.84, 0.66, 0.55], hat: [0.14, 0.14, 0.17], glow: [1.0, 0.22, 0.15], m: MAT.CLOTH, m2: MAT.CLOTH },
-  dead: { suit: [0.34, 0.41, 0.45], suit2: [0.26, 0.29, 0.33], rig: [0.22, 0.26, 0.29], gear: [0.18, 0.20, 0.22], boots: [0.13, 0.14, 0.16], gloves: [0.58, 0.76, 0.63], skin: [0.62, 0.80, 0.66], glow: [0.65, 1.0, 0.4], frost: [0.86, 0.94, 1.0], m: MAT.CLOTH, m2: MAT.CLOTH },
-  varga: { suit: [0.98, 0.52, 0.14], suit2: [0.80, 0.80, 0.84], rig: [0.86, 0.42, 0.10], gear: [0.30, 0.20, 0.10], boots: [0.26, 0.20, 0.15], gloves: [0.22, 0.22, 0.26], skin: [0.92, 0.76, 0.64], hair: [0.34, 0.21, 0.11], fur: [0.92, 0.90, 0.82], m: MAT.CLOTH, m2: MAT.CLOTH },
-};
-// a leg from the hip (the current frame): thigh, knee, shin, boot. len is hip to sole; a swings it, bend folds the knee
-function leg(L, k, len, a, bend, side, st) {
-  const ox = fx, oy = fy, oz = fz, oa = fa, th = len * 0.24, sh = len * 0.215;
-  sub(0, 0, 0, a);
-  p2(0, -th, 0, 0.098 * k, th + 0.03, 0.106 * k, CYL + 0.24, L.suit2, L.m2);
-  if (st === 'moth' && side > 0) { p2(0.085, -th * 0.9, 0.01, 0.022, 0.075, 0.05, SOFT, L.gear, MAT.GEAR); p2(0, -th * 0.55, 0, 0.1, 0.014, 0.108, CYL, L.gear, MAT.GEAR); } // thigh holster
-  if (st === 'rook' || st === 'guard') p2(side * 0.085 * k, -th * 1.05, 0, 0.03, 0.07, 0.065, SOFT, st === 'rook' ? L.rig : L.suit2, L.m2); // cargo pocket
-  if (st === 'heavy') p2(0, -th, 0.05 * k, 0.085 * k, th * 0.8, 0.07 * k, SOFT, L.rig, MAT.METAL); // thigh plate
-  sub(0, -2 * th, 0, bend);
-  p2(0, 0, 0.008, 0.076 * k, 0.078 * k, 0.082 * k, ELL, L.suit2, L.m2);
-  if (st !== 'varga' && st !== 'dead') p2(0, -0.005, 0.062 * k, 0.056 * k, 0.062, 0.034, SOFT, st === 'heavy' ? L.rig : L.gear, st === 'heavy' ? MAT.METAL : MAT.GEAR); // knee pad
-  p2(0, -sh, 0, 0.08 * k, sh + 0.02, 0.088 * k, CYL + 0.3, L.suit2, L.m2);
-  if (st === 'heavy') p2(0, -sh * 1.05, 0.045 * k, 0.062 * k, sh * 0.75, 0.05 * k, SOFT, L.rig, MAT.METAL); // greave
-  if (st === 'dead') p2(0.02, -sh * 1.3, 0.02, 0.07, 0.08, 0.075, CYL + 0.1, L.skin, MAT.SKIN); // a torn trouser leg
-  p2(0, -2 * sh + 0.05, 0, 0.074 * k, 0.075, 0.082 * k, CYL + 0.08, L.boots, MAT.GEAR);
-  p2(0, -2 * sh - 0.03, 0.042, 0.074 * k, 0.045, 0.125 * k, SOFT, L.boots, MAT.GEAR);
-  p2(0, -2 * sh - 0.066, 0.042, 0.078 * k, 0.012, 0.13 * k, SOFT, [0.03, 0.03, 0.035], MAT.GEAR); // sole
-  fr(ox, oy, oz, oa);
-}
-// an arm from the shoulder (the current frame). The frame is left at the forearm, so a caller can put something in the hand
-function arm(L, k, a, bend, side, st) {
-  sub(0, 0, 0, a);
-  p2(0, 0, 0, 0.074 * k, 0.076 * k, 0.08 * k, ELL, L.suit, L.m);
-  if (st === 'heavy') p2(side * 0.012, 0.03, 0, 0.1 * k, 0.07, 0.105 * k, SOFT, L.rig, MAT.METAL); // pauldron
-  if (st === 'moth') p2(side * 0.03, -0.02, 0, 0.062, 0.05, 0.075, SOFT, L.rig, MAT.GEAR); // shoulder pad
-  if (st === 'dead') p2(side * 0.02, 0.055, -0.01, 0.05, 0.02, 0.06, ELL, L.frost, MAT.CLOTH);
-  p2(0, -0.13, 0, 0.068 * k, 0.14, 0.072 * k, CYL + 0.2, L.suit, L.m);
-  sub(0, -0.26, 0, bend);
-  p2(0, 0, 0, 0.057 * k, 0.057 * k, 0.06 * k, ELL, L.suit, L.m);
-  if (st === 'moth' || st === 'heavy') p2(0, 0, -0.04 * k, 0.045 * k, 0.05, 0.03, SOFT, st === 'heavy' ? L.rig : L.gear, st === 'heavy' ? MAT.METAL : MAT.GEAR); // elbow pad
-  const bare = st === 'dead' && side > 0;
-  p2(0, -0.115, 0, 0.056 * k, 0.125, 0.06 * k, CYL + 0.24, bare ? L.skin : L.suit, bare ? MAT.SKIN : L.m);
-  if (st === 'moth') p2(side * 0.0, -0.13, 0.048, 0.03, 0.04, 0.012, SOFT, L.glow, MAT.EMIS); // wrist screen
-  if (!bare) p2(0, -0.205, 0, 0.052 * k, 0.03, 0.056 * k, CYL, st === 'varga' ? L.fur : L.gloves, st === 'varga' ? MAT.CLOTH : MAT.GEAR);
-  p2(0, -0.268, 0.006, 0.044 * k, 0.05, 0.05 * k, SOFT, L.gloves, st === 'dead' ? MAT.SKIN : MAT.GEAR);
-}
-// the trunk from the hip line (the current frame) up to the neck; u stretches it for taller figures
-function torso(L, k, u, st, pose) {
-  p2(0, 0.035, 0, 0.176 * k, 0.1, 0.118 * k, SOFT, L.suit2, L.m2);
-  p2(0, 0.215 * u, 0.0, 0.166 * k, 0.13 * u, 0.108 * k, SOFT, L.suit, L.m);
-  p2(0, 0.375 * u, 0.004, 0.205 * k, 0.15 * u, 0.126 * k, SOFT, L.suit, L.m);
-  p2(0, 0.475 * u, -0.004, 0.238 * k, 0.062, 0.108 * k, SOFT, L.suit, L.m); // shoulders
-  p2(0, 0.56 * u, 0.0, 0.052, 0.055, 0.055, CYL, st === 'moth' || st === 'rook' ? L.hood : st === 'heavy' ? L.gear : L.skin, st === 'guard' || st === 'varga' || st === 'dead' ? MAT.SKIN : MAT.CLOTH);
-  const by = 0.125; // belt height
-  if (st !== 'dead') { p2(0, by, 0, 0.184 * k, 0.026, 0.124 * k, SOFT, L.gear, MAT.GEAR); p2(0, by, 0.122 * k, 0.03, 0.02, 0.008, BOXS, STEEL, MAT.METAL); }
-  if (st === 'moth') {
-    p2(0, 0.385 * u, 0.1, 0.165, 0.115, 0.045, SOFT, L.rig, MAT.GEAR); // chest rig
-    for (const sx of [-0.09, 0, 0.09]) p2(sx, 0.3 * u, 0.135, 0.036, 0.05, 0.022, SOFT, L.gear, MAT.GEAR); // pouches
-    for (const sx of [-0.12, 0.12]) { p2(sx, 0.43 * u, 0.0, 0.02, 0.112, 0.134, SOFT, L.gear, MAT.GEAR); p2(sx * 1.1, by, 0.1, 0.04, 0.045, 0.03, SOFT, L.gear, MAT.GEAR); }
-    p2(0, 0.36 * u, -0.155, 0.135, 0.17, 0.06, SOFT, L.gear, MAT.GEAR); p2(0, 0.36 * u, -0.218, 0.02, 0.09, 0.006, BOXS, pose.off ? L.gear : L.glow, pose.off ? MAT.GEAR : MAT.EMIS); // slim pack with a light strip
-    p2(0, 0.55 * u, 0.0, 0.085, 0.035, 0.085, CYL, L.hood, MAT.CLOTH); // collar
-  } else if (st === 'rook') {
-    p2(0, 0.37 * u, 0.1, 0.17, 0.12, 0.04, SOFT, L.rig, L.m);
-    for (const sx of [-0.1, 0.1]) p2(sx, 0.26 * u, 0.13, 0.05, 0.06, 0.028, SOFT, L.rig, L.m);
-    p2(0, 0.535 * u, 0.01, 0.13, 0.05, 0.135, ELL, L.hood, L.m); // scarf
-    p2(0, 0.25 * u, -0.14, 0.2, 0.3, 0.035, SOFT, L.hood, L.m, 0.1); // cape
-    p2(0.0, by, -0.13, 0.08, 0.05, 0.04, SOFT, L.gear, MAT.GEAR);
-  } else if (st === 'guard') {
-    p2(0, -0.02, 0, 0.196 * k, 0.07, 0.132 * k, SOFT, L.suit, L.m); // the skirt of the parka
-    p2(0, 0.535 * u, 0.0, 0.135 * k, 0.05, 0.13 * k, ELL, L.fur, MAT.CLOTH); // fur collar
-    for (const sx of [-0.115, 0.115]) p2(sx * k, by + 0.005, 0.105 * k, 0.045, 0.05, 0.03, SOFT, L.rig, MAT.CLOTH);
-    p2(-0.13 * k, 0.44 * u, 0.115 * k, 0.03, 0.05, 0.022, SOFT, GUN, MAT.GEAR); p2(-0.13 * k, 0.56 * u, 0.115 * k, 0.005, 0.07, 0.005, CYL, GUN, MAT.GEAR); // radio and aerial
-    p2(0, 0.34 * u, -0.15 * k, 0.12, 0.13, 0.05, SOFT, L.rig, MAT.CLOTH); // small pack
-  } else if (st === 'heavy') {
-    p2(0, 0.39 * u, 0.0, 0.215 * k, 0.16 * u, 0.14 * k, SOFT, L.suit2, MAT.GEAR);
-    for (let i = 0; i < 3; i++) p2(0, (0.24 - i * 0.07) * u, 0.1 * k, 0.13 * k - i * 0.012, 0.03, 0.03, SOFT, L.rig, MAT.METAL); // belly plates
-    p2(0, 0.54 * u, 0.0, 0.1, 0.05, 0.1, CYL, L.gear, MAT.GEAR); // gorget
-    p2(0, 0.36 * u, -0.17 * k, 0.11, 0.13, 0.06, SOFT, L.gear, MAT.METAL); for (const sx of [-0.05, 0.05]) p2(sx, 0.46 * u, -0.235 * k, 0.022, 0.022, 0.008, ELL, pose.off ? L.gear : L.glow, pose.off ? MAT.GEAR : MAT.EMIS); // power unit
-  } else if (st === 'dead') {
-    p2(0, -0.02, 0, 0.19, 0.06, 0.128, SOFT, L.suit, L.m);
-    p2(0.07, 0.4 * u, 0.115, 0.07, 0.09, 0.02, ELL, L.rig, MAT.CLOTH); p2(-0.06, 0.24 * u, 0.105, 0.05, 0.06, 0.012, ELL, L.skin, MAT.SKIN); // a torn patch, bare ribs
-    p2(-0.1, 0.5 * u, 0.02, 0.1, 0.035, 0.1, ELL, L.frost, MAT.CLOTH); p2(0.03, 0.43 * u, -0.11, 0.12, 0.08, 0.03, ELL, L.frost, MAT.CLOTH); // frost
-  } else if (st === 'varga') {
-    p2(0, -0.04, 0, 0.196, 0.09, 0.132, SOFT, L.suit, L.m);
-    p2(0, 0.52 * u, -0.05, 0.15, 0.07, 0.12, ELL, L.fur, MAT.CLOTH); // the hood, down
-    p2(0, 0.3 * u, 0.128, 0.008, 0.2, 0.004, BOXS, L.gear, MAT.GEAR); p2(0.1, 0.42 * u, 0.128, 0.035, 0.025, 0.004, BOXS, [0.95, 0.95, 0.98], MAT.CLOTH); // zip and a badge
-  }
-}
-// the head, about its own centre (the current frame)
-function head(L, st, pose) {
-  const lit = !pose.off;
-  if (st === 'moth') {
-    p2(0, 0, 0, 0.112, 0.13, 0.118, ELL, L.hood, MAT.CLOTH);
-    p2(0, 0.012, 0.062, 0.1, 0.034, 0.062, SOFT, L.gear, MAT.GEAR); // goggle band
-    for (const sx of [-0.043, 0.043]) p2(sx, 0.012, 0.118, 0.034, 0.024, 0.012, ELL, lit ? L.glow : L.gear, lit ? MAT.EMIS : MAT.GEAR);
-    for (const sx of [-0.108, 0.108]) p2(sx, -0.005, 0.0, 0.022, 0.042, 0.042, ELL, L.gear, MAT.GEAR); // headset
-    p2(0.085, -0.055, 0.07, 0.006, 0.006, 0.05, BOXS, L.gear, MAT.GEAR); p2(-0.108, 0.09, -0.01, 0.004, 0.07, 0.004, CYL, L.gear, MAT.GEAR);
-  } else if (st === 'rook') {
-    p2(0, 0, 0, 0.105, 0.125, 0.112, ELL, L.skin, MAT.SKIN);
-    p2(0, -0.065, 0.012, 0.105, 0.065, 0.108, SOFT, L.hood, L.m); // scarf over the mouth
-    p2(0, 0.065, 0, 0.158, 0.008, 0.158, CYL, L.hood, L.m); p2(0, 0.105, 0, 0.112, 0.045, 0.116, CYL + 0.12, L.hood, L.m, Math.PI); // brimmed hat
-    p2(-0.04, 0.012, 0.1, 0.014, 0.01, 0.008, ELL, EYE, MAT.GEAR);
-    p2(0.042, 0.012, 0.115, 0.026, 0.026, 0.03, CYL, L.gear, MAT.GEAR, HPI); p2(0.042, 0.012, 0.147, 0.02, 0.02, 0.004, ELL, lit ? L.glow : L.gear, lit ? MAT.EMIS : MAT.GEAR); // eyepiece
-  } else if (st === 'heavy') {
-    p2(0, 0.012, 0, 0.134, 0.142, 0.14, ELL, L.hat, MAT.METAL);
-    p2(0, 0.012, 0.118, 0.092, 0.03, 0.022, SOFT, lit ? L.glow : L.gear, lit ? MAT.EMIS : MAT.GEAR); // visor slit
-    p2(0, -0.07, 0.105, 0.045, 0.045, 0.04, CYL, L.gear, MAT.GEAR, HPI); for (const sx of [-0.07, 0.07]) p2(sx, -0.08, 0.075, 0.032, 0.032, 0.03, CYL, L.rig, MAT.METAL, HPI); // mask and filters
-    p2(0, 0.11, -0.01, 0.02, 0.04, 0.11, SOFT, L.rig, MAT.METAL); // crest
-  } else {
-    p2(0, 0, 0, 0.105, 0.125, 0.112, ELL, L.skin, MAT.SKIN);
-    p2(0, st === 'dead' ? -0.085 : -0.06, 0.022, 0.08, 0.055, 0.082, ELL, L.skin, MAT.SKIN); // jaw
-    p2(0, -0.012, 0.106, 0.017, 0.028, 0.02, ELL, L.skin, MAT.SKIN); // nose
-    if (st === 'dead') {
-      if (lit) for (const sx of [-0.042, 0.042]) p2(sx, 0.02, 0.1, 0.02, 0.018, 0.01, ELL, L.glow, MAT.EMIS);
-      p2(0, -0.075, 0.09, 0.04, 0.02, 0.012, ELL, EYE, MAT.GEAR); // open mouth
-      p2(0.03, 0.1, -0.02, 0.07, 0.03, 0.075, ELL, L.frost, MAT.CLOTH);
-    } else {
-      for (const sx of [-0.04, 0.04]) { p2(sx, 0.018, 0.1, 0.015, 0.011, 0.008, ELL, EYE, MAT.GEAR); p2(sx, 0.04, 0.098, 0.022, 0.006, 0.008, SOFT, st === 'varga' ? L.hair : [0.25, 0.18, 0.12], MAT.CLOTH); }
-      for (const sx of [-0.105, 0.105]) p2(sx, 0, 0, 0.012, 0.03, 0.02, ELL, L.skin, MAT.SKIN); // ears
+  // a part in the body's local frame; ax = extra rotation about local x
+  function part(lx, ly, lz, sx, sy, sz, shape, col, mat, ax) {
+    rot(lx, ly, lz);
+    let qx = bqx,
+      qy = bqy,
+      qz = bqz,
+      qw = bqw;
+    if (ax) {
+      const h = ax * 0.5,
+        s = Math.sin(h),
+        c = Math.cos(h);
+      qw = bqw * c - bqx * s;
+      qx = bqw * s + bqx * c;
+      qy = bqy * c + bqz * s;
+      qz = bqz * c - bqy * s;
     }
-    if (st === 'guard') {
-      p2(0, 0.075, -0.005, 0.124, 0.07, 0.13, SOFT, L.hat, MAT.CLOTH); p2(0, 0.062, 0.118, 0.085, 0.034, 0.02, SOFT, L.fur, MAT.CLOTH); // fur hat, front flap
-      for (const sx of [-0.118, 0.118]) p2(sx, 0.0, -0.01, 0.022, 0.075, 0.065, SOFT, L.fur, MAT.CLOTH); p2(0, 0.068, 0.14, 0.014, 0.014, 0.004, ELL, [0.85, 0.2, 0.15], MAT.GEAR); // ear flaps, badge
+    if (ghost)
+      RR.push(
+        bx + T[0],
+        by + T[1],
+        bz + T[2],
+        qx,
+        qy,
+        qz,
+        qw,
+        sx * 1.02,
+        sy * 1.02,
+        sz * 1.02,
+        shape,
+        ghost[0],
+        ghost[1],
+        ghost[2],
+        MAT.GHOST,
+        ghost[3],
+      );
+    else if (mat === MAT.EMIS)
+      RR.push(bx + T[0], by + T[1], bz + T[2], qx, qy, qz, qw, sx, sy, sz, shape, col[0], col[1], col[2], mat, 1);
+    else
+      RR.push(
+        bx + T[0],
+        by + T[1],
+        bz + T[2],
+        qx,
+        qy,
+        qz,
+        qw,
+        sx,
+        sy,
+        sz,
+        shape,
+        col[0] * tint * tr,
+        col[1] * tint * tg,
+        col[2] * tint * tb,
+        mat,
+        1,
+      );
+  }
+  // ---- figures: built from rounded boxes, balls and tapering round limbs, in sub-frames that turn about the body's x axis ----
+  const BOXS = 0,
+    ELL = 1,
+    SOFT = 2,
+    CYL = 3,
+    HPI = Math.PI / 2;
+  let fx = 0,
+    fy = 0,
+    fz = 0,
+    fa = 0,
+    fcs = 1,
+    fsn = 0;
+  function fr(x, y, z, a) {
+    fx = x;
+    fy = y;
+    fz = z;
+    fa = a;
+    fcs = Math.cos(a);
+    fsn = Math.sin(a);
+  }
+  function sub(lx, ly, lz, a) {
+    fr(fx + lx, fy + ly * fcs - lz * fsn, fz + ly * fsn + lz * fcs, fa + a);
+  }
+  function p2(lx, ly, lz, sx, sy, sz, shape, col, mat, ax) {
+    part(fx + lx, fy + ly * fcs - lz * fsn, fz + ly * fsn + lz * fcs, sx, sy, sz, shape, col, mat, fa + (ax || 0));
+  }
+  // a round limb from point a to point b of the current body (body coordinates), radius r: for poses the pitch-only frames can't reach
+  function seg(ax, ay, az, bx2, by2, bz2, r, col, mat, shape) {
+    let dx = bx2 - ax,
+      dy = by2 - ay,
+      dz = bz2 - az;
+    const l = Math.hypot(dx, dy, dz) || 1e-6;
+    dx /= l;
+    dy /= l;
+    dz /= l;
+    let w = 1 + dy,
+      x = dz,
+      z = -dx;
+    if (w < 1e-6) {
+      w = 0;
+      x = 1;
+      z = 0;
+    }
+    const n = Math.hypot(w, x, z);
+    w /= n;
+    x /= n;
+    z /= n; // turns local y onto the limb
+    push4(
+      (ax + bx2) / 2,
+      (ay + by2) / 2,
+      (az + bz2) / 2,
+      quatMul(bqw, bqx, bqy, bqz, w, x, 0, z),
+      r,
+      l / 2,
+      r,
+      shape == null ? CYL : shape,
+      col,
+      mat,
+    );
+  }
+  const _q = [0, 0, 0, 0];
+  function quatMul(aw, ax, ay, az, cw, cx, cy, cz) {
+    _q[0] = aw * cw - ax * cx - ay * cy - az * cz;
+    _q[1] = aw * cx + ax * cw + ay * cz - az * cy;
+    _q[2] = aw * cy - ax * cz + ay * cw + az * cx;
+    _q[3] = aw * cz + ax * cy - ay * cx + az * cw;
+    return _q;
+  }
+  function push4(lx, ly, lz, q, sx, sy, sz, shape, col, mat) {
+    rot(lx, ly, lz);
+    if (ghost)
+      RR.push(
+        bx + T[0],
+        by + T[1],
+        bz + T[2],
+        q[1],
+        q[2],
+        q[3],
+        q[0],
+        sx * 1.02,
+        sy * 1.02,
+        sz * 1.02,
+        shape,
+        ghost[0],
+        ghost[1],
+        ghost[2],
+        MAT.GHOST,
+        ghost[3],
+      );
+    else
+      RR.push(
+        bx + T[0],
+        by + T[1],
+        bz + T[2],
+        q[1],
+        q[2],
+        q[3],
+        q[0],
+        sx,
+        sy,
+        sz,
+        shape,
+        col[0] * tint * tr,
+        col[1] * tint * tg,
+        col[2] * tint * tb,
+        mat,
+        1,
+      );
+  }
+  // the elbow of a two-part limb from shoulder s to hand h (lengths a, b), bent toward the pole direction p
+  function elbow(s, h, a, b, p) {
+    let ux = h[0] - s[0],
+      uy = h[1] - s[1],
+      uz = h[2] - s[2];
+    let d = Math.hypot(ux, uy, uz) || 1e-6;
+    ux /= d;
+    uy /= d;
+    uz /= d;
+    d = Math.min(d, (a + b) * 0.999);
+    const x = (a * a - b * b + d * d) / (2 * d),
+      hh = Math.sqrt(Math.max(0, a * a - x * x)),
+      pd = p[0] * ux + p[1] * uy + p[2] * uz;
+    let vx = p[0] - pd * ux,
+      vy = p[1] - pd * uy,
+      vz = p[2] - pd * uz;
+    const vl = Math.hypot(vx, vy, vz) || 1;
+    vx /= vl;
+    vy /= vl;
+    vz /= vl;
+    return [s[0] + ux * x + vx * hh, s[1] + uy * x + vy * hh, s[2] + uz * x + vz * hh];
+  }
+  // Rook shouldering the long rifle: body bladed left side forward, butt in the right shoulder, cheek down on the stock, the right hand on the grip with the elbow out, the left hand under the fore-end with the elbow under the rifle
+  // both arms from the shoulders to the hands (body coordinates), each bent at the elbow toward its pole
+  function armsTo(L, k, R0, L0, gR, gL, pR, pL) {
+    const a = 0.26 * k,
+      b = 0.27 * k,
+      eR = elbow(R0, gR, a, b, pR),
+      eL = elbow(L0, gL, a, b, pL);
+    for (const [S0, E, Hd] of [
+      [R0, eR, gR],
+      [L0, eL, gL],
+    ]) {
+      part(S0[0], S0[1], S0[2], 0.074 * k, 0.076 * k, 0.08 * k, ELL, L.suit, L.m);
+      seg(S0[0], S0[1], S0[2], E[0], E[1], E[2], 0.068 * k, L.suit, L.m);
+      part(E[0], E[1], E[2], 0.057 * k, 0.057 * k, 0.06 * k, ELL, L.suit, L.m);
+      const fx2 = E[0] + (Hd[0] - E[0]) * 0.8,
+        fy2 = E[1] + (Hd[1] - E[1]) * 0.8,
+        fz2 = E[2] + (Hd[2] - E[2]) * 0.8;
+      seg(E[0], E[1], E[2], fx2, fy2, fz2, 0.056 * k, L.suit, L.m);
+      seg(fx2, fy2, fz2, Hd[0], Hd[1], Hd[2], 0.05 * k, L.gloves, MAT.GEAR);
+      part(Hd[0], Hd[1], Hd[2], 0.045 * k, 0.05 * k, 0.05 * k, SOFT, L.gloves, MAT.GEAR);
+    }
+  }
+  function rookAim(L, k, hipY, hipZ, lean, la, lb, st, pose) {
+    const TH = 0.6,
+      c = Math.cos(TH),
+      sn = Math.sin(TH),
+      h = TH * 0.5,
+      sw = bqw,
+      sx = bqx,
+      sy = bqy,
+      sz = bqz;
+    const yq = quatMul(sw, sx, sy, sz, Math.cos(h), 0, Math.sin(h), 0);
+    bqw = yq[0];
+    bqx = yq[1];
+    bqy = yq[2];
+    bqz = yq[3]; // the bladed frame
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      fr(side * 0.095 * k, hipY, hipZ, 0);
+      leg(L, k, 0.8, la[i], lb[i], side, st);
+    }
+    fr(0, hipY, hipZ, lean);
+    torso(L, k, 1, st, pose);
+    bqw = sw;
+    bqx = sx;
+    bqy = sy;
+    bqz = sz; // back to the body's own frame, which faces the target
+    const sh = (side) => {
+      const x = side * 0.275 * k,
+        y = hipY + 0.455 * Math.cos(lean),
+        z = hipZ + 0.455 * Math.sin(lean);
+      return [x * c + z * sn, y, -x * sn + z * c];
+    };
+    const R0 = sh(1),
+      L0 = sh(-1),
+      ry = R0[1] + 0.075,
+      rx = 0.115,
+      rz = R0[2] + 0.05 + 0.44; // the rifle's frame: the butt pad against the right shoulder
+    const gR = pose.gun ? pose.gun.gR : [rx, ry - 0.075, rz - 0.09],
+      gL = pose.gun ? pose.gun.gL : [rx - 0.01, ry - 0.045, rz + 0.2];
+    armsTo(L, k, R0, L0, gR, gL, [1, -0.9, -0.2], [-0.25, -1, 0.1]);
+    if (!pose.gun) {
+      fr(rx, ry, rz, 0);
+      longRifle();
+    } // in the yard the rifle is a body of its own, drawn where it really is
+    fr(0.05, hipY, hipZ, lean);
+    sub(0, 0.66, 0.03, 0.3 - lean * 0.6);
+    head(L, st, pose); // the head down on the stock, a little to the right, eye behind the scope
+  }
+  const GUN = [0.08, 0.09, 0.1],
+    WOOD = [0.3, 0.19, 0.1],
+    STEEL = [0.55, 0.57, 0.6],
+    BLOOD = [0.5, 0.08, 0.08],
+    EYE = [0.05, 0.05, 0.06];
+  // what each kind of figure wears. suit: upper body; suit2: legs; rig: vest and pads; m and m2: the cloth of each
+  const LOOK = {
+    moth: {
+      suit: [0.14, 0.27, 0.42],
+      suit2: [0.1, 0.18, 0.29],
+      rig: [0.2, 0.5, 0.64],
+      gear: [0.06, 0.08, 0.12],
+      boots: [0.05, 0.06, 0.08],
+      gloves: [0.06, 0.08, 0.11],
+      skin: [0.84, 0.68, 0.56],
+      hood: [0.08, 0.13, 0.21],
+      glow: [0.3, 0.95, 1.0],
+      m: MAT.CLOTH,
+      m2: MAT.CLOTH,
+    },
+    rook: {
+      suit: [0.33, 0.39, 0.27],
+      suit2: [0.25, 0.29, 0.21],
+      rig: [0.4, 0.36, 0.23],
+      gear: [0.13, 0.13, 0.1],
+      boots: [0.1, 0.09, 0.07],
+      gloves: [0.17, 0.16, 0.12],
+      skin: [0.8, 0.64, 0.52],
+      hood: [0.36, 0.4, 0.27],
+      glow: [1.0, 0.85, 0.3],
+      m: MAT.CAMO,
+      m2: MAT.CAMO,
+    },
+    guard: {
+      suit: [0.47, 0.51, 0.37],
+      suit2: [0.24, 0.26, 0.25],
+      rig: [0.28, 0.31, 0.23],
+      gear: [0.13, 0.12, 0.1],
+      boots: [0.07, 0.07, 0.08],
+      gloves: [0.16, 0.15, 0.13],
+      skin: [0.9, 0.71, 0.58],
+      hat: [0.36, 0.39, 0.3],
+      fur: [0.66, 0.58, 0.44],
+      m: MAT.CAMO,
+      m2: MAT.CLOTH,
+    },
+    heavy: {
+      suit: [0.24, 0.24, 0.28],
+      suit2: [0.16, 0.16, 0.19],
+      rig: [0.44, 0.13, 0.11],
+      gear: [0.09, 0.09, 0.1],
+      boots: [0.05, 0.05, 0.06],
+      gloves: [0.08, 0.08, 0.09],
+      skin: [0.84, 0.66, 0.55],
+      hat: [0.14, 0.14, 0.17],
+      glow: [1.0, 0.22, 0.15],
+      m: MAT.CLOTH,
+      m2: MAT.CLOTH,
+    },
+    dead: {
+      suit: [0.34, 0.41, 0.45],
+      suit2: [0.26, 0.29, 0.33],
+      rig: [0.22, 0.26, 0.29],
+      gear: [0.18, 0.2, 0.22],
+      boots: [0.13, 0.14, 0.16],
+      gloves: [0.58, 0.76, 0.63],
+      skin: [0.62, 0.8, 0.66],
+      glow: [0.65, 1.0, 0.4],
+      frost: [0.86, 0.94, 1.0],
+      m: MAT.CLOTH,
+      m2: MAT.CLOTH,
+    },
+    varga: {
+      suit: [0.98, 0.52, 0.14],
+      suit2: [0.8, 0.8, 0.84],
+      rig: [0.86, 0.42, 0.1],
+      gear: [0.3, 0.2, 0.1],
+      boots: [0.26, 0.2, 0.15],
+      gloves: [0.22, 0.22, 0.26],
+      skin: [0.92, 0.76, 0.64],
+      hair: [0.34, 0.21, 0.11],
+      fur: [0.92, 0.9, 0.82],
+      m: MAT.CLOTH,
+      m2: MAT.CLOTH,
+    },
+  };
+  // a leg from the hip (the current frame): thigh, knee, shin, boot. len is hip to sole; a swings it, bend folds the knee
+  function leg(L, k, len, a, bend, side, st) {
+    const ox = fx,
+      oy = fy,
+      oz = fz,
+      oa = fa,
+      th = len * 0.24,
+      sh = len * 0.215;
+    sub(0, 0, 0, a);
+    p2(0, -th, 0, 0.098 * k, th + 0.03, 0.106 * k, CYL + 0.24, L.suit2, L.m2);
+    if (st === 'moth' && side > 0) {
+      p2(0.085, -th * 0.9, 0.01, 0.022, 0.075, 0.05, SOFT, L.gear, MAT.GEAR);
+      p2(0, -th * 0.55, 0, 0.1, 0.014, 0.108, CYL, L.gear, MAT.GEAR);
+    } // thigh holster
+    if (st === 'rook' || st === 'guard')
+      p2(side * 0.085 * k, -th * 1.05, 0, 0.03, 0.07, 0.065, SOFT, st === 'rook' ? L.rig : L.suit2, L.m2); // cargo pocket
+    if (st === 'heavy') p2(0, -th, 0.05 * k, 0.085 * k, th * 0.8, 0.07 * k, SOFT, L.rig, MAT.METAL); // thigh plate
+    sub(0, -2 * th, 0, bend);
+    p2(0, 0, 0.008, 0.076 * k, 0.078 * k, 0.082 * k, ELL, L.suit2, L.m2);
+    if (st !== 'varga' && st !== 'dead')
+      p2(
+        0,
+        -0.005,
+        0.062 * k,
+        0.056 * k,
+        0.062,
+        0.034,
+        SOFT,
+        st === 'heavy' ? L.rig : L.gear,
+        st === 'heavy' ? MAT.METAL : MAT.GEAR,
+      ); // knee pad
+    p2(0, -sh, 0, 0.08 * k, sh + 0.02, 0.088 * k, CYL + 0.3, L.suit2, L.m2);
+    if (st === 'heavy') p2(0, -sh * 1.05, 0.045 * k, 0.062 * k, sh * 0.75, 0.05 * k, SOFT, L.rig, MAT.METAL); // greave
+    if (st === 'dead') p2(0.02, -sh * 1.3, 0.02, 0.07, 0.08, 0.075, CYL + 0.1, L.skin, MAT.SKIN); // a torn trouser leg
+    p2(0, -2 * sh + 0.05, 0, 0.074 * k, 0.075, 0.082 * k, CYL + 0.08, L.boots, MAT.GEAR);
+    p2(0, -2 * sh - 0.03, 0.042, 0.074 * k, 0.045, 0.125 * k, SOFT, L.boots, MAT.GEAR);
+    p2(0, -2 * sh - 0.066, 0.042, 0.078 * k, 0.012, 0.13 * k, SOFT, [0.03, 0.03, 0.035], MAT.GEAR); // sole
+    fr(ox, oy, oz, oa);
+  }
+  // an arm from the shoulder (the current frame). The frame is left at the forearm, so a caller can put something in the hand
+  function arm(L, k, a, bend, side, st) {
+    sub(0, 0, 0, a);
+    p2(0, 0, 0, 0.074 * k, 0.076 * k, 0.08 * k, ELL, L.suit, L.m);
+    if (st === 'heavy') p2(side * 0.012, 0.03, 0, 0.1 * k, 0.07, 0.105 * k, SOFT, L.rig, MAT.METAL); // pauldron
+    if (st === 'moth') p2(side * 0.03, -0.02, 0, 0.062, 0.05, 0.075, SOFT, L.rig, MAT.GEAR); // shoulder pad
+    if (st === 'dead') p2(side * 0.02, 0.055, -0.01, 0.05, 0.02, 0.06, ELL, L.frost, MAT.CLOTH);
+    p2(0, -0.13, 0, 0.068 * k, 0.14, 0.072 * k, CYL + 0.2, L.suit, L.m);
+    sub(0, -0.26, 0, bend);
+    p2(0, 0, 0, 0.057 * k, 0.057 * k, 0.06 * k, ELL, L.suit, L.m);
+    if (st === 'moth' || st === 'heavy')
+      p2(
+        0,
+        0,
+        -0.04 * k,
+        0.045 * k,
+        0.05,
+        0.03,
+        SOFT,
+        st === 'heavy' ? L.rig : L.gear,
+        st === 'heavy' ? MAT.METAL : MAT.GEAR,
+      ); // elbow pad
+    const bare = st === 'dead' && side > 0;
+    p2(0, -0.115, 0, 0.056 * k, 0.125, 0.06 * k, CYL + 0.24, bare ? L.skin : L.suit, bare ? MAT.SKIN : L.m);
+    if (st === 'moth') p2(side * 0.0, -0.13, 0.048, 0.03, 0.04, 0.012, SOFT, L.glow, MAT.EMIS); // wrist screen
+    if (!bare)
+      p2(
+        0,
+        -0.205,
+        0,
+        0.052 * k,
+        0.03,
+        0.056 * k,
+        CYL,
+        st === 'varga' ? L.fur : L.gloves,
+        st === 'varga' ? MAT.CLOTH : MAT.GEAR,
+      );
+    p2(0, -0.268, 0.006, 0.044 * k, 0.05, 0.05 * k, SOFT, L.gloves, st === 'dead' ? MAT.SKIN : MAT.GEAR);
+  }
+  // the trunk from the hip line (the current frame) up to the neck; u stretches it for taller figures
+  function torso(L, k, u, st, pose) {
+    p2(0, 0.035, 0, 0.176 * k, 0.1, 0.118 * k, SOFT, L.suit2, L.m2);
+    p2(0, 0.215 * u, 0.0, 0.166 * k, 0.13 * u, 0.108 * k, SOFT, L.suit, L.m);
+    p2(0, 0.375 * u, 0.004, 0.205 * k, 0.15 * u, 0.126 * k, SOFT, L.suit, L.m);
+    p2(0, 0.475 * u, -0.004, 0.238 * k, 0.062, 0.108 * k, SOFT, L.suit, L.m); // shoulders
+    p2(
+      0,
+      0.56 * u,
+      0.0,
+      0.052,
+      0.055,
+      0.055,
+      CYL,
+      st === 'moth' || st === 'rook' ? L.hood : st === 'heavy' ? L.gear : L.skin,
+      st === 'guard' || st === 'varga' || st === 'dead' ? MAT.SKIN : MAT.CLOTH,
+    );
+    const by = 0.125; // belt height
+    if (st !== 'dead') {
+      p2(0, by, 0, 0.184 * k, 0.026, 0.124 * k, SOFT, L.gear, MAT.GEAR);
+      p2(0, by, 0.122 * k, 0.03, 0.02, 0.008, BOXS, STEEL, MAT.METAL);
+    }
+    if (st === 'moth') {
+      p2(0, 0.385 * u, 0.1, 0.165, 0.115, 0.045, SOFT, L.rig, MAT.GEAR); // chest rig
+      for (const sx of [-0.09, 0, 0.09]) p2(sx, 0.3 * u, 0.135, 0.036, 0.05, 0.022, SOFT, L.gear, MAT.GEAR); // pouches
+      for (const sx of [-0.12, 0.12]) {
+        p2(sx, 0.43 * u, 0.0, 0.02, 0.112, 0.134, SOFT, L.gear, MAT.GEAR);
+        p2(sx * 1.1, by, 0.1, 0.04, 0.045, 0.03, SOFT, L.gear, MAT.GEAR);
+      }
+      p2(0, 0.36 * u, -0.155, 0.135, 0.17, 0.06, SOFT, L.gear, MAT.GEAR);
+      p2(0, 0.36 * u, -0.218, 0.02, 0.09, 0.006, BOXS, pose.off ? L.gear : L.glow, pose.off ? MAT.GEAR : MAT.EMIS); // slim pack with a light strip
+      p2(0, 0.55 * u, 0.0, 0.085, 0.035, 0.085, CYL, L.hood, MAT.CLOTH); // collar
+    } else if (st === 'rook') {
+      p2(0, 0.37 * u, 0.1, 0.17, 0.12, 0.04, SOFT, L.rig, L.m);
+      for (const sx of [-0.1, 0.1]) p2(sx, 0.26 * u, 0.13, 0.05, 0.06, 0.028, SOFT, L.rig, L.m);
+      p2(0, 0.535 * u, 0.01, 0.13, 0.05, 0.135, ELL, L.hood, L.m); // scarf
+      p2(0, 0.25 * u, -0.14, 0.2, 0.3, 0.035, SOFT, L.hood, L.m, 0.1); // cape
+      p2(0.0, by, -0.13, 0.08, 0.05, 0.04, SOFT, L.gear, MAT.GEAR);
+    } else if (st === 'guard') {
+      p2(0, -0.02, 0, 0.196 * k, 0.07, 0.132 * k, SOFT, L.suit, L.m); // the skirt of the parka
+      p2(0, 0.535 * u, 0.0, 0.135 * k, 0.05, 0.13 * k, ELL, L.fur, MAT.CLOTH); // fur collar
+      for (const sx of [-0.115, 0.115]) p2(sx * k, by + 0.005, 0.105 * k, 0.045, 0.05, 0.03, SOFT, L.rig, MAT.CLOTH);
+      p2(-0.13 * k, 0.44 * u, 0.115 * k, 0.03, 0.05, 0.022, SOFT, GUN, MAT.GEAR);
+      p2(-0.13 * k, 0.56 * u, 0.115 * k, 0.005, 0.07, 0.005, CYL, GUN, MAT.GEAR); // radio and aerial
+      p2(0, 0.34 * u, -0.15 * k, 0.12, 0.13, 0.05, SOFT, L.rig, MAT.CLOTH); // small pack
+    } else if (st === 'heavy') {
+      p2(0, 0.39 * u, 0.0, 0.215 * k, 0.16 * u, 0.14 * k, SOFT, L.suit2, MAT.GEAR);
+      for (let i = 0; i < 3; i++)
+        p2(0, (0.24 - i * 0.07) * u, 0.1 * k, 0.13 * k - i * 0.012, 0.03, 0.03, SOFT, L.rig, MAT.METAL); // belly plates
+      p2(0, 0.54 * u, 0.0, 0.1, 0.05, 0.1, CYL, L.gear, MAT.GEAR); // gorget
+      p2(0, 0.36 * u, -0.17 * k, 0.11, 0.13, 0.06, SOFT, L.gear, MAT.METAL);
+      for (const sx of [-0.05, 0.05])
+        p2(
+          sx,
+          0.46 * u,
+          -0.235 * k,
+          0.022,
+          0.022,
+          0.008,
+          ELL,
+          pose.off ? L.gear : L.glow,
+          pose.off ? MAT.GEAR : MAT.EMIS,
+        ); // power unit
+    } else if (st === 'dead') {
+      p2(0, -0.02, 0, 0.19, 0.06, 0.128, SOFT, L.suit, L.m);
+      p2(0.07, 0.4 * u, 0.115, 0.07, 0.09, 0.02, ELL, L.rig, MAT.CLOTH);
+      p2(-0.06, 0.24 * u, 0.105, 0.05, 0.06, 0.012, ELL, L.skin, MAT.SKIN); // a torn patch, bare ribs
+      p2(-0.1, 0.5 * u, 0.02, 0.1, 0.035, 0.1, ELL, L.frost, MAT.CLOTH);
+      p2(0.03, 0.43 * u, -0.11, 0.12, 0.08, 0.03, ELL, L.frost, MAT.CLOTH); // frost
     } else if (st === 'varga') {
-      p2(0, 0.04, -0.02, 0.114, 0.11, 0.118, ELL, L.hair, MAT.CLOTH); p2(0, 0.06, -0.12, 0.05, 0.05, 0.05, ELL, L.hair, MAT.CLOTH); // hair and a bun
-      p2(0, 0.018, 0.108, 0.09, 0.006, 0.004, BOXS, EYE, MAT.GEAR); for (const sx of [-0.04, 0.04]) p2(sx, 0.014, 0.11, 0.028, 0.02, 0.003, SOFT, [0.55, 0.75, 0.85], MAT.GEAR); // glasses
+      p2(0, -0.04, 0, 0.196, 0.09, 0.132, SOFT, L.suit, L.m);
+      p2(0, 0.52 * u, -0.05, 0.15, 0.07, 0.12, ELL, L.fur, MAT.CLOTH); // the hood, down
+      p2(0, 0.3 * u, 0.128, 0.008, 0.2, 0.004, BOXS, L.gear, MAT.GEAR);
+      p2(0.1, 0.42 * u, 0.128, 0.035, 0.025, 0.004, BOXS, [0.95, 0.95, 0.98], MAT.CLOTH); // zip and a badge
     }
   }
-}
-// weapons, laid along the forearm they are held in (the frame arm() leaves)
-function rifle(long) {
-  p2(0.0, -0.3, 0.075, 0.022, 0.13, 0.04, SOFT, GUN, MAT.METAL); p2(0, -0.14, 0.085, 0.02, 0.09, 0.045, SOFT, WOOD, MAT.GEAR); // receiver, stock
-  p2(0, -0.31, 0.135, 0.016, 0.05, 0.028, SOFT, GUN, MAT.METAL, -0.3); p2(0, -0.5, 0.07, 0.013, 0.13, 0.013, CYL, GUN, MAT.METAL); p2(0, -0.44, 0.075, 0.02, 0.06, 0.024, SOFT, WOOD, MAT.GEAR); // magazine, barrel, handguard
-  p2(0, -0.6, 0.048, 0.004, 0.012, 0.012, BOXS, GUN, MAT.METAL);
-}
-function longRifle() { // Rook's: along +z of the current frame
-  p2(0, 0, -0.3, 0.02, 0.045, 0.14, SOFT, [0.2, 0.22, 0.15], MAT.GEAR); p2(0, 0.01, -0.02, 0.022, 0.035, 0.16, SOFT, GUN, MAT.METAL);
-  p2(0, 0.012, 0.36, 0.011, 0.24, 0.011, CYL, GUN, MAT.METAL, HPI); p2(0, 0.012, 0.66, 0.019, 0.1, 0.019, CYL, [0.13, 0.14, 0.15], MAT.METAL, HPI); // barrel, suppressor
-  p2(0, 0.065, 0.0, 0.02, 0.1, 0.02, CYL, GUN, MAT.METAL, HPI); p2(0, 0.065, 0.104, 0.016, 0.016, 0.004, ELL, [0.4, 0.75, 0.9], MAT.GEAR); p2(0, -0.05, 0.02, 0.014, 0.035, 0.03, SOFT, GUN, MAT.METAL); // scope, magazine
-}
-let GUNID = 'r22'; function setGun(id) { GUNID = id; }
-function pistol45() { // the .45: a dark steel slide and frame, the grip under his front hand, the muzzle at z 0.36 where its rounds leave (game.js MUZ)
-  p2(0, 0.03, 0.27, 0.0135, 0.016, 0.09, BOXS, GUN, MAT.METAL); p2(0, 0.008, 0.265, 0.012, 0.009, 0.08, BOXS, [0.1, 0.1, 0.11], MAT.METAL); // slide, frame
-  p2(0, -0.03, 0.205, 0.0125, 0.045, 0.02, BOXS, [0.16, 0.12, 0.09], MAT.GEAR, -0.25); p2(0, -0.012, 0.25, 0.004, 0.014, 0.016, BOXS, GUN, MAT.METAL); // grip, trigger guard
-  p2(0, 0.048, 0.35, 0.003, 0.004, 0.004, BOXS, GUN, MAT.METAL); p2(0, 0.03, 0.362, 0.006, 0.006, 0.003, CYL, [0.05, 0.05, 0.05], MAT.METAL, HPI); // front sight, bore
-}
-function assaultRifle() { // the assault rifle: black, with a pistol grip, a curved magazine and a carry handle; muzzle where the .22's is
-  const BK = [0.07, 0.075, 0.08], DK = [0.12, 0.125, 0.13];
-  p2(0, -0.005, -0.3, 0.022, 0.04, 0.13, SOFT, BK, MAT.GEAR); p2(0, 0.012, -0.13, 0.012, 0.06, 0.012, CYL, DK, MAT.METAL, HPI); // stock and buffer tube
-  p2(0, 0.012, 0.02, 0.026, 0.04, 0.14, SOFT, DK, MAT.METAL); p2(0, 0.068, 0.0, 0.012, 0.018, 0.09, SOFT, BK, MAT.METAL); // receiver, carry handle
-  p2(0, -0.055, -0.07, 0.014, 0.045, 0.02, SOFT, BK, MAT.GEAR); p2(0, -0.065, 0.06, 0.016, 0.06, 0.028, SOFT, BK, MAT.METAL); p2(0, -0.12, 0.08, 0.016, 0.03, 0.026, SOFT, BK, MAT.METAL); // grip, magazine (two pieces, curved forward)
-  p2(0, 0.012, 0.3, 0.028, 0.13, 0.028, CYL, BK, MAT.GEAR, HPI); p2(0, 0.012, 0.56, 0.009, 0.15, 0.009, CYL, DK, MAT.METAL, HPI); // handguard, barrel
-  p2(0, 0.05, 0.44, 0.006, 0.03, 0.006, SOFT, BK, MAT.METAL); p2(0, 0.012, 0.73, 0.013, 0.03, 0.013, CYL, BK, MAT.METAL, HPI); // front sight post, flash hider
-}
-function pistol() { p2(0, -0.31, 0.06, 0.016, 0.03, 0.085, SOFT, GUN, MAT.METAL); p2(0, -0.31, 0.17, 0.02, 0.02, 0.045, CYL, [0.13, 0.14, 0.16], MAT.METAL, HPI); }
-let SNIPER = false; const GAIT = new Map(); // each walking figure's place in its stride
-// a whole figure drawn inside one body (the characters, Varga): pose and gait are worked out here
-function figure(style, H, amp, ph, pose) {
-  const st = style === 'op' ? (SNIPER ? 'rook' : 'moth') : style, L = LOOK[st], k = st === 'heavy' ? 1.12 : st === 'varga' ? 0.94 : 1;
-  const sw = Math.sin(ph) * 0.7 * amp, kn = (d) => Math.max(0, Math.sin(ph * 1 + (d > 0 ? Math.PI : 0) + 1.0)) * 1.0 * amp;
-  let hipY = -H + 0.803 - 0.03 * amp * Math.abs(Math.sin(ph)), hipZ = 0, lean = 0.05 + 0.2 * amp + (pose.leanA || 0), la = [sw, -sw], lb = [kn(-1), kn(1)], aa = [-sw * 0.8, sw * 0.8], ab = [-0.2 - 0.35 * amp, -0.2 - 0.35 * amp], ht = 0;
-  if (pose.stance === 1) { const s2 = Math.sin(ph) * 0.25 * amp; hipY = -H + 0.47; hipZ = -0.12; lean = 0.55; la = [-1.25 + s2, -1.05 - s2]; lb = [1.9 - s2, 1.75 + s2]; aa = [-0.5, -0.7]; ab = [-0.9, -0.8]; ht = -0.35; }
-  else if (pose.stance === 2) { const cr = Math.sin(ph) * 0.12 * amp; hipY = -H + 0.13; hipZ = -0.25; lean = HPI - 0.1; la = [HPI + cr - 0.02, HPI - cr - 0.02]; lb = [0.05 + cr, 0.05 - cr]; aa = [-1.3 - cr, -1.3 + cr]; ab = [-0.4, -0.4]; ht = -1.05; }
-  if (st === 'dead') { aa = [-1.35 + 0.14 * Math.sin(ph * 0.5), -1.15 - 0.14 * Math.sin(ph * 0.5)]; ab = [-0.2, -0.3]; lean = pose.dormant ? 0.12 : 0.34; ht = 0.25; if (pose.dormant) { aa = [0.05, -0.05]; } }
-  if (st === 'guard' || st === 'heavy') { aa = pose.aim ? [-1.25, -1.4] : [-0.3 - sw * 0.3, -0.5]; ab = pose.aim ? [-0.4, -0.1] : [-0.3, -0.5]; }
-  if (st === 'varga' && pose.bound) { aa = [0.3, 0.3]; ab = [0.2, 0.2]; lean = 0.16; ht = 0.25; }
-  if (pose.aim && (st === 'moth' || st === 'rook') && pose.stance !== 2) { aa = [-1.15, -1.4]; ab = [-0.6, -0.08]; }
-  const u = 1;
-  if (pose.gun) pose.aim = pose.gun.up; // the yard: the pose follows the real rifle: shouldered once it is raised
-  if (st === 'rook' && pose.aim && pose.stance !== 2 && !pose.off) { if (pose.stance === 1) { lean = 0.3; } else { if (amp < 0.15) { la = [-0.22, 0.14]; lb = [0.14, 0.2]; hipY -= 0.02; } lean = 0.1; } /* moving, the legs keep their stride under the shouldered rifle */ rookAim(L, k, hipY, hipZ, lean, la, lb, st, pose); return; }
-  for (let i = 0; i < 2; i++) { const side = i ? 1 : -1; fr(side * 0.095 * k, hipY, hipZ, 0); leg(L, k, 0.8, la[i], lb[i], side, st); }
-  fr(0, hipY, hipZ, lean); torso(L, k, u, st, pose);
-  if (pose.gun && !pose.off) { const sh = (side) => [side * 0.275 * k, hipY + 0.455 * Math.cos(lean), hipZ + 0.455 * Math.sin(lean)]; armsTo(L, k, sh(1), sh(-1), pose.gun.gR, pose.gun.gL, [1, -1, -0.4], [-0.6, -1, -0.2]); } /* both hands on the rifle where it really is */
-  else for (let i = 0; i < 2; i++) { const side = i ? 1 : -1; fr(0, hipY, hipZ, lean); sub(side * 0.275 * k, 0.455 * u, 0, aa[i] - lean); arm(L, k, 0, ab[i], side, st);
-    if (side > 0 && (st === 'guard' || st === 'heavy')) rifle();
-    if (side > 0 && pose.aim && st === 'moth') pistol();
-    if (side > 0 && st === 'rook' && pose.aim && pose.stance !== 2) { sub(-0.13, -0.2, 0.07, HPI + 0.08); longRifle(); } }
-  fr(0, hipY, hipZ, lean); sub(0, 0.69 * u, 0.012, ht - lean * 0.6); head(L, st, pose);
-  if (st === 'rook' && !pose.off && !pose.gun) { // the long rifle: slung across the back, laid ahead when prone, shouldered when aiming
-    if (pose.stance === 2) { fr(0.17, -H + 0.09, 0.45, 0); longRifle(); }
-    else if (!pose.aim) { fr(0, hipY, hipZ, lean); sub(-0.13, 0.1, -0.2, -HPI - 0.1); longRifle(); }
+  // the head, about its own centre (the current frame)
+  function head(L, st, pose) {
+    const lit = !pose.off;
+    if (st === 'moth') {
+      p2(0, 0, 0, 0.112, 0.13, 0.118, ELL, L.hood, MAT.CLOTH);
+      p2(0, 0.012, 0.062, 0.1, 0.034, 0.062, SOFT, L.gear, MAT.GEAR); // goggle band
+      for (const sx of [-0.043, 0.043])
+        p2(sx, 0.012, 0.118, 0.034, 0.024, 0.012, ELL, lit ? L.glow : L.gear, lit ? MAT.EMIS : MAT.GEAR);
+      for (const sx of [-0.108, 0.108]) p2(sx, -0.005, 0.0, 0.022, 0.042, 0.042, ELL, L.gear, MAT.GEAR); // headset
+      p2(0.085, -0.055, 0.07, 0.006, 0.006, 0.05, BOXS, L.gear, MAT.GEAR);
+      p2(-0.108, 0.09, -0.01, 0.004, 0.07, 0.004, CYL, L.gear, MAT.GEAR);
+    } else if (st === 'rook') {
+      p2(0, 0, 0, 0.105, 0.125, 0.112, ELL, L.skin, MAT.SKIN);
+      p2(0, -0.065, 0.012, 0.105, 0.065, 0.108, SOFT, L.hood, L.m); // scarf over the mouth
+      p2(0, 0.065, 0, 0.158, 0.008, 0.158, CYL, L.hood, L.m);
+      p2(0, 0.105, 0, 0.112, 0.045, 0.116, CYL + 0.12, L.hood, L.m, Math.PI); // brimmed hat
+      p2(-0.04, 0.012, 0.1, 0.014, 0.01, 0.008, ELL, EYE, MAT.GEAR);
+      p2(0.042, 0.012, 0.115, 0.026, 0.026, 0.03, CYL, L.gear, MAT.GEAR, HPI);
+      p2(0.042, 0.012, 0.147, 0.02, 0.02, 0.004, ELL, lit ? L.glow : L.gear, lit ? MAT.EMIS : MAT.GEAR); // eyepiece
+    } else if (st === 'heavy') {
+      p2(0, 0.012, 0, 0.134, 0.142, 0.14, ELL, L.hat, MAT.METAL);
+      p2(0, 0.012, 0.118, 0.092, 0.03, 0.022, SOFT, lit ? L.glow : L.gear, lit ? MAT.EMIS : MAT.GEAR); // visor slit
+      p2(0, -0.07, 0.105, 0.045, 0.045, 0.04, CYL, L.gear, MAT.GEAR, HPI);
+      for (const sx of [-0.07, 0.07]) p2(sx, -0.08, 0.075, 0.032, 0.032, 0.03, CYL, L.rig, MAT.METAL, HPI); // mask and filters
+      p2(0, 0.11, -0.01, 0.02, 0.04, 0.11, SOFT, L.rig, MAT.METAL); // crest
+    } else {
+      p2(0, 0, 0, 0.105, 0.125, 0.112, ELL, L.skin, MAT.SKIN);
+      p2(0, st === 'dead' ? -0.085 : -0.06, 0.022, 0.08, 0.055, 0.082, ELL, L.skin, MAT.SKIN); // jaw
+      p2(0, -0.012, 0.106, 0.017, 0.028, 0.02, ELL, L.skin, MAT.SKIN); // nose
+      if (st === 'dead') {
+        if (lit) for (const sx of [-0.042, 0.042]) p2(sx, 0.02, 0.1, 0.02, 0.018, 0.01, ELL, L.glow, MAT.EMIS);
+        p2(0, -0.075, 0.09, 0.04, 0.02, 0.012, ELL, EYE, MAT.GEAR); // open mouth
+        p2(0.03, 0.1, -0.02, 0.07, 0.03, 0.075, ELL, L.frost, MAT.CLOTH);
+      } else {
+        for (const sx of [-0.04, 0.04]) {
+          p2(sx, 0.018, 0.1, 0.015, 0.011, 0.008, ELL, EYE, MAT.GEAR);
+          p2(sx, 0.04, 0.098, 0.022, 0.006, 0.008, SOFT, st === 'varga' ? L.hair : [0.25, 0.18, 0.12], MAT.CLOTH);
+        }
+        for (const sx of [-0.105, 0.105]) p2(sx, 0, 0, 0.012, 0.03, 0.02, ELL, L.skin, MAT.SKIN); // ears
+      }
+      if (st === 'guard') {
+        p2(0, 0.075, -0.005, 0.124, 0.07, 0.13, SOFT, L.hat, MAT.CLOTH);
+        p2(0, 0.062, 0.118, 0.085, 0.034, 0.02, SOFT, L.fur, MAT.CLOTH); // fur hat, front flap
+        for (const sx of [-0.118, 0.118]) p2(sx, 0.0, -0.01, 0.022, 0.075, 0.065, SOFT, L.fur, MAT.CLOTH);
+        p2(0, 0.068, 0.14, 0.014, 0.014, 0.004, ELL, [0.85, 0.2, 0.15], MAT.GEAR); // ear flaps, badge
+      } else if (st === 'varga') {
+        p2(0, 0.04, -0.02, 0.114, 0.11, 0.118, ELL, L.hair, MAT.CLOTH);
+        p2(0, 0.06, -0.12, 0.05, 0.05, 0.05, ELL, L.hair, MAT.CLOTH); // hair and a bun
+        p2(0, 0.018, 0.108, 0.09, 0.006, 0.004, BOXS, EYE, MAT.GEAR);
+        for (const sx of [-0.04, 0.04]) p2(sx, 0.014, 0.11, 0.028, 0.02, 0.003, SOFT, [0.55, 0.75, 0.85], MAT.GEAR); // glasses
+      }
+    }
   }
-}
-// one body of a jointed figure (guards, armored guards, the thawed): each call draws the part that body is
-function rigPart(e, b, role, kind, sp, t, hx, hy, hz) {
-  const st = e.t === 'dead' ? 'dead' : e.t === 'heavy' ? 'heavy' : 'guard', L = LOOK[st], k = st === 'heavy' ? 1.22 : 1.1, pose = { off: e.st === ST.DOWN, dormant: e.st === ST.DORMANT };
-  const walking = Gm.canAct(e) && sp > 0.25, amp = walking ? Math.min(1, sp / 2.2) : 0, ph = t * 0.013 + e.b * 1.7, sw = Math.sin(ph) * 0.6 * amp; // the stride is drawn only; the bodies themselves slide
-  const off = role >= 0 && e.limp[role] === 2, loose = role >= 0 && e.limp[role] > 0;
-  if (kind === K.PLATE) { const P = e.pl.find((q) => q[0] === b), pm = st === 'heavy' ? MAT.METAL : MAT.CLOTH;
-    if (P && P[1] === 0) { part(0, -0.085, 0, hx * 1.04, 0.115, hz * 1.0, ELL, L.rig, pm); part(0, 0.02, -0.01, 0.022, 0.03, hz * 0.8, SOFT, L.gear, MAT.METAL); return; } // a skull cap over the helmet, with a crest
-    if (hx < 0.05) { part(0, 0, 0, hx, hy * 0.96, hz, SOFT, L.rig, pm); return; } // leg plates
-    const sg = P && P[4] < 0 ? -1 : 1;
-    part(0, 0, -0.012 * sg, hx * 0.94, hy * 0.96, hz + 0.012, SOFT, L.rig, pm);
-    if (st === 'guard') for (const sx of [-0.12, 0, 0.12]) part(sx, -0.06, hz + 0.02, 0.045, 0.07, 0.022, SOFT, L.gear, MAT.GEAR);
-    else if (sg > 0) { for (const sx of [-0.115, 0.115]) part(sx, 0.11, hz + 0.014, 0.1, 0.085, 0.018, SOFT, L.rig, pm); part(0, -0.1, hz + 0.014, 0.012, 0.13, 0.012, SOFT, L.gear, MAT.METAL); part(0, 0.21, hz + 0.02, 0.05, 0.012, 0.006, BOXS, pose.off ? L.gear : L.glow, pose.off ? MAT.GEAR : MAT.EMIS); }
-    return; }
-  if (b === e.b) { fr(0, -0.31, 0, 0); torso(L, k, 1.1, st, pose); }
-  else if (role === 0) { fr(0, 0, 0, st === 'dead' && !pose.dormant ? 0.2 : 0); head(L, st, pose); if (off) part(0, -0.14, 0, 0.05, 0.03, 0.05, ELL, BLOOD, MAT.CLOTH); }
-  else if (role === 1 || role === 2) { const side = role === 2 ? -1 : 1;
-    fr(0, 0.26, 0, role === 1 && !loose ? -sw * 0.7 : 0); arm(L, k, 0, loose ? -0.1 : role === 2 ? -0.3 : -0.25 - 0.3 * amp, side, st);
-    if (role === 2 && st !== 'dead' && !e.noGun) rifle();
-    if (off) part(0, 0.3, 0, 0.05, 0.025, 0.05, ELL, BLOOD, MAT.CLOTH); }
-  else if (role >= 3) { const side = role === 3 ? 1 : -1, d = role === 3 ? 1 : -1, a = loose ? 0 : d * sw, bend = loose ? 0 : Math.max(0, Math.sin(ph + (d > 0 ? Math.PI : 0) + 1.0)) * 0.9 * amp;
-    fr(0, 0.42, 0, a); leg(L, k, 0.86, 0, bend, side, st);
-    if (off) part(0, 0.44, 0, 0.07, 0.025, 0.07, ELL, BLOOD, MAT.CLOTH); }
-}
-const KM = {};
-KM[K.GROUND] = [MAT.GROUND, [0.7, 0.75, 0.85]]; KM[K.WALL] = [MAT.WALL, [0.56, 0.60, 0.68]]; KM[K.CRATE] = [MAT.CRATE, [0.66, 0.50, 0.31]]; KM[K.HOLLOW] = [MAT.HOLLOW, [0.60, 0.52, 0.38]];
-KM[K.DRUM] = [MAT.DRUM, [0.84, 0.18, 0.12]]; KM[K.PLATE] = [MAT.METAL, [0.27, 0.31, 0.27]]; KM[K.DART] = [MAT.EMIS, [0.5, 1, 1]]; KM[K.SHOT] = [MAT.EMIS, [1, 0.85, 0.4]];
-KM[K.DECOY] = [MAT.METAL, [0.65, 0.8, 0.9]]; KM[K.CHARGE] = [MAT.EMIS, [1, 0.45, 0.15]]; KM[K.TAPE] = [MAT.EMIS, [1, 0.85, 0.2]]; KM[K.MAST] = [MAT.MAST, [1, 1, 1]];
-KM[K.CONT] = [MAT.CONT, [0.18, 0.46, 0.52]]; KM[K.GANTRY] = [MAT.METAL, [0.26, 0.29, 0.36]]; KM[K.ROCK] = [MAT.ROCK, [0.36, 0.41, 0.49]]; KM[K.FENCE] = [MAT.FENCE, [0.4, 0.46, 0.55]];
-KM[K.SHELL] = [MAT.EMIS, [1, 0.7, 0.25]];
-const WALK = { arm: [0.36, 0.42, 0.40], dark: [0.16, 0.17, 0.19], joint: [0.09, 0.09, 0.10], haz: [0.92, 0.70, 0.10] };
-KM[K.BOX] = [MAT.CARD, [1.0, 0.74, 0.42]]; KM[K.HPLATE] = [MAT.HAZARD, [0.92, 0.70, 0.10]]; KM[K.ESHOT] = [MAT.EMIS, [1, 0.4, 0.25]];
-const HAUL = { body: [0.86, 0.64, 0.12], cab: [0.16, 0.18, 0.22], track: [0.07, 0.07, 0.08], glass: [1, 0.75, 0.3] };
-
-function setBody(F, prevF, alpha, b, isStatic) {
-  const o = b * S;
-  bx = F[o]; by = F[o + 1]; bz = F[o + 2]; bqw = F[o + 3]; bqx = F[o + 4]; bqy = F[o + 5]; bqz = F[o + 6];
-  if (prevF && alpha < 1 && !isStatic) {
-    const a = alpha, ia = 1 - a; bx = prevF[o] * ia + bx * a; by = prevF[o + 1] * ia + by * a; bz = prevF[o + 2] * ia + bz * a;
-    let pw = prevF[o + 3], px = prevF[o + 4], py = prevF[o + 5], pz = prevF[o + 6]; if (pw * bqw + px * bqx + py * bqy + pz * bqz < 0) { pw = -pw; px = -px; py = -py; pz = -pz; }
-    bqw = pw * ia + bqw * a; bqx = px * ia + bqx * a; bqy = py * ia + bqy * a; bqz = pz * ia + bqz * a; const l = Math.hypot(bqw, bqx, bqy, bqz) || 1; bqw /= l; bqx /= l; bqy /= l; bqz /= l;
+  // weapons, laid along the forearm they are held in (the frame arm() leaves)
+  function rifle(long) {
+    p2(0.0, -0.3, 0.075, 0.022, 0.13, 0.04, SOFT, GUN, MAT.METAL);
+    p2(0, -0.14, 0.085, 0.02, 0.09, 0.045, SOFT, WOOD, MAT.GEAR); // receiver, stock
+    p2(0, -0.31, 0.135, 0.016, 0.05, 0.028, SOFT, GUN, MAT.METAL, -0.3);
+    p2(0, -0.5, 0.07, 0.013, 0.13, 0.013, CYL, GUN, MAT.METAL);
+    p2(0, -0.44, 0.075, 0.02, 0.06, 0.024, SOFT, WOOD, MAT.GEAR); // magazine, barrel, handguard
+    p2(0, -0.6, 0.048, 0.004, 0.012, 0.012, BOXS, GUN, MAT.METAL);
   }
-}
-// where Rook's rifle really is, in his body's own frame: the rifle frame's hands and whether it is raised
-function gunPose(e) {
-  const rb = [bx, by, bz, bqw, bqx, bqy, bqz]; setBody(CF, CP, CA, e.gun.b, false); const gb = [bx, by, bz, bqw, bqx, bqy, bqz]; [bx, by, bz, bqw, bqx, bqy, bqz] = rb;
-  const qm = (aw, ax, ay, az, v) => { const cx = ay * v[2] - az * v[1] + aw * v[0], cy = az * v[0] - ax * v[2] + aw * v[1], cz = ax * v[1] - ay * v[0] + aw * v[2]; return [v[0] + 2 * (ay * cz - az * cy), v[1] + 2 * (az * cx - ax * cz), v[2] + 2 * (ax * cy - ay * cx)]; };
-  const loc = (lx, ly, lz) => { const wv = qm(gb[3], gb[4], gb[5], gb[6], [lx, ly, lz - Gm.GUNB.cz]); return qm(bqw, -bqx, -bqy, -bqz, [gb[0] + wv[0] - bx, gb[1] + wv[1] - by, gb[2] + wv[2] - bz]); };
-  const G0 = Gm.GUNB.grip, f = qm(bqw, -bqx, -bqy, -bqz, qm(gb[3], gb[4], gb[5], gb[6], [0, 0, 1]));
-  return { gR: loc(G0[0][0], G0[0][1], G0[0][2]), gL: loc(G0[1][0], G0[1][1], G0[1][2]), up: f[1] > -0.35 };
-}
-let CF = null, CP = null, CA = 1;
-// ITS LOOK EACH GAME (version 59): skin, coat, shirt, trousers and hair picked from the game's seed by a hash of its own, so nothing in play changes and no draw
-// is taken from the game's stream. Drawing only: the body the physics uses is the same every game.
-const _zLook = {};
-function zLook(seed) { if (_zLook[seed]) return _zLook[seed]; let h = (seed | 0) ^ 0x5bd1e995; const r = () => { h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h ^ (h >>> 13), 0x297a2d39); return ((h ^= h >>> 15) >>> 0) / 4294967296; }, pick = (a) => a[Math.floor(r() * a.length)], sc = (c, k) => c.map((x) => Math.min(1, x * k));
-  const skin = pick([[0.50, 0.49, 0.40], [0.56, 0.55, 0.50], [0.40, 0.36, 0.29], [0.30, 0.25, 0.20], [0.52, 0.50, 0.36], [0.46, 0.47, 0.44]]), rot = 0.9 + 0.2 * r(), SK = sc(skin, rot);
-  const coat = pick([[0.31, 0.26, 0.19], [0.14, 0.17, 0.26], [0.26, 0.28, 0.18], [0.42, 0.13, 0.11], [0.30, 0.30, 0.31], [0.40, 0.33, 0.20], [0.10, 0.10, 0.11]]);
-  const shirt = pick([[0.50, 0.47, 0.40], [0.38, 0.42, 0.50], [0.48, 0.20, 0.17], [0.34, 0.36, 0.28], [0.60, 0.58, 0.52]]);
-  const trou = pick([[0.19, 0.21, 0.25], [0.18, 0.25, 0.38], [0.36, 0.32, 0.23], [0.10, 0.10, 0.11], [0.27, 0.27, 0.27], [0.22, 0.24, 0.16]]);
-  const hair = pick([[0.09, 0.08, 0.07], [0.20, 0.13, 0.08], [0.45, 0.44, 0.42], [0.52, 0.42, 0.24], [0.30, 0.12, 0.06], null]);
-  return (_zLook[seed] = { SK, SKD: sc(SK, 0.76), CT: coat, CTD: sc(coat, 0.72), SH: shirt, TR: trou, TRD: sc(trou, 0.7), HR: hair || sc(SK, 0.85) }); }
-function drawBody(g, w, b, t, opt) {
-  const F = w.F, I = w.I, o = b * S, kind = I[b * NI + IO.KD], s = g.s;
-  const e = s.ents[I[b * NI + IO.OW]];
-  if (opt && opt.hideZ && e && e.t === 'zdead' && (opt.hideZ.has ? opt.hideZ.has(e.id) : true)) return; // out of his sight: not drawn (each zombie on its own)
-  tint = 1; tr = tg = tb = 1;
-  const hx = F[o + O.HX], hy = F[o + O.HY], hz = F[o + O.HZ];
-  if (e && e.rig) { // jointed figure: every part drawn is a real body
-    const role = e.rig.p.indexOf(b);
-    if (kind !== K.PLATE) { tint = e.st === ST.DOWN ? 0.6 : 1; if (e.sick >= 0) { tr = 0.8; tg = 1.05; tb = 0.75; } if (e.st === ST.DORMANT) { tr = 0.8; tg = 0.95; tb = 1.15; } }
-    if (kind !== K.PLATE || (e.plates && e.plates.indexOf(b) >= 0 && w.jointedTo && e.pl.some((P) => P[0] === b && w.jointedTo(P[1] < 0 ? e.b : e.rig.p[P[1]], b)))) { rigPart(e, b, role, kind, Math.hypot(F[e.b * S + O.VX], F[e.b * S + O.VZ]), t, hx, hy, hz); return; }
+  function longRifle() {
+    // Rook's: along +z of the current frame
+    p2(0, 0, -0.3, 0.02, 0.045, 0.14, SOFT, [0.2, 0.22, 0.15], MAT.GEAR);
+    p2(0, 0.01, -0.02, 0.022, 0.035, 0.16, SOFT, GUN, MAT.METAL);
+    p2(0, 0.012, 0.36, 0.011, 0.24, 0.011, CYL, GUN, MAT.METAL, HPI);
+    p2(0, 0.012, 0.66, 0.019, 0.1, 0.019, CYL, [0.13, 0.14, 0.15], MAT.METAL, HPI); // barrel, suppressor
+    p2(0, 0.065, 0.0, 0.02, 0.1, 0.02, CYL, GUN, MAT.METAL, HPI);
+    p2(0, 0.065, 0.104, 0.016, 0.016, 0.004, ELL, [0.4, 0.75, 0.9], MAT.GEAR);
+    p2(0, -0.05, 0.02, 0.014, 0.035, 0.03, SOFT, GUN, MAT.METAL); // scope, magazine
   }
-  if (kind === K.GUN) { fr(0, 0, -Gm.GUNB.cz, 0); if (GUNID === 'ar') assaultRifle(); else if (GUNID === 'p45') pistol45(); else longRifle(); return; } // Rook's rifle, a body of its own
-  if (kind === K.OP || kind === K.GUARD || kind === K.DEAD || kind === K.PRISONER) {
-    let style = kind === K.OP ? 'op' : kind === K.DEAD ? 'dead' : kind === K.PRISONER ? 'varga' : (e && e.t === 'heavy' ? 'heavy' : 'guard');
-    const sp = Math.hypot(F[o + O.VX], F[o + O.VZ]); const still = e && (e.st === ST.STUN || e.st === ST.DOWN);
-    rot(0, 0, 1); const vf = F[o + O.VX] * T[0] + F[o + O.VZ] * T[2], sideK = sp > 0.1 ? Math.max(0.35, Math.abs(vf) / sp) : 1; // walking sideways the stride shortens to a shuffle; walking backward it runs backward
-    const amp = still ? 0 : Math.min(1, sp / 2.2) * sideK;
-    let P = GAIT.get(b); if (!P) { P = { ph: b * 1.7, t }; GAIT.set(b, P); } const gdt = Math.min(0.1, Math.max(0, (t - P.t) / 1000)); P.t = t; const sL = Math.min(2.8, Math.max(1.0, 0.65 + 0.48 * sp)); P.ph += (vf < -0.05 ? -1 : 1) * sp * gdt / sL * 2 * Math.PI; if (sp < 0.5 && gdt > 0) { const nr = Math.round(P.ph / Math.PI) * Math.PI, dd = nr - P.ph; P.ph += Math.max(-4 * gdt, Math.min(4 * gdt, dd)); } /* slowing to a stop, the stride finishes with the feet together */ if (gdt > 0) { const af = (vf - (P.vf || 0)) / gdt; P.vf = vf; P.af = (P.af || 0) * 0.85 + af * 0.15; } // the stride follows the ground covered: one cycle per stride, 1.25 m walking, 2.3 m running (a person's), so the feet do not slide
-    const pose = { aim: e && (e.st === ST.ALERT) || (kind === K.OP && opt && opt.opAim && e === Gm.op(g)), stance: kind === K.OP && e ? (e.stance | 0) : 0, bound: e && e.st === ST.BOUND, dormant: e && e.st === ST.DORMANT, off: e && e.st === ST.DOWN };
-    if (kind === K.OP) pose.leanA = Math.max(-0.22, Math.min(0.3, (P.af || 0) * 0.06)); // leaning into a start, back against a stop
-    if (kind === K.OP && e && e.gun && Gm.gunOk(g, e)) pose.gun = gunPose(e);
-    if (e && e.st === ST.DOWN) tint = 0.6;
-    if (e && e.sick >= 0 && kind !== K.OP) { tr = 0.8; tg = 1.05; tb = 0.75; }
-    if (pose.dormant) { tr = 0.8; tg = 0.95; tb = 1.15; }
-    SNIPER = kind === K.OP && !!e && e.cls === 'sniper';
-    figure(style, hy, amp, kind === K.OP ? P.ph : t * 0.013 + b * 1.7, pose);
-    SNIPER = false;
-    return;
+  let GUNID = 'r22';
+  function setGun(id) {
+    GUNID = id;
   }
-  if (kind === K.MECH || kind === K.MLINK || kind === K.MFOOT) { // the Walker: every part drawn is one of its real links
-    const i = e ? e.parts.indexOf(b) : -1, dead = e && e.st === ST.DOWN, hot = e && e.st === ST.ALERT; tint = dead ? 0.45 : 1;
-    if (e && e.t === 'zdead') { // the yard's dead, drawn as a dead person on the real links of coldsnap's machine; every piece sits inside its own link's box, so what is seen is what is struck
-      const LK = zLook(((g.s.seed | 0) + Math.imul(e.id + 1, 0x9e3779b1)) | 0), /* each zombie its own look */ li2 = i > 6 && i < 13 ? i - 6 : i, left = i >= 1 && i <= 6, SK = LK.SK, SKD = LK.SKD, LV = [0.36, 0.27, 0.34], VN = [0.27, 0.30, 0.38], BR = [0.12, 0.22, 0.04], BRF = [0.30, 0.50, 0.08], SH = LK.SH, CT = LK.CT, CTD = LK.CTD, TR = LK.TR, TRD = LK.TRD, BN = [0.72, 0.68, 0.58], HR = LK.HR, PK = [0.24, 0.27, 0.20], DK = [0.04, 0.03, 0.03], TH = [0.62, 0.57, 0.42]; tint = dead ? 0.6 : 1;
-      if (i === 0) { // hips: trousers, a belt with its buckle, the shirt tail hanging out behind, a dark stain
-        part(0, -hy * 0.05, 0, hx * 0.92, hy * 0.95, hz * 0.88, SOFT, TR, MAT.CLOTH); part(0, hy * 0.72, 0, hx * 0.96, hy * 0.14, hz * 0.92, SOFT, [0.11, 0.09, 0.07], MAT.GEAR); part(0, hy * 0.72, hz * 0.93, hx * 0.14, hy * 0.11, hz * 0.04, BOXS, [0.45, 0.42, 0.35], MAT.GEAR);
-        part(0, hy * 0.35, -hz * 0.9, hx * 0.8, hy * 0.35, hz * 0.06, SOFT, SH, MAT.CLOTH); part(0, -hy * 0.1, hz * 0.88, hx * 0.06, hy * 0.6, hz * 0.04, BOXS, TRD, MAT.CLOTH); part(hx * 0.35, -hy * 0.15, hz * 0.89, hx * 0.3, hy * 0.45, 0.01, BOXS, BR, MAT.SKIN); }
-      else if (i >= 1 && i <= 12) {
-        if (li2 === 1 || li2 === 2) part(0, 0, 0, hx * 0.9, hy, hz * 0.9, ELL, TR, MAT.CLOTH); // hip joint, in the trousers
-        else if (li2 === 3) { part(0, 0, 0, hx * 0.82, hy, hz * 0.86, 3.2, TR, MAT.CLOTH); part(0, -hy * 0.86, hz * 0.2, hx * 0.72, hy * 0.13, hz * 0.7, ELL, TRD, MAT.CLOTH); part(hx * 0.5, hy * 0.1, 0, hx * 0.05, hy * 0.8, hz * 0.6, BOXS, TRD, MAT.CLOTH); if (left) { part(hx * 0.2, -hy * 0.35, hz * 0.84, hx * 0.42, hy * 0.3, 0.012, BOXS, SKD, MAT.SKIN); part(hx * 0.25, -hy * 0.42, hz * 0.85, hx * 0.2, hy * 0.12, 0.012, BOXS, BR, MAT.SKIN); } } // thigh: trouser seam, a knee; a tear on the left showing a bite
-        else if (li2 === 4) { if (left) { part(0, -hy * 0.05, 0, hx * 0.6, hy * 0.95, hz * 0.62, 3.3, SK, MAT.SKIN); part(0, hy * 0.2, -hz * 0.25, hx * 0.62, hy * 0.45, hz * 0.45, 3.3, SK, MAT.SKIN); part(0, hy * 0.8, 0, hx * 0.84, hy * 0.2, hz * 0.84, SOFT, TRD, MAT.CLOTH); part(0, -hy * 0.1, hz * 0.6, hx * 0.32, hy * 0.25, 0.012, BOXS, BR, MAT.SKIN); part(-hx * 0.2, -hy * 0.45, hz * 0.55, hx * 0.15, hy * 0.35, 0.01, BOXS, LV, MAT.SKIN); part(hx * 0.15, -hy * 0.15, hz * 0.64, hx * 0.08, hy * 0.1, 0.01, BOXS, BN, MAT.SKIN); }
-          else { part(0, 0, 0, hx * 0.78, hy, hz * 0.78, 3.25, TR, MAT.CLOTH); part(0, -hy * 0.85, 0, hx * 0.84, hy * 0.15, hz * 0.84, SOFT, TRD, MAT.CLOTH); } } // shins: the left trouser leg torn away, bare and bitten to the bone; the right in its trouser, hem frayed
-        else if (li2 === 5) part(0, 0, 0, hx * 0.7, hy, hz * 0.7, ELL, left ? SKD : [0.08, 0.07, 0.06], left ? MAT.SKIN : MAT.GEAR); // ankle
-        else { if (left) { part(0, -hy * 0.25, -hz * 0.1, hx * 0.75, hy * 0.7, hz * 0.85, SOFT, SKD, MAT.SKIN); for (let t = 0; t < 4; t++) part(hx * (-0.5 + t * 0.33), -hy * 0.6, hz * 0.85, hx * 0.13, hy * 0.25, hz * 0.12, ELL, t === 1 ? LV : SKD, MAT.SKIN); part(0, -hy * 0.2, hz * 0.2, hx * 0.5, hy * 0.5, 0.01, BOXS, LV, MAT.SKIN); }
-          else { part(0, -hy * 0.15, hz * 0.03, hx * 0.95, hy * 0.85, hz * 0.97, SOFT, [0.08, 0.07, 0.06], MAT.GEAR); part(0, -hy * 0.86, 0, hx, hy * 0.14, hz, BOXS, [0.03, 0.03, 0.03], MAT.GEAR); for (let t = 0; t < 3; t++) part(0, hy * 0.62, hz * (0.05 + t * 0.18), hx * 0.6, hy * 0.05, hz * 0.03, BOXS, [0.30, 0.27, 0.22], MAT.CLOTH); } } // feet: the left bare with its toes and dark pooled blood, the right in a laced shoe
-      } else if (i === 13) { // torso: a stained shirt under an open coat, a bite torn into the shoulder, ribs showing through, the neck
-        part(0, -hy * 0.05, hz * 0.05, hx * 0.86, hy * 0.92, hz * 0.85, SOFT, SH, MAT.CLOTH);
-        for (const sd of [-1, 1]) { part(sd * hx * 0.7, 0, hz * 0.05, hx * 0.28, hy * 0.98, hz * 0.94, SOFT, sd < 0 ? CT : CTD, MAT.CLOTH); part(sd * hx * 0.42, hy * 0.2, hz * 0.95, hx * 0.06, hy * 0.75, hz * 0.03, BOXS, CTD, MAT.CLOTH); }
-        part(0, 0, -hz * 0.35, hx * 0.97, hy * 0.98, hz * 0.62, SOFT, CT, MAT.CLOTH); part(0, hy * 0.82, -hz * 0.15, hx * 0.62, hy * 0.18, hz * 0.62, SOFT, CTD, MAT.CLOTH);
-        part(hx * 0.15, hy * 0.1, hz * 0.9, hx * 0.16, hy * 0.6, hz * 0.04, ELL, SKD, MAT.SKIN); for (let r = 0; r < 3; r++) part(hx * 0.15, hy * (0.42 - r * 0.25), hz * 0.93, hx * 0.13, hy * 0.035, hz * 0.03, ELL, BN, MAT.SKIN); part(-hx * 0.25, -hy * 0.55, hz * 0.9, hx * 0.15, hy * 0.25, hz * 0.03, BOXS, [0.33, 0.30, 0.22], MAT.CLOTH);
-        part(-hx * 0.12, -hy * 0.3, hz * 0.91, hx * 0.1, hy * 0.6, hz * 0.03, BOXS, BR, MAT.SKIN); part(-hx * 0.02, hy * 0.55, hz * 0.9, hx * 0.14, hy * 0.3, hz * 0.04, BOXS, BRF, MAT.SKIN);
-        part(hx * 0.62, hy * 0.62, hz * 0.3, hx * 0.24, hy * 0.3, hz * 0.4, ELL, BR, MAT.SKIN); part(hx * 0.62, hy * 0.66, hz * 0.35, hx * 0.14, hy * 0.18, hz * 0.3, ELL, BRF, MAT.SKIN);
-        part(0, hy * 0.86, hz * 0.12, hx * 0.2, hy * 0.14, hz * 0.2, 3, SK, MAT.SKIN); part(hx * 0.1, hy * 0.86, hz * 0.3, hx * 0.04, hy * 0.12, hz * 0.03, BOXS, VN, MAT.SKIN); }
-      else if ((i === 14 || i === 15) && e.parts.length > 19) { const cs = i === 14 ? CT : CTD; part(0, hy * 0.8, 0, hx, hy * 0.2, hz * 0.96, ELL, cs, MAT.CLOTH); part(0, 0, 0, hx * 0.95, hy * 0.95, hz * 0.9, 3.15, cs, MAT.CLOTH); part(0, -hy * 0.85, 0, hx * 0.98, hy * 0.14, hz * 0.94, SOFT, CTD, MAT.CLOTH); if (i === 15) part(0, -hy * 0.2, hz * 0.9, hx * 0.42, hy * 0.3, hz * 0.04, BOXS, BR, MAT.CLOTH); } // upper arm: a coat sleeve torn off at the elbow
-      else if (i === 19 || i === 20) { // forearm: grey skin with dark veins from the elbow to an open hand, fingers curled
-        part(0, hy * 0.82, 0, hx * 0.82, hy * 0.18, hz * 0.82, ELL, SKD, MAT.SKIN); part(0, hy * 0.05, 0, hx * 0.78, hy * 0.72, hz * 0.76, 3.3, SK, MAT.SKIN); part(0, hy * 0.05, hz * 0.74, hx * 0.14, hy * 0.55, hz * 0.04, BOXS, VN, MAT.SKIN); part(hx * 0.7, -hy * 0.15, 0, hx * 0.1, hy * 0.35, hz * 0.4, BOXS, LV, MAT.SKIN);
-        part(0, -hy * 0.78, hz * 0.05, hx * 0.62, hy * 0.12, hz * 0.88, SOFT, SKD, MAT.SKIN); for (let f = 0; f < 4; f++) part(-hx * 0.1, -hy * 0.94, hz * (-0.6 + f * 0.38), hx * 0.36, hy * 0.06, hz * 0.14, 3, f === 3 ? LV : SKD, MAT.SKIN, 0.3); part(hx * 0.55, -hy * 0.8, hz * 0.62, hx * 0.3, hy * 0.08, hz * 0.14, 3, SKD, MAT.SKIN);
-        if (i === 20) part(0, hy * 0.3, hz * 0.76, hx * 0.42, hy * 0.25, hz * 0.04, BOXS, BR, MAT.SKIN); }
-      else if (i === 14 || i === 15) { // arms: a coat sleeve torn off at the elbow, then grey skin with dark veins; the hand hangs open, fingers curled
-        const cs = i === 14 ? CT : CTD; part(0, hy * 0.86, 0, hx, hy * 0.14, hz * 0.96, ELL, cs, MAT.CLOTH); part(0, hy * 0.5, 0, hx * 0.95, hy * 0.42, hz * 0.9, 3.15, cs, MAT.CLOTH); part(0, hy * 0.08, 0, hx * 0.98, hy * 0.06, hz * 0.94, SOFT, CTD, MAT.CLOTH);
-        part(0, -hy * 0.38, 0, hx * 0.7, hy * 0.42, hz * 0.68, 3.3, SK, MAT.SKIN); part(0, -hy * 0.4, hz * 0.66, hx * 0.12, hy * 0.32, hz * 0.03, BOXS, VN, MAT.SKIN); part(hx * 0.6, -hy * 0.55, 0, hx * 0.1, hy * 0.22, hz * 0.4, BOXS, LV, MAT.SKIN);
-        part(0, -hy * 0.85, hz * 0.05, hx * 0.62, hy * 0.07, hz * 0.85, SOFT, SKD, MAT.SKIN); for (let f = 0; f < 4; f++) part(-hx * 0.1, -hy * 0.95, hz * (-0.6 + f * 0.38), hx * 0.36, hy * 0.05, hz * 0.14, 3, f === 3 ? LV : SKD, MAT.SKIN, 0.3); part(hx * 0.55, -hy * 0.86, hz * 0.62, hx * 0.3, hy * 0.06, hz * 0.14, 3, SKD, MAT.SKIN);
-        if (i === 15) part(0, -hy * 0.25, hz * 0.68, hx * 0.42, hy * 0.18, hz * 0.03, BOXS, BR, MAT.SKIN); }
-      else if (i === 23) { /* the waist's bend: hidden inside the coat at the hips */ }
-      else if (i === 21 || i === 22) part(0, 0, 0, hx * 0.95, hy * 0.95, hz * 0.95, ELL, i === 21 ? CT : CTD, MAT.CLOTH); // the shoulder's second joint: a round shoulder in the coat
-      else if (i === 16) { // head: a grey skull under thin skin, milky eyes in dark sockets, the jaw hanging open on broken teeth, patchy hair, blood down the chin
-        part(0, hy * 0.18, -hz * 0.05, hx * 0.9, hy * 0.8, hz * 0.9, ELL, SK, MAT.SKIN); part(0, -hy * 0.3, hz * 0.12, hx * 0.68, hy * 0.45, hz * 0.75, SOFT, SK, MAT.SKIN);
-        part(0, hy * 0.1, hz * 0.8, hx * 0.72, hy * 0.08, hz * 0.14, SOFT, SKD, MAT.SKIN); for (const sd of [-1, 1]) { part(sd * hx * 0.33, -hy * 0.02, hz * 0.8, hx * 0.2, hy * 0.11, hz * 0.1, ELL, DK, MAT.GEAR); part(sd * hx * 0.33, -hy * 0.03, hz * 0.88, hx * 0.08, hy * 0.05, hz * 0.03, ELL, [0.70, 0.72, 0.64], MAT.SKIN); part(sd * hx * 0.5, -hy * 0.18, hz * 0.6, hx * 0.18, hy * 0.1, hz * 0.25, ELL, SKD, MAT.SKIN); part(sd * hx * 0.9, -hy * 0.02, -hz * 0.05, hx * 0.07, hy * 0.18, hz * 0.13, ELL, SKD, MAT.SKIN); }
-        part(0, -hy * 0.16, hz * 0.9, hx * 0.1, hy * 0.13, hz * 0.09, SOFT, SKD, MAT.SKIN); part(0, -hy * 0.55, hz * 0.78, hx * 0.3, hy * 0.15, hz * 0.14, ELL, [0.08, 0.02, 0.02], MAT.GEAR);
-        part(0, -hy * 0.44, hz * 0.85, hx * 0.25, hy * 0.04, hz * 0.05, BOXS, TH, MAT.SKIN); part(0, -hy * 0.7, hz * 0.6, hx * 0.5, hy * 0.14, hz * 0.42, SOFT, SK, MAT.SKIN, 0.35); part(0, -hy * 0.63, hz * 0.8, hx * 0.22, hy * 0.035, hz * 0.04, BOXS, TH, MAT.SKIN, 0.35);
-        part(hx * 0.12, -hy * 0.86, hz * 0.72, hx * 0.16, hy * 0.12, hz * 0.03, BOXS, BR, MAT.SKIN); part(-hx * 0.45, hy * 0.35, hz * 0.4, hx * 0.2, hy * 0.18, hz * 0.2, ELL, LV, MAT.SKIN);
-        part(-hx * 0.25, hy * 0.78, -hz * 0.15, hx * 0.5, hy * 0.2, hz * 0.6, ELL, HR, MAT.CLOTH); part(hx * 0.4, hy * 0.6, -hz * 0.45, hx * 0.42, hy * 0.25, hz * 0.4, ELL, HR, MAT.CLOTH); part(-hx * 0.55, hy * 0.2, -hz * 0.6, hx * 0.3, hy * 0.45, hz * 0.3, ELL, HR, MAT.CLOTH); }
-      else { part(0, 0, 0, hx * 0.95, hy * 0.9, hz * 0.95, SOFT, PK, MAT.CLOTH); part(0, hy * 0.6, hz * 0.2, hx, hy * 0.1, hz * 0.7, BOXS, [0.12, 0.11, 0.09], MAT.GEAR); part(hx * 0.5, -hy * 0.3, -hz * 0.9, hx * 0.3, hy * 0.4, 0.01, BOXS, CTD, MAT.CLOTH); } // the two tanks on its back: a torn pack
+  function pistol45() {
+    // the .45: a dark steel slide and frame, the grip under his front hand, the muzzle at z 0.36 where its rounds leave (game.js MUZ)
+    p2(0, 0.03, 0.27, 0.0135, 0.016, 0.09, BOXS, GUN, MAT.METAL);
+    p2(0, 0.008, 0.265, 0.012, 0.009, 0.08, BOXS, [0.1, 0.1, 0.11], MAT.METAL); // slide, frame
+    p2(0, -0.03, 0.205, 0.0125, 0.045, 0.02, BOXS, [0.16, 0.12, 0.09], MAT.GEAR, -0.25);
+    p2(0, -0.012, 0.25, 0.004, 0.014, 0.016, BOXS, GUN, MAT.METAL); // grip, trigger guard
+    p2(0, 0.048, 0.35, 0.003, 0.004, 0.004, BOXS, GUN, MAT.METAL);
+    p2(0, 0.03, 0.362, 0.006, 0.006, 0.003, CYL, [0.05, 0.05, 0.05], MAT.METAL, HPI); // front sight, bore
+  }
+  function assaultRifle() {
+    // the assault rifle: black, with a pistol grip, a curved magazine and a carry handle; muzzle where the .22's is
+    const BK = [0.07, 0.075, 0.08],
+      DK = [0.12, 0.125, 0.13];
+    p2(0, -0.005, -0.3, 0.022, 0.04, 0.13, SOFT, BK, MAT.GEAR);
+    p2(0, 0.012, -0.13, 0.012, 0.06, 0.012, CYL, DK, MAT.METAL, HPI); // stock and buffer tube
+    p2(0, 0.012, 0.02, 0.026, 0.04, 0.14, SOFT, DK, MAT.METAL);
+    p2(0, 0.068, 0.0, 0.012, 0.018, 0.09, SOFT, BK, MAT.METAL); // receiver, carry handle
+    p2(0, -0.055, -0.07, 0.014, 0.045, 0.02, SOFT, BK, MAT.GEAR);
+    p2(0, -0.065, 0.06, 0.016, 0.06, 0.028, SOFT, BK, MAT.METAL);
+    p2(0, -0.12, 0.08, 0.016, 0.03, 0.026, SOFT, BK, MAT.METAL); // grip, magazine (two pieces, curved forward)
+    p2(0, 0.012, 0.3, 0.028, 0.13, 0.028, CYL, BK, MAT.GEAR, HPI);
+    p2(0, 0.012, 0.56, 0.009, 0.15, 0.009, CYL, DK, MAT.METAL, HPI); // handguard, barrel
+    p2(0, 0.05, 0.44, 0.006, 0.03, 0.006, SOFT, BK, MAT.METAL);
+    p2(0, 0.012, 0.73, 0.013, 0.03, 0.013, CYL, BK, MAT.METAL, HPI); // front sight post, flash hider
+  }
+  function pistol() {
+    p2(0, -0.31, 0.06, 0.016, 0.03, 0.085, SOFT, GUN, MAT.METAL);
+    p2(0, -0.31, 0.17, 0.02, 0.02, 0.045, CYL, [0.13, 0.14, 0.16], MAT.METAL, HPI);
+  }
+  let SNIPER = false;
+  const GAIT = new Map(); // each walking figure's place in its stride
+  // a whole figure drawn inside one body (the characters, Varga): pose and gait are worked out here
+  function figure(style, H, amp, ph, pose) {
+    const st = style === 'op' ? (SNIPER ? 'rook' : 'moth') : style,
+      L = LOOK[st],
+      k = st === 'heavy' ? 1.12 : st === 'varga' ? 0.94 : 1;
+    const sw = Math.sin(ph) * 0.7 * amp,
+      kn = (d) => Math.max(0, Math.sin(ph * 1 + (d > 0 ? Math.PI : 0) + 1.0)) * 1.0 * amp;
+    let hipY = -H + 0.803 - 0.03 * amp * Math.abs(Math.sin(ph)),
+      hipZ = 0,
+      lean = 0.05 + 0.2 * amp + (pose.leanA || 0),
+      la = [sw, -sw],
+      lb = [kn(-1), kn(1)],
+      aa = [-sw * 0.8, sw * 0.8],
+      ab = [-0.2 - 0.35 * amp, -0.2 - 0.35 * amp],
+      ht = 0;
+    if (pose.stance === 1) {
+      const s2 = Math.sin(ph) * 0.25 * amp;
+      hipY = -H + 0.47;
+      hipZ = -0.12;
+      lean = 0.55;
+      la = [-1.25 + s2, -1.05 - s2];
+      lb = [1.9 - s2, 1.75 + s2];
+      aa = [-0.5, -0.7];
+      ab = [-0.9, -0.8];
+      ht = -0.35;
+    } else if (pose.stance === 2) {
+      const cr = Math.sin(ph) * 0.12 * amp;
+      hipY = -H + 0.13;
+      hipZ = -0.25;
+      lean = HPI - 0.1;
+      la = [HPI + cr - 0.02, HPI - cr - 0.02];
+      lb = [0.05 + cr, 0.05 - cr];
+      aa = [-1.3 - cr, -1.3 + cr];
+      ab = [-0.4, -0.4];
+      ht = -1.05;
+    }
+    if (st === 'dead') {
+      aa = [-1.35 + 0.14 * Math.sin(ph * 0.5), -1.15 - 0.14 * Math.sin(ph * 0.5)];
+      ab = [-0.2, -0.3];
+      lean = pose.dormant ? 0.12 : 0.34;
+      ht = 0.25;
+      if (pose.dormant) {
+        aa = [0.05, -0.05];
+      }
+    }
+    if (st === 'guard' || st === 'heavy') {
+      aa = pose.aim ? [-1.25, -1.4] : [-0.3 - sw * 0.3, -0.5];
+      ab = pose.aim ? [-0.4, -0.1] : [-0.3, -0.5];
+    }
+    if (st === 'varga' && pose.bound) {
+      aa = [0.3, 0.3];
+      ab = [0.2, 0.2];
+      lean = 0.16;
+      ht = 0.25;
+    }
+    if (pose.aim && (st === 'moth' || st === 'rook') && pose.stance !== 2) {
+      aa = [-1.15, -1.4];
+      ab = [-0.6, -0.08];
+    }
+    const u = 1;
+    if (pose.gun) pose.aim = pose.gun.up; // the yard: the pose follows the real rifle: shouldered once it is raised
+    if (st === 'rook' && pose.aim && pose.stance !== 2 && !pose.off) {
+      if (pose.stance === 1) {
+        lean = 0.3;
+      } else {
+        if (amp < 0.15) {
+          la = [-0.22, 0.14];
+          lb = [0.14, 0.2];
+          hipY -= 0.02;
+        }
+        lean = 0.1;
+      }
+      /* moving, the legs keep their stride under the shouldered rifle */ rookAim(
+        L,
+        k,
+        hipY,
+        hipZ,
+        lean,
+        la,
+        lb,
+        st,
+        pose,
+      );
       return;
     }
-    const A = WALK.arm, Dk = WALK.dark, Jn = WALK.joint, li = i > 6 && i < 13 ? i - 6 : i;
-    if (i === 0) { part(0, 0, 0, hx, hy, hz, 2, Dk, MAT.METAL); part(0, 0.02, hz + 0.01, hx * 0.8, hy * 0.5, 0.02, 0, WALK.haz, MAT.HAZARD); part(0, -hy - 0.05, 0, hx * 0.5, 0.06, hz * 0.6, 0, Jn, MAT.METAL); }
-    else if (i >= 1 && i <= 12) {
-      if (li === 1 || li === 2 || li === 5) part(0, 0, 0, hx * 1.15, hx * 1.15, hx * 1.15, 1, Jn, MAT.METAL);
-      else if (li === 3) { part(0, 0, 0, hx * 0.8, hy, hz * 0.8, 3, Dk, MAT.METAL); part(0, 0.04, 0.05, hx, hy * 0.72, hz, 2, A, MAT.METAL); part(0, -hy, 0, hx * 0.9, 0.09, hx * 0.9, 1, Jn, MAT.METAL); }
-      else if (li === 4) { part(0, 0, 0, hx * 0.75, hy, hz * 0.75, 3, Dk, MAT.METAL); part(0, -0.05, 0.05, hx, hy * 0.6, hz, 2, A, MAT.METAL); }
-      else { part(0, 0, 0, hx, hy, hz, 2, Dk, MAT.METAL); part(0, 0.03, hz * 0.45, hx * 0.8, hy * 0.9, hz * 0.5, 2, A, MAT.METAL); }
-    } else if (i === 13) {
-      part(0, 0, -0.04, hx * 0.62, hy, hz, 2, A, MAT.METAL); part(-hx * 0.8, 0.02, 0, hx * 0.2, hy * 0.85, hz * 0.85, 2, Dk, MAT.METAL); part(hx * 0.8, 0.02, 0, hx * 0.2, hy * 0.85, hz * 0.85, 2, Dk, MAT.METAL);
-      part(0, 0.04, hz - 0.02, hx * 0.36, hy * 0.5, 0.03, 0, hot && !dead ? [1, 0.25, 0.15] : [0.55, 0.85, 1.0], dead ? MAT.METAL : MAT.EMIS);
-      part(0.3, 0.06, hz + 0.32, 0.075, 0.42, 0.075, 3, Dk, MAT.METAL, Math.PI / 2); part(0.3, 0.06, hz + 0.72, 0.1, 0.07, 0.1, 3, Jn, MAT.METAL, Math.PI / 2); part(0.3, 0.06, hz + 0.08, 0.11, 0.1, 0.11, 3, Jn, MAT.METAL, Math.PI / 2); part(-0.32, 0.1, hz + 0.02, 0.07, 0.07, 0.03, 1, [0.9, 0.3, 0.2], dead ? MAT.METAL : MAT.EMIS); // its cannon
-      part(0, -hy + 0.03, hz + 0.005, hx * 0.6, 0.03, 0.01, 0, WALK.haz, MAT.HAZARD);
-    } else if (i === 14 || i === 15) { part(0, 0, 0, hx, hy, hz, 2, A, MAT.METAL); part(0, hy, 0, hx * 1.4, hx * 1.4, hx * 1.4, 1, Jn, MAT.METAL); part(0, -hy, 0.03, hx * 1.2, 0.08, hz * 1.3, 2, Dk, MAT.METAL); }
-    else if (i === 16) {
-      part(0, 0, 0, hx, hy, hz, 2, Dk, MAT.METAL);
-      if (!dead) { part(0, 0, hz + 0.005, hx * 0.7, hy * 0.35, 0.01, 0, hot ? [1, 0.2, 0.12] : [1, 0.75, 0.25], MAT.EMIS); if (!ghost) { rot(0, -0.3, 2.6); addLight(bx + T[0], by + T[1], bz + T[2], 7.5, hot ? 1.2 : 1.0, hot ? 0.35 : 0.8, hot ? 0.25 : 0.5, 2); } }
-    } else { part(0, 0, 0, hx, hy, hz, 2, Dk, MAT.METAL); if (!dead && !ghost) part(0, -hy - 0.02, 0, hx * 0.6, 0.02, hz * 0.6, 0, [1, 0.6, 0.2], MAT.EMIS); }
-    return;
-  }
-  if (kind === K.CRATE && e && e.t === 'glass') { part(0, 0, 0, hx, hy, hz, 0, [0.62, 0.82, 0.9], MAT.EMIS); return; }
-  if (kind === K.CRATE && e && e.t === 'wallb') { const v = ((b * 2654435761) >>> 0) / 4294967296; part(0, 0, 0, hx, hy, hz, SOFT, [0.50 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04], MAT.GEAR); part(0, hy * 0.6, 0, hx * 0.98, hy * 0.42, hz * 0.98, BOXS, [0.62, 0.58, 0.52], MAT.GEAR, 0); return; } // a brick, each a little different; a crust of old mortar on top
-  if (kind === K.CRATE && e && e.t === 'shelf') { part(0, 0, 0, hx, hy, hz, 2, [0.4, 0.43, 0.47], MAT.METAL); for (const k of [-0.66, -0.33, 0, 0.33, 0.66]) { if (hy >= hx) part(0, hy * k, 0, hx * 1.03, 0.015, hz * 1.03, 2, [0.2, 0.22, 0.25], MAT.METAL); else part(hx * k, 0, 0, 0.015, hy * 1.03, hz * 1.03, 2, [0.2, 0.22, 0.25], MAT.METAL); } return; }
-  if (kind === K.CACHE) { // a cache to search: a green box with a yellow band; dull once it has been emptied
-    let ce = null, dr = null; for (const q of g.s.ents) if (q.t === 'cache') { if (q.b === b) { ce = q; break; } if (q.door === b) { dr = q; break; } } const done = !ce || ce.st !== ST.OK; tint = done && !dr ? 0.5 : 1;
-    if (dr) { part(0, 0, 0, hx, hy, hz, 2, [0.5, 0.54, 0.58], MAT.METAL); part(hx * 0.8, 0, hz + 0.012, 0.02, 0.08, 0.012, 2, [0.12, 0.13, 0.14], MAT.METAL); for (const sy of [0.6, 0.72, 0.84]) part(0, hy * sy, hz + 0.004, hx * 0.6, 0.008, 0.004, 2, [0.2, 0.22, 0.25], MAT.METAL); return; }
-    if (ce && ce.cab) { part(-0.01, 0, 0, hx - 0.01, hy, hz, 2, [0.86, 0.87, 0.85], MAT.METAL); part(hx, 0, 0, 0.004, hy * 0.5, hz * 0.14, 0, [0.85, 0.12, 0.1], MAT.EMIS); part(hx, 0, 0, 0.004, hy * 0.16, hz * 0.45, 0, [0.85, 0.12, 0.1], MAT.EMIS); return; }
-    if (ce && ce.door !== undefined) { part(0, 0, -hz + 0.01, hx, hy, 0.01, 2, [0.38, 0.42, 0.46], MAT.METAL); for (const sx of [-1, 1]) part(sx * (hx - 0.01), 0, 0, 0.01, hy, hz, 2, [0.42, 0.46, 0.5], MAT.METAL); part(0, hy - 0.01, 0, hx, 0.01, hz, 2, [0.42, 0.46, 0.5], MAT.METAL); part(0, -hy + 0.02, 0, hx, 0.02, hz, 2, [0.3, 0.33, 0.36], MAT.METAL); part(0, 0, 0, hx * 0.96, 0.01, hz * 0.96, 2, [0.36, 0.4, 0.44], MAT.METAL); if (!done) part(0, 0.12, 0, hx * 0.5, 0.1, hz * 0.5, 2, [0.85, 0.85, 0.8], MAT.METAL); return; }
-    part(0, -0.02, 0, hx, hy * 0.95, hz, 2, [0.2, 0.36, 0.27], MAT.METAL); part(0, hy * 0.5, 0, hx * 1.04, hy * 0.13, hz * 1.04, 2, done ? [0.35, 0.33, 0.25] : [0.95, 0.78, 0.22], MAT.METAL);
-    part(0, hy * 0.92, 0, hx * 0.96, hy * 0.1, hz * 0.96, 2, [0.16, 0.3, 0.22], MAT.METAL); for (const sx of [-0.6, 0.6]) part(hx * sx, 0.02, hz + 0.012, 0.035, 0.07, 0.012, 2, [0.1, 0.11, 0.12], MAT.METAL);
-    if (!done) part(0, hy * 0.1, hz + 0.008, hx * 0.22, hy * 0.2, 0.008, 0, [1, 0.9, 0.4], MAT.EMIS);
-    return;
-  }
-  if (kind === K.HAULER) {
-    const dead = e && e.st === ST.DOWN; tint = dead ? 0.4 : 1;
-    part(0, -0.2, 0, 1.08, 0.42, 1.48, 0, HAUL.body, MAT.METAL);
-    part(0, 0.45, -0.55, 0.72, 0.3, 0.62, 0, HAUL.cab, MAT.METAL);
-    part(0, 0.3, 0.75, 0.8, 0.12, 0.6, 0, HAUL.body, MAT.HAZARD);
-    part(-0.98, -0.42, 0, 0.16, 0.28, 1.46, 0, HAUL.track, MAT.METAL); part(0.98, -0.42, 0, 0.16, 0.28, 1.46, 0, HAUL.track, MAT.METAL);
-    if (!dead && !ghost) {
-      part(0, 0.5, 0.08, 0.6, 0.14, 0.02, 0, HAUL.glass, MAT.EMIS);
-      const bl = (Math.sin(t * 0.012) > 0) ? [1, 0.6, 0.1] : [0.3, 0.15, 0.02]; part(0, 0.82, -0.55, 0.12, 0.07, 0.12, 1, bl, MAT.EMIS);
-      rot(0, 0.4, 3.2); addLight(bx + T[0], by + T[1], bz + T[2], 7.5, 1.1, 0.85, 0.5, 2);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      fr(side * 0.095 * k, hipY, hipZ, 0);
+      leg(L, k, 0.8, la[i], lb[i], side, st);
     }
-    return;
+    fr(0, hipY, hipZ, lean);
+    torso(L, k, u, st, pose);
+    if (pose.gun && !pose.off) {
+      const sh = (side) => [side * 0.275 * k, hipY + 0.455 * Math.cos(lean), hipZ + 0.455 * Math.sin(lean)];
+      armsTo(L, k, sh(1), sh(-1), pose.gun.gR, pose.gun.gL, [1, -1, -0.4], [-0.6, -1, -0.2]);
+    } /* both hands on the rifle where it really is */ else
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1;
+        fr(0, hipY, hipZ, lean);
+        sub(side * 0.275 * k, 0.455 * u, 0, aa[i] - lean);
+        arm(L, k, 0, ab[i], side, st);
+        if (side > 0 && (st === 'guard' || st === 'heavy')) rifle();
+        if (side > 0 && pose.aim && st === 'moth') pistol();
+        if (side > 0 && st === 'rook' && pose.aim && pose.stance !== 2) {
+          sub(-0.13, -0.2, 0.07, HPI + 0.08);
+          longRifle();
+        }
+      }
+    fr(0, hipY, hipZ, lean);
+    sub(0, 0.69 * u, 0.012, ht - lean * 0.6);
+    head(L, st, pose);
+    if (st === 'rook' && !pose.off && !pose.gun) {
+      // the long rifle: slung across the back, laid ahead when prone, shouldered when aiming
+      if (pose.stance === 2) {
+        fr(0.17, -H + 0.09, 0.45, 0);
+        longRifle();
+      } else if (!pose.aim) {
+        fr(0, hipY, hipZ, lean);
+        sub(-0.13, 0.1, -0.2, -HPI - 0.1);
+        longRifle();
+      }
+    }
   }
-  const km = KM[kind] || [MAT.PLAIN, [0.7, 0.7, 0.7]]; let mat = km[0], col = km[1];
-  const sph = I[b * NI + IO.SH] === 0;
-  if (ghost) { RR.push(bx, by, bz, bqx, bqy, bqz, bqw, hx * 1.02, (sph ? hx : hy) * 1.02, (sph ? hx : hz) * 1.02, sph ? 1 : 0, ghost[0], ghost[1], ghost[2], MAT.GHOST, ghost[3]); return; }
-  let cr = col[0], cg = col[1], cb = col[2];
-  if (kind === K.HOLLOW && opt && e && opt.hidden === e.id) { cr = 0.35; cg = 0.75; cb = 0.85; }
-  if (opt && opt.debug && (I[b * NI + IO.FL] & FL.F_SLEEP) && kind !== K.GROUND) { cr = cr * 0.5 + 0.15; cg = cg * 0.5 + 0.25; cb = cb * 0.5 + 0.5; }
-  if (e && e.col) { cr = e.col[0]; cg = e.col[1]; cb = e.col[2]; if (e.t === 'car' || e.t === 'cartop') mat = MAT.METAL; } /* containers and vehicles: their own paint (version 65) */
-  let k = 1; if (kind === K.DART || kind === K.SHOT || kind === K.ESHOT) k = 2.2; if (kind === K.SHELL) k = 1.6;
-  if (sph) RR.push(bx, by, bz, bqx, bqy, bqz, bqw, hx * k, hx * k, hx * k, 1, cr, cg, cb, mat, 1);
-  else RR.push(bx, by, bz, bqx, bqy, bqz, bqw, hx, hy, hz, 0, cr, cg, cb, mat, 1);
-  if (kind === K.TAPE) { const yb = 1.0 + 0.12 * Math.sin(t * 0.004 + b); RR.push(bx, yb, bz, 0, Math.sin(t * 0.001), 0, Math.cos(t * 0.001), 0.11, 0.11, 0.11, 0, 1, 0.85, 0.2, MAT.EMIS, 1); RR.push(bx, yb * 0.5, bz, 0, 0, 0, 1, 0.012, yb * 0.5, 0.012, 0, 1, 0.85, 0.2, MAT.EMIS, 1); addLight(bx, 0.8, bz, 3.2, 0.8, 0.65, 0.15, 1); }
-  if (kind === K.BOX && e && e.st === ST.OK) { part(-0.1, 0.08, hz + 0.004, 0.035, 0.02, 0.004, 0, [0.3, 0.95, 1.0], MAT.EMIS); part(0.1, 0.08, hz + 0.004, 0.035, 0.02, 0.004, 0, [0.3, 0.95, 1.0], MAT.EMIS); }
-  if (kind === K.CHARGE) addLight(bx, by + 0.3, bz, 3, 1, 0.4, 0.1, 3);
-  if (e && (e.t === 'car' || e.t === 'cartop' || e.t === 'cont')) vehDress(e, hx, hy, hz);
-}
-// what makes a box read as a container, a car or a van: drawn only, the body is the box (version 65)
-function vehDress(e, hx, hy, hz) { const tyre = [0.07, 0.07, 0.08], glass = [0.16, 0.22, 0.28], dk = [e.col[0] * 0.55, e.col[1] * 0.55, e.col[2] * 0.55];
-  if (e.t === 'cont') { for (let i = -7; i <= 7; i++) { part(i * hx / 7.6, 0, hz + 0.01, 0.03, hy * 0.92, 0.012, BOXS, dk, MAT.METAL); part(i * hx / 7.6, 0, -hz - 0.01, 0.03, hy * 0.92, 0.012, BOXS, dk, MAT.METAL); } part(hx + 0.012, 0, 0, 0.012, hy * 0.95, 0.02, BOXS, dk, MAT.METAL); part(-hx - 0.012, 0, -hz * 0.5, 0.02, hy * 0.9, 0.03, BOXS, [0.5, 0.5, 0.5], MAT.METAL); part(-hx - 0.012, 0, hz * 0.5, 0.02, hy * 0.9, 0.03, BOXS, [0.5, 0.5, 0.5], MAT.METAL); return; }
-  if (e.t === 'cartop') { part(0, 0, hz + 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, glass, MAT.METAL); part(0, 0, -hz - 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, glass, MAT.METAL); part(hx + 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, glass, MAT.METAL); part(-hx - 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, glass, MAT.METAL); return; }
-  const wr = e.van ? 0.36 : 0.32, wx = hx - (e.van ? 0.85 : 0.75), wy = -hy + wr - 0.02;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(sx * wx, wy, sz * (hz - 0.08), wr, 0.1, wr, CYL, tyre, MAT.METAL, HPI);
-  part(hx + 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL); part(-hx - 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
-  if (e.van) { part(hx + 0.006, hy * 0.45, 0, 0.006, hy * 0.3, hz * 0.85, BOXS, glass, MAT.METAL); part(hx - 0.7, hy * 0.45, hz + 0.006, 0.45, hy * 0.3, 0.006, BOXS, glass, MAT.METAL); part(hx - 0.7, hy * 0.45, -hz - 0.006, 0.45, hy * 0.3, 0.006, BOXS, glass, MAT.METAL); }
-  for (const sz of [-1, 1]) part(hx + 0.012, e.van ? -hy + 0.75 : hy * 0.3, sz * (hz - 0.2), 0.01, 0.06, 0.12, BOXS, [0.95, 0.92, 0.75], MAT.METAL);
-}
-// ---- lights: dynamic ones first, then the nearest lamps ----
-const LQ = [];
-function addLight(x, y, z, r, cr, cg, cb, prio) { LQ.push([x, y, z, r, cr, cg, cb, prio || 0]); }
+  // one body of a jointed figure (guards, armored guards, the thawed): each call draws the part that body is
+  function rigPart(e, b, role, kind, sp, t, hx, hy, hz) {
+    const st = e.t === 'dead' ? 'dead' : e.t === 'heavy' ? 'heavy' : 'guard',
+      L = LOOK[st],
+      k = st === 'heavy' ? 1.22 : 1.1,
+      pose = { off: e.st === ST.DOWN, dormant: e.st === ST.DORMANT };
+    const walking = Gm.canAct(e) && sp > 0.25,
+      amp = walking ? Math.min(1, sp / 2.2) : 0,
+      ph = t * 0.013 + e.b * 1.7,
+      sw = Math.sin(ph) * 0.6 * amp; // the stride is drawn only; the bodies themselves slide
+    const off = role >= 0 && e.limp[role] === 2,
+      loose = role >= 0 && e.limp[role] > 0;
+    if (kind === K.PLATE) {
+      const P = e.pl.find((q) => q[0] === b),
+        pm = st === 'heavy' ? MAT.METAL : MAT.CLOTH;
+      if (P && P[1] === 0) {
+        part(0, -0.085, 0, hx * 1.04, 0.115, hz * 1.0, ELL, L.rig, pm);
+        part(0, 0.02, -0.01, 0.022, 0.03, hz * 0.8, SOFT, L.gear, MAT.METAL);
+        return;
+      } // a skull cap over the helmet, with a crest
+      if (hx < 0.05) {
+        part(0, 0, 0, hx, hy * 0.96, hz, SOFT, L.rig, pm);
+        return;
+      } // leg plates
+      const sg = P && P[4] < 0 ? -1 : 1;
+      part(0, 0, -0.012 * sg, hx * 0.94, hy * 0.96, hz + 0.012, SOFT, L.rig, pm);
+      if (st === 'guard')
+        for (const sx of [-0.12, 0, 0.12]) part(sx, -0.06, hz + 0.02, 0.045, 0.07, 0.022, SOFT, L.gear, MAT.GEAR);
+      else if (sg > 0) {
+        for (const sx of [-0.115, 0.115]) part(sx, 0.11, hz + 0.014, 0.1, 0.085, 0.018, SOFT, L.rig, pm);
+        part(0, -0.1, hz + 0.014, 0.012, 0.13, 0.012, SOFT, L.gear, MAT.METAL);
+        part(0, 0.21, hz + 0.02, 0.05, 0.012, 0.006, BOXS, pose.off ? L.gear : L.glow, pose.off ? MAT.GEAR : MAT.EMIS);
+      }
+      return;
+    }
+    if (b === e.b) {
+      fr(0, -0.31, 0, 0);
+      torso(L, k, 1.1, st, pose);
+    } else if (role === 0) {
+      fr(0, 0, 0, st === 'dead' && !pose.dormant ? 0.2 : 0);
+      head(L, st, pose);
+      if (off) part(0, -0.14, 0, 0.05, 0.03, 0.05, ELL, BLOOD, MAT.CLOTH);
+    } else if (role === 1 || role === 2) {
+      const side = role === 2 ? -1 : 1;
+      fr(0, 0.26, 0, role === 1 && !loose ? -sw * 0.7 : 0);
+      arm(L, k, 0, loose ? -0.1 : role === 2 ? -0.3 : -0.25 - 0.3 * amp, side, st);
+      if (role === 2 && st !== 'dead' && !e.noGun) rifle();
+      if (off) part(0, 0.3, 0, 0.05, 0.025, 0.05, ELL, BLOOD, MAT.CLOTH);
+    } else if (role >= 3) {
+      const side = role === 3 ? 1 : -1,
+        d = role === 3 ? 1 : -1,
+        a = loose ? 0 : d * sw,
+        bend = loose ? 0 : Math.max(0, Math.sin(ph + (d > 0 ? Math.PI : 0) + 1.0)) * 0.9 * amp;
+      fr(0, 0.42, 0, a);
+      leg(L, k, 0.86, 0, bend, side, st);
+      if (off) part(0, 0.44, 0, 0.07, 0.025, 0.07, ELL, BLOOD, MAT.CLOTH);
+    }
+  }
+  const KM = {};
+  KM[K.GROUND] = [MAT.GROUND, [0.7, 0.75, 0.85]];
+  KM[K.WALL] = [MAT.WALL, [0.56, 0.6, 0.68]];
+  KM[K.CRATE] = [MAT.CRATE, [0.66, 0.5, 0.31]];
+  KM[K.HOLLOW] = [MAT.HOLLOW, [0.6, 0.52, 0.38]];
+  KM[K.DRUM] = [MAT.DRUM, [0.84, 0.18, 0.12]];
+  KM[K.PLATE] = [MAT.METAL, [0.27, 0.31, 0.27]];
+  KM[K.DART] = [MAT.EMIS, [0.5, 1, 1]];
+  KM[K.SHOT] = [MAT.EMIS, [1, 0.85, 0.4]];
+  KM[K.DECOY] = [MAT.METAL, [0.65, 0.8, 0.9]];
+  KM[K.CHARGE] = [MAT.EMIS, [1, 0.45, 0.15]];
+  KM[K.TAPE] = [MAT.EMIS, [1, 0.85, 0.2]];
+  KM[K.MAST] = [MAT.MAST, [1, 1, 1]];
+  KM[K.CONT] = [MAT.CONT, [0.18, 0.46, 0.52]];
+  KM[K.GANTRY] = [MAT.METAL, [0.26, 0.29, 0.36]];
+  KM[K.ROCK] = [MAT.ROCK, [0.36, 0.41, 0.49]];
+  KM[K.FENCE] = [MAT.FENCE, [0.4, 0.46, 0.55]];
+  KM[K.SHELL] = [MAT.EMIS, [1, 0.7, 0.25]];
+  const WALK = { arm: [0.36, 0.42, 0.4], dark: [0.16, 0.17, 0.19], joint: [0.09, 0.09, 0.1], haz: [0.92, 0.7, 0.1] };
+  KM[K.BOX] = [MAT.CARD, [1.0, 0.74, 0.42]];
+  KM[K.HPLATE] = [MAT.HAZARD, [0.92, 0.7, 0.1]];
+  KM[K.ESHOT] = [MAT.EMIS, [1, 0.4, 0.25]];
+  const HAUL = { body: [0.86, 0.64, 0.12], cab: [0.16, 0.18, 0.22], track: [0.07, 0.07, 0.08], glass: [1, 0.75, 0.3] };
 
-// ---- static dressing built once per map ----
-function build(g) {
-  const M = g.M, D = [], L = [];
-  const box = (x, y, z, sx, sy, sz, col, mat, alpha, shape) => D.push([x, y, z, sx, sy, sz, shape || 0, col[0], col[1], col[2], mat, alpha === undefined ? 1 : alpha]);
-  const FLOOR = { prison: [0.33, 0.33, 0.38], barracks: [0.40, 0.36, 0.32], office: [0.32, 0.37, 0.45], freezer: [0.30, 0.45, 0.50] };
-  const LAMP = { prison: [0.95, 0.97, 1.0], barracks: [1.0, 0.68, 0.36], office: [1.0, 0.78, 0.5], freezer: [0.35, 0.95, 0.85] };
-  for (const r of M.rooms) {
-    box((r.x0 + r.x1) / 2, 0.004, (r.z0 + r.z1) / 2, (r.x1 - r.x0) / 2, 0.012, (r.z1 - r.z0) / 2, FLOOR[r.role] || [0.35, 0.35, 0.4], MAT.FLOOR);
-    const c = LAMP[r.role] || [1, 0.7, 0.4];
-    for (const [cx, cz, ox, oz] of [[r.x0, r.z0, -1, -1], [r.x1, r.z1, 1, 1]]) {
-      box(cx, 3.3, cz, 0.06, 0.32, 0.06, [0.15, 0.17, 0.2], MAT.METAL);
-      box(cx + ox * 0.25, 3.6, cz + oz * 0.25, 0.3, 0.035, 0.035, [0.15, 0.17, 0.2], MAT.METAL);
-      box(cx + ox * 0.5, 3.52, cz + oz * 0.5, 0.13, 0.1, 0.13, c, MAT.EMIS, 1, 1);
-      L.push([cx + ox * 0.9, 3.3, cz + oz * 0.9, 9, c[0] * 0.95, c[1] * 0.95, c[2] * 0.95]);
+  function setBody(F, prevF, alpha, b, isStatic) {
+    const o = b * S;
+    bx = F[o];
+    by = F[o + 1];
+    bz = F[o + 2];
+    bqw = F[o + 3];
+    bqx = F[o + 4];
+    bqy = F[o + 5];
+    bqz = F[o + 6];
+    if (prevF && alpha < 1 && !isStatic) {
+      const a = alpha,
+        ia = 1 - a;
+      bx = prevF[o] * ia + bx * a;
+      by = prevF[o + 1] * ia + by * a;
+      bz = prevF[o + 2] * ia + bz * a;
+      let pw = prevF[o + 3],
+        px = prevF[o + 4],
+        py = prevF[o + 5],
+        pz = prevF[o + 6];
+      if (pw * bqw + px * bqx + py * bqy + pz * bqz < 0) {
+        pw = -pw;
+        px = -px;
+        py = -py;
+        pz = -pz;
+      }
+      bqw = pw * ia + bqw * a;
+      bqx = px * ia + bqx * a;
+      bqy = py * ia + bqy * a;
+      bqz = pz * ia + bqz * a;
+      const l = Math.hypot(bqw, bqx, bqy, bqz) || 1;
+      bqw /= l;
+      bqx /= l;
+      bqy /= l;
+      bqz /= l;
     }
-    L.push([r.cx, 2.4, r.cz, 6, c[0] * 0.45, c[1] * 0.45, c[2] * 0.45]);
   }
-  for (const b of M.blocks) {
-    if (b.role === 'yard') box((b.x0 + b.x1) / 2, 0.004, (b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2 - 0.9, 0.012, (b.z1 - b.z0) / 2 - 0.9, [0.30, 0.32, 0.37], MAT.FLOOR, 2);
-    if (b.role === 'depot') box((b.x0 + b.x1) / 2, 0.004, (b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2 - 1.2, 0.012, (b.z1 - b.z0) / 2 - 1.2, [0.37, 0.39, 0.44], MAT.FLOOR);
-    if (b.role === 'yard' || b.role === 'depot') L.push([(b.x0 + b.x1) / 2, 5.5, (b.z0 + b.z1) / 2, 11, 0.75, 0.6, 0.38]);
+  // where Rook's rifle really is, in his body's own frame: the rifle frame's hands and whether it is raised
+  function gunPose(e) {
+    const rb = [bx, by, bz, bqw, bqx, bqy, bqz];
+    setBody(CF, CP, CA, e.gun.b, false);
+    const gb = [bx, by, bz, bqw, bqx, bqy, bqz];
+    [bx, by, bz, bqw, bqx, bqy, bqz] = rb;
+    const qm = (aw, ax, ay, az, v) => {
+      const cx = ay * v[2] - az * v[1] + aw * v[0],
+        cy = az * v[0] - ax * v[2] + aw * v[1],
+        cz = ax * v[1] - ay * v[0] + aw * v[2];
+      return [v[0] + 2 * (ay * cz - az * cy), v[1] + 2 * (az * cx - ax * cz), v[2] + 2 * (ax * cy - ay * cx)];
+    };
+    const loc = (lx, ly, lz) => {
+      const wv = qm(gb[3], gb[4], gb[5], gb[6], [lx, ly, lz - Gm.GUNB.cz]);
+      return qm(bqw, -bqx, -bqy, -bqz, [gb[0] + wv[0] - bx, gb[1] + wv[1] - by, gb[2] + wv[2] - bz]);
+    };
+    const G0 = Gm.GUNB.grip,
+      f = qm(bqw, -bqx, -bqy, -bqz, qm(gb[3], gb[4], gb[5], gb[6], [0, 0, 1]));
+    return { gR: loc(G0[0][0], G0[0][1], G0[0][2]), gL: loc(G0[1][0], G0[1][1], G0[1][2]), up: f[1] > -0.35 };
   }
-  M.gates.forEach((gt, i) => {
-    const alongX = i < 2;
-    for (const sgn of [-1, 1]) {
-      const x = gt[0] + (alongX ? sgn * 1.66 : 0), z = gt[1] + (alongX ? 0 : sgn * 1.66);
-      box(x, 1.55, z, 0.07, 1.55, 0.07, [0.2, 0.22, 0.26], MAT.METAL);
-      box(x, 3.18, z, 0.12, 0.09, 0.12, [1, 0.82, 0.5], MAT.EMIS, 1, 1);
+  let CF = null,
+    CP = null,
+    CA = 1;
+  // ITS LOOK EACH GAME (version 59): skin, coat, shirt, trousers and hair picked from the game's seed by a hash of its own, so nothing in play changes and no draw
+  // is taken from the game's stream. Drawing only: the body the physics uses is the same every game.
+  const _zLook = {};
+  function zLook(seed) {
+    if (_zLook[seed]) return _zLook[seed];
+    let h = (seed | 0) ^ 0x5bd1e995;
+    const r = () => {
+        h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+        h ^= h >>> 12;
+        h = Math.imul(h ^ (h >>> 13), 0x297a2d39);
+        return ((h ^= h >>> 15) >>> 0) / 4294967296;
+      },
+      pick = (a) => a[Math.floor(r() * a.length)],
+      sc = (c, k) => c.map((x) => Math.min(1, x * k));
+    const skin = pick([
+        [0.5, 0.49, 0.4],
+        [0.56, 0.55, 0.5],
+        [0.4, 0.36, 0.29],
+        [0.3, 0.25, 0.2],
+        [0.52, 0.5, 0.36],
+        [0.46, 0.47, 0.44],
+      ]),
+      rot = 0.9 + 0.2 * r(),
+      SK = sc(skin, rot);
+    const coat = pick([
+      [0.31, 0.26, 0.19],
+      [0.14, 0.17, 0.26],
+      [0.26, 0.28, 0.18],
+      [0.42, 0.13, 0.11],
+      [0.3, 0.3, 0.31],
+      [0.4, 0.33, 0.2],
+      [0.1, 0.1, 0.11],
+    ]);
+    const shirt = pick([
+      [0.5, 0.47, 0.4],
+      [0.38, 0.42, 0.5],
+      [0.48, 0.2, 0.17],
+      [0.34, 0.36, 0.28],
+      [0.6, 0.58, 0.52],
+    ]);
+    const trou = pick([
+      [0.19, 0.21, 0.25],
+      [0.18, 0.25, 0.38],
+      [0.36, 0.32, 0.23],
+      [0.1, 0.1, 0.11],
+      [0.27, 0.27, 0.27],
+      [0.22, 0.24, 0.16],
+    ]);
+    const hair = pick([
+      [0.09, 0.08, 0.07],
+      [0.2, 0.13, 0.08],
+      [0.45, 0.44, 0.42],
+      [0.52, 0.42, 0.24],
+      [0.3, 0.12, 0.06],
+      null,
+    ]);
+    return (_zLook[seed] = {
+      SK,
+      SKD: sc(SK, 0.76),
+      CT: coat,
+      CTD: sc(coat, 0.72),
+      SH: shirt,
+      TR: trou,
+      TRD: sc(trou, 0.7),
+      HR: hair || sc(SK, 0.85),
+    });
+  }
+  function drawBody(g, w, b, t, opt) {
+    const F = w.F,
+      I = w.I,
+      o = b * S,
+      kind = I[b * NI + IO.KD],
+      s = g.s;
+    const e = s.ents[I[b * NI + IO.OW]];
+    if (opt && opt.hideZ && e && e.t === 'zdead' && (opt.hideZ.has ? opt.hideZ.has(e.id) : true)) return; // out of his sight: not drawn (each zombie on its own)
+    tint = 1;
+    tr = tg = tb = 1;
+    const hx = F[o + O.HX],
+      hy = F[o + O.HY],
+      hz = F[o + O.HZ];
+    if (e && e.rig) {
+      // jointed figure: every part drawn is a real body
+      const role = e.rig.p.indexOf(b);
+      if (kind !== K.PLATE) {
+        tint = e.st === ST.DOWN ? 0.6 : 1;
+        if (e.sick >= 0) {
+          tr = 0.8;
+          tg = 1.05;
+          tb = 0.75;
+        }
+        if (e.st === ST.DORMANT) {
+          tr = 0.8;
+          tg = 0.95;
+          tb = 1.15;
+        }
+      }
+      if (
+        kind !== K.PLATE ||
+        (e.plates &&
+          e.plates.indexOf(b) >= 0 &&
+          w.jointedTo &&
+          e.pl.some((P) => P[0] === b && w.jointedTo(P[1] < 0 ? e.b : e.rig.p[P[1]], b)))
+      ) {
+        rigPart(e, b, role, kind, Math.hypot(F[e.b * S + O.VX], F[e.b * S + O.VZ]), t, hx, hy, hz);
+        return;
+      }
     }
-    L.push([gt[0], 3.0, gt[1], 8, 1.0, 0.8, 0.5]);
-  });
-  for (const l of M.lz) {
-    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; box(l[0] + Math.cos(a) * 2.8, 0.1, l[1] + Math.sin(a) * 2.8, 0.07, 0.1, 0.07, [0.3, 1, 0.55], MAT.EMIS, 1, 1); }
-    L.push([l[0], 1.6, l[1], 6.5, 0.2, 0.85, 0.45]);
+    if (kind === K.GUN) {
+      fr(0, 0, -Gm.GUNB.cz, 0);
+      if (GUNID === 'ar') assaultRifle();
+      else if (GUNID === 'p45') pistol45();
+      else longRifle();
+      return;
+    } // Rook's rifle, a body of its own
+    if (kind === K.OP || kind === K.GUARD || kind === K.DEAD || kind === K.PRISONER) {
+      let style =
+        kind === K.OP
+          ? 'op'
+          : kind === K.DEAD
+            ? 'dead'
+            : kind === K.PRISONER
+              ? 'varga'
+              : e && e.t === 'heavy'
+                ? 'heavy'
+                : 'guard';
+      const sp = Math.hypot(F[o + O.VX], F[o + O.VZ]);
+      const still = e && (e.st === ST.STUN || e.st === ST.DOWN);
+      rot(0, 0, 1);
+      const vf = F[o + O.VX] * T[0] + F[o + O.VZ] * T[2],
+        sideK = sp > 0.1 ? Math.max(0.35, Math.abs(vf) / sp) : 1; // walking sideways the stride shortens to a shuffle; walking backward it runs backward
+      const amp = still ? 0 : Math.min(1, sp / 2.2) * sideK;
+      let P = GAIT.get(b);
+      if (!P) {
+        P = { ph: b * 1.7, t };
+        GAIT.set(b, P);
+      }
+      const gdt = Math.min(0.1, Math.max(0, (t - P.t) / 1000));
+      P.t = t;
+      const sL = Math.min(2.8, Math.max(1.0, 0.65 + 0.48 * sp));
+      P.ph += (((vf < -0.05 ? -1 : 1) * sp * gdt) / sL) * 2 * Math.PI;
+      if (sp < 0.5 && gdt > 0) {
+        const nr = Math.round(P.ph / Math.PI) * Math.PI,
+          dd = nr - P.ph;
+        P.ph += Math.max(-4 * gdt, Math.min(4 * gdt, dd));
+      }
+      /* slowing to a stop, the stride finishes with the feet together */ if (gdt > 0) {
+        const af = (vf - (P.vf || 0)) / gdt;
+        P.vf = vf;
+        P.af = (P.af || 0) * 0.85 + af * 0.15;
+      } // the stride follows the ground covered: one cycle per stride, 1.25 m walking, 2.3 m running (a person's), so the feet do not slide
+      const pose = {
+        aim: (e && e.st === ST.ALERT) || (kind === K.OP && opt && opt.opAim && e === Gm.op(g)),
+        stance: kind === K.OP && e ? e.stance | 0 : 0,
+        bound: e && e.st === ST.BOUND,
+        dormant: e && e.st === ST.DORMANT,
+        off: e && e.st === ST.DOWN,
+      };
+      if (kind === K.OP) pose.leanA = Math.max(-0.22, Math.min(0.3, (P.af || 0) * 0.06)); // leaning into a start, back against a stop
+      if (kind === K.OP && e && e.gun && Gm.gunOk(g, e)) pose.gun = gunPose(e);
+      if (e && e.st === ST.DOWN) tint = 0.6;
+      if (e && e.sick >= 0 && kind !== K.OP) {
+        tr = 0.8;
+        tg = 1.05;
+        tb = 0.75;
+      }
+      if (pose.dormant) {
+        tr = 0.8;
+        tg = 0.95;
+        tb = 1.15;
+      }
+      SNIPER = kind === K.OP && !!e && e.cls === 'sniper';
+      figure(style, hy, amp, kind === K.OP ? P.ph : t * 0.013 + b * 1.7, pose);
+      SNIPER = false;
+      return;
+    }
+    if (kind === K.MECH || kind === K.MLINK || kind === K.MFOOT) {
+      // the Walker: every part drawn is one of its real links
+      const i = e ? e.parts.indexOf(b) : -1,
+        dead = e && e.st === ST.DOWN,
+        hot = e && e.st === ST.ALERT;
+      tint = dead ? 0.45 : 1;
+      if (e && e.t === 'zdead') {
+        // the yard's dead, drawn as a dead person on the real links of coldsnap's machine; every piece sits inside its own link's box, so what is seen is what is struck
+        const LK = zLook(((g.s.seed | 0) + Math.imul(e.id + 1, 0x9e3779b1)) | 0),
+          /* each zombie its own look */ li2 = i > 6 && i < 13 ? i - 6 : i,
+          left = i >= 1 && i <= 6,
+          SK = LK.SK,
+          SKD = LK.SKD,
+          LV = [0.36, 0.27, 0.34],
+          VN = [0.27, 0.3, 0.38],
+          BR = [0.12, 0.22, 0.04],
+          BRF = [0.3, 0.5, 0.08],
+          SH = LK.SH,
+          CT = LK.CT,
+          CTD = LK.CTD,
+          TR = LK.TR,
+          TRD = LK.TRD,
+          BN = [0.72, 0.68, 0.58],
+          HR = LK.HR,
+          PK = [0.24, 0.27, 0.2],
+          DK = [0.04, 0.03, 0.03],
+          TH = [0.62, 0.57, 0.42];
+        tint = dead ? 0.6 : 1;
+        if (i === 0) {
+          // hips: trousers, a belt with its buckle, the shirt tail hanging out behind, a dark stain
+          part(0, -hy * 0.05, 0, hx * 0.92, hy * 0.95, hz * 0.88, SOFT, TR, MAT.CLOTH);
+          part(0, hy * 0.72, 0, hx * 0.96, hy * 0.14, hz * 0.92, SOFT, [0.11, 0.09, 0.07], MAT.GEAR);
+          part(0, hy * 0.72, hz * 0.93, hx * 0.14, hy * 0.11, hz * 0.04, BOXS, [0.45, 0.42, 0.35], MAT.GEAR);
+          part(0, hy * 0.35, -hz * 0.9, hx * 0.8, hy * 0.35, hz * 0.06, SOFT, SH, MAT.CLOTH);
+          part(0, -hy * 0.1, hz * 0.88, hx * 0.06, hy * 0.6, hz * 0.04, BOXS, TRD, MAT.CLOTH);
+          part(hx * 0.35, -hy * 0.15, hz * 0.89, hx * 0.3, hy * 0.45, 0.01, BOXS, BR, MAT.SKIN);
+        } else if (i >= 1 && i <= 12) {
+          if (li2 === 1 || li2 === 2)
+            part(0, 0, 0, hx * 0.9, hy, hz * 0.9, ELL, TR, MAT.CLOTH); // hip joint, in the trousers
+          else if (li2 === 3) {
+            part(0, 0, 0, hx * 0.82, hy, hz * 0.86, 3.2, TR, MAT.CLOTH);
+            part(0, -hy * 0.86, hz * 0.2, hx * 0.72, hy * 0.13, hz * 0.7, ELL, TRD, MAT.CLOTH);
+            part(hx * 0.5, hy * 0.1, 0, hx * 0.05, hy * 0.8, hz * 0.6, BOXS, TRD, MAT.CLOTH);
+            if (left) {
+              part(hx * 0.2, -hy * 0.35, hz * 0.84, hx * 0.42, hy * 0.3, 0.012, BOXS, SKD, MAT.SKIN);
+              part(hx * 0.25, -hy * 0.42, hz * 0.85, hx * 0.2, hy * 0.12, 0.012, BOXS, BR, MAT.SKIN);
+            }
+          } // thigh: trouser seam, a knee; a tear on the left showing a bite
+          else if (li2 === 4) {
+            if (left) {
+              part(0, -hy * 0.05, 0, hx * 0.6, hy * 0.95, hz * 0.62, 3.3, SK, MAT.SKIN);
+              part(0, hy * 0.2, -hz * 0.25, hx * 0.62, hy * 0.45, hz * 0.45, 3.3, SK, MAT.SKIN);
+              part(0, hy * 0.8, 0, hx * 0.84, hy * 0.2, hz * 0.84, SOFT, TRD, MAT.CLOTH);
+              part(0, -hy * 0.1, hz * 0.6, hx * 0.32, hy * 0.25, 0.012, BOXS, BR, MAT.SKIN);
+              part(-hx * 0.2, -hy * 0.45, hz * 0.55, hx * 0.15, hy * 0.35, 0.01, BOXS, LV, MAT.SKIN);
+              part(hx * 0.15, -hy * 0.15, hz * 0.64, hx * 0.08, hy * 0.1, 0.01, BOXS, BN, MAT.SKIN);
+            } else {
+              part(0, 0, 0, hx * 0.78, hy, hz * 0.78, 3.25, TR, MAT.CLOTH);
+              part(0, -hy * 0.85, 0, hx * 0.84, hy * 0.15, hz * 0.84, SOFT, TRD, MAT.CLOTH);
+            }
+          } // shins: the left trouser leg torn away, bare and bitten to the bone; the right in its trouser, hem frayed
+          else if (li2 === 5)
+            part(0, 0, 0, hx * 0.7, hy, hz * 0.7, ELL, left ? SKD : [0.08, 0.07, 0.06], left ? MAT.SKIN : MAT.GEAR); // ankle
+          else {
+            if (left) {
+              part(0, -hy * 0.25, -hz * 0.1, hx * 0.75, hy * 0.7, hz * 0.85, SOFT, SKD, MAT.SKIN);
+              for (let t = 0; t < 4; t++)
+                part(
+                  hx * (-0.5 + t * 0.33),
+                  -hy * 0.6,
+                  hz * 0.85,
+                  hx * 0.13,
+                  hy * 0.25,
+                  hz * 0.12,
+                  ELL,
+                  t === 1 ? LV : SKD,
+                  MAT.SKIN,
+                );
+              part(0, -hy * 0.2, hz * 0.2, hx * 0.5, hy * 0.5, 0.01, BOXS, LV, MAT.SKIN);
+            } else {
+              part(0, -hy * 0.15, hz * 0.03, hx * 0.95, hy * 0.85, hz * 0.97, SOFT, [0.08, 0.07, 0.06], MAT.GEAR);
+              part(0, -hy * 0.86, 0, hx, hy * 0.14, hz, BOXS, [0.03, 0.03, 0.03], MAT.GEAR);
+              for (let t = 0; t < 3; t++)
+                part(
+                  0,
+                  hy * 0.62,
+                  hz * (0.05 + t * 0.18),
+                  hx * 0.6,
+                  hy * 0.05,
+                  hz * 0.03,
+                  BOXS,
+                  [0.3, 0.27, 0.22],
+                  MAT.CLOTH,
+                );
+            }
+          } // feet: the left bare with its toes and dark pooled blood, the right in a laced shoe
+        } else if (i === 13) {
+          // torso: a stained shirt under an open coat, a bite torn into the shoulder, ribs showing through, the neck
+          part(0, -hy * 0.05, hz * 0.05, hx * 0.86, hy * 0.92, hz * 0.85, SOFT, SH, MAT.CLOTH);
+          for (const sd of [-1, 1]) {
+            part(sd * hx * 0.7, 0, hz * 0.05, hx * 0.28, hy * 0.98, hz * 0.94, SOFT, sd < 0 ? CT : CTD, MAT.CLOTH);
+            part(sd * hx * 0.42, hy * 0.2, hz * 0.95, hx * 0.06, hy * 0.75, hz * 0.03, BOXS, CTD, MAT.CLOTH);
+          }
+          part(0, 0, -hz * 0.35, hx * 0.97, hy * 0.98, hz * 0.62, SOFT, CT, MAT.CLOTH);
+          part(0, hy * 0.82, -hz * 0.15, hx * 0.62, hy * 0.18, hz * 0.62, SOFT, CTD, MAT.CLOTH);
+          part(hx * 0.15, hy * 0.1, hz * 0.9, hx * 0.16, hy * 0.6, hz * 0.04, ELL, SKD, MAT.SKIN);
+          for (let r = 0; r < 3; r++)
+            part(hx * 0.15, hy * (0.42 - r * 0.25), hz * 0.93, hx * 0.13, hy * 0.035, hz * 0.03, ELL, BN, MAT.SKIN);
+          part(-hx * 0.25, -hy * 0.55, hz * 0.9, hx * 0.15, hy * 0.25, hz * 0.03, BOXS, [0.33, 0.3, 0.22], MAT.CLOTH);
+          part(-hx * 0.12, -hy * 0.3, hz * 0.91, hx * 0.1, hy * 0.6, hz * 0.03, BOXS, BR, MAT.SKIN);
+          part(-hx * 0.02, hy * 0.55, hz * 0.9, hx * 0.14, hy * 0.3, hz * 0.04, BOXS, BRF, MAT.SKIN);
+          part(hx * 0.62, hy * 0.62, hz * 0.3, hx * 0.24, hy * 0.3, hz * 0.4, ELL, BR, MAT.SKIN);
+          part(hx * 0.62, hy * 0.66, hz * 0.35, hx * 0.14, hy * 0.18, hz * 0.3, ELL, BRF, MAT.SKIN);
+          part(0, hy * 0.86, hz * 0.12, hx * 0.2, hy * 0.14, hz * 0.2, 3, SK, MAT.SKIN);
+          part(hx * 0.1, hy * 0.86, hz * 0.3, hx * 0.04, hy * 0.12, hz * 0.03, BOXS, VN, MAT.SKIN);
+        } else if ((i === 14 || i === 15) && e.parts.length > 19) {
+          const cs = i === 14 ? CT : CTD;
+          part(0, hy * 0.8, 0, hx, hy * 0.2, hz * 0.96, ELL, cs, MAT.CLOTH);
+          part(0, 0, 0, hx * 0.95, hy * 0.95, hz * 0.9, 3.15, cs, MAT.CLOTH);
+          part(0, -hy * 0.85, 0, hx * 0.98, hy * 0.14, hz * 0.94, SOFT, CTD, MAT.CLOTH);
+          if (i === 15) part(0, -hy * 0.2, hz * 0.9, hx * 0.42, hy * 0.3, hz * 0.04, BOXS, BR, MAT.CLOTH);
+        } // upper arm: a coat sleeve torn off at the elbow
+        else if (i === 19 || i === 20) {
+          // forearm: grey skin with dark veins from the elbow to an open hand, fingers curled
+          part(0, hy * 0.82, 0, hx * 0.82, hy * 0.18, hz * 0.82, ELL, SKD, MAT.SKIN);
+          part(0, hy * 0.05, 0, hx * 0.78, hy * 0.72, hz * 0.76, 3.3, SK, MAT.SKIN);
+          part(0, hy * 0.05, hz * 0.74, hx * 0.14, hy * 0.55, hz * 0.04, BOXS, VN, MAT.SKIN);
+          part(hx * 0.7, -hy * 0.15, 0, hx * 0.1, hy * 0.35, hz * 0.4, BOXS, LV, MAT.SKIN);
+          part(0, -hy * 0.78, hz * 0.05, hx * 0.62, hy * 0.12, hz * 0.88, SOFT, SKD, MAT.SKIN);
+          for (let f = 0; f < 4; f++)
+            part(
+              -hx * 0.1,
+              -hy * 0.94,
+              hz * (-0.6 + f * 0.38),
+              hx * 0.36,
+              hy * 0.06,
+              hz * 0.14,
+              3,
+              f === 3 ? LV : SKD,
+              MAT.SKIN,
+              0.3,
+            );
+          part(hx * 0.55, -hy * 0.8, hz * 0.62, hx * 0.3, hy * 0.08, hz * 0.14, 3, SKD, MAT.SKIN);
+          if (i === 20) part(0, hy * 0.3, hz * 0.76, hx * 0.42, hy * 0.25, hz * 0.04, BOXS, BR, MAT.SKIN);
+        } else if (i === 14 || i === 15) {
+          // arms: a coat sleeve torn off at the elbow, then grey skin with dark veins; the hand hangs open, fingers curled
+          const cs = i === 14 ? CT : CTD;
+          part(0, hy * 0.86, 0, hx, hy * 0.14, hz * 0.96, ELL, cs, MAT.CLOTH);
+          part(0, hy * 0.5, 0, hx * 0.95, hy * 0.42, hz * 0.9, 3.15, cs, MAT.CLOTH);
+          part(0, hy * 0.08, 0, hx * 0.98, hy * 0.06, hz * 0.94, SOFT, CTD, MAT.CLOTH);
+          part(0, -hy * 0.38, 0, hx * 0.7, hy * 0.42, hz * 0.68, 3.3, SK, MAT.SKIN);
+          part(0, -hy * 0.4, hz * 0.66, hx * 0.12, hy * 0.32, hz * 0.03, BOXS, VN, MAT.SKIN);
+          part(hx * 0.6, -hy * 0.55, 0, hx * 0.1, hy * 0.22, hz * 0.4, BOXS, LV, MAT.SKIN);
+          part(0, -hy * 0.85, hz * 0.05, hx * 0.62, hy * 0.07, hz * 0.85, SOFT, SKD, MAT.SKIN);
+          for (let f = 0; f < 4; f++)
+            part(
+              -hx * 0.1,
+              -hy * 0.95,
+              hz * (-0.6 + f * 0.38),
+              hx * 0.36,
+              hy * 0.05,
+              hz * 0.14,
+              3,
+              f === 3 ? LV : SKD,
+              MAT.SKIN,
+              0.3,
+            );
+          part(hx * 0.55, -hy * 0.86, hz * 0.62, hx * 0.3, hy * 0.06, hz * 0.14, 3, SKD, MAT.SKIN);
+          if (i === 15) part(0, -hy * 0.25, hz * 0.68, hx * 0.42, hy * 0.18, hz * 0.03, BOXS, BR, MAT.SKIN);
+        } else if (i === 23) {
+          /* the waist's bend: hidden inside the coat at the hips */
+        } else if (i === 21 || i === 22)
+          part(0, 0, 0, hx * 0.95, hy * 0.95, hz * 0.95, ELL, i === 21 ? CT : CTD, MAT.CLOTH); // the shoulder's second joint: a round shoulder in the coat
+        else if (i === 16) {
+          // head: a grey skull under thin skin, milky eyes in dark sockets, the jaw hanging open on broken teeth, patchy hair, blood down the chin
+          part(0, hy * 0.18, -hz * 0.05, hx * 0.9, hy * 0.8, hz * 0.9, ELL, SK, MAT.SKIN);
+          part(0, -hy * 0.3, hz * 0.12, hx * 0.68, hy * 0.45, hz * 0.75, SOFT, SK, MAT.SKIN);
+          part(0, hy * 0.1, hz * 0.8, hx * 0.72, hy * 0.08, hz * 0.14, SOFT, SKD, MAT.SKIN);
+          for (const sd of [-1, 1]) {
+            part(sd * hx * 0.33, -hy * 0.02, hz * 0.8, hx * 0.2, hy * 0.11, hz * 0.1, ELL, DK, MAT.GEAR);
+            part(
+              sd * hx * 0.33,
+              -hy * 0.03,
+              hz * 0.88,
+              hx * 0.08,
+              hy * 0.05,
+              hz * 0.03,
+              ELL,
+              [0.7, 0.72, 0.64],
+              MAT.SKIN,
+            );
+            part(sd * hx * 0.5, -hy * 0.18, hz * 0.6, hx * 0.18, hy * 0.1, hz * 0.25, ELL, SKD, MAT.SKIN);
+            part(sd * hx * 0.9, -hy * 0.02, -hz * 0.05, hx * 0.07, hy * 0.18, hz * 0.13, ELL, SKD, MAT.SKIN);
+          }
+          part(0, -hy * 0.16, hz * 0.9, hx * 0.1, hy * 0.13, hz * 0.09, SOFT, SKD, MAT.SKIN);
+          part(0, -hy * 0.55, hz * 0.78, hx * 0.3, hy * 0.15, hz * 0.14, ELL, [0.08, 0.02, 0.02], MAT.GEAR);
+          part(0, -hy * 0.44, hz * 0.85, hx * 0.25, hy * 0.04, hz * 0.05, BOXS, TH, MAT.SKIN);
+          part(0, -hy * 0.7, hz * 0.6, hx * 0.5, hy * 0.14, hz * 0.42, SOFT, SK, MAT.SKIN, 0.35);
+          part(0, -hy * 0.63, hz * 0.8, hx * 0.22, hy * 0.035, hz * 0.04, BOXS, TH, MAT.SKIN, 0.35);
+          part(hx * 0.12, -hy * 0.86, hz * 0.72, hx * 0.16, hy * 0.12, hz * 0.03, BOXS, BR, MAT.SKIN);
+          part(-hx * 0.45, hy * 0.35, hz * 0.4, hx * 0.2, hy * 0.18, hz * 0.2, ELL, LV, MAT.SKIN);
+          part(-hx * 0.25, hy * 0.78, -hz * 0.15, hx * 0.5, hy * 0.2, hz * 0.6, ELL, HR, MAT.CLOTH);
+          part(hx * 0.4, hy * 0.6, -hz * 0.45, hx * 0.42, hy * 0.25, hz * 0.4, ELL, HR, MAT.CLOTH);
+          part(-hx * 0.55, hy * 0.2, -hz * 0.6, hx * 0.3, hy * 0.45, hz * 0.3, ELL, HR, MAT.CLOTH);
+        } else {
+          part(0, 0, 0, hx * 0.95, hy * 0.9, hz * 0.95, SOFT, PK, MAT.CLOTH);
+          part(0, hy * 0.6, hz * 0.2, hx, hy * 0.1, hz * 0.7, BOXS, [0.12, 0.11, 0.09], MAT.GEAR);
+          part(hx * 0.5, -hy * 0.3, -hz * 0.9, hx * 0.3, hy * 0.4, 0.01, BOXS, CTD, MAT.CLOTH);
+        } // the two tanks on its back: a torn pack
+        return;
+      }
+      const A = WALK.arm,
+        Dk = WALK.dark,
+        Jn = WALK.joint,
+        li = i > 6 && i < 13 ? i - 6 : i;
+      if (i === 0) {
+        part(0, 0, 0, hx, hy, hz, 2, Dk, MAT.METAL);
+        part(0, 0.02, hz + 0.01, hx * 0.8, hy * 0.5, 0.02, 0, WALK.haz, MAT.HAZARD);
+        part(0, -hy - 0.05, 0, hx * 0.5, 0.06, hz * 0.6, 0, Jn, MAT.METAL);
+      } else if (i >= 1 && i <= 12) {
+        if (li === 1 || li === 2 || li === 5) part(0, 0, 0, hx * 1.15, hx * 1.15, hx * 1.15, 1, Jn, MAT.METAL);
+        else if (li === 3) {
+          part(0, 0, 0, hx * 0.8, hy, hz * 0.8, 3, Dk, MAT.METAL);
+          part(0, 0.04, 0.05, hx, hy * 0.72, hz, 2, A, MAT.METAL);
+          part(0, -hy, 0, hx * 0.9, 0.09, hx * 0.9, 1, Jn, MAT.METAL);
+        } else if (li === 4) {
+          part(0, 0, 0, hx * 0.75, hy, hz * 0.75, 3, Dk, MAT.METAL);
+          part(0, -0.05, 0.05, hx, hy * 0.6, hz, 2, A, MAT.METAL);
+        } else {
+          part(0, 0, 0, hx, hy, hz, 2, Dk, MAT.METAL);
+          part(0, 0.03, hz * 0.45, hx * 0.8, hy * 0.9, hz * 0.5, 2, A, MAT.METAL);
+        }
+      } else if (i === 13) {
+        part(0, 0, -0.04, hx * 0.62, hy, hz, 2, A, MAT.METAL);
+        part(-hx * 0.8, 0.02, 0, hx * 0.2, hy * 0.85, hz * 0.85, 2, Dk, MAT.METAL);
+        part(hx * 0.8, 0.02, 0, hx * 0.2, hy * 0.85, hz * 0.85, 2, Dk, MAT.METAL);
+        part(
+          0,
+          0.04,
+          hz - 0.02,
+          hx * 0.36,
+          hy * 0.5,
+          0.03,
+          0,
+          hot && !dead ? [1, 0.25, 0.15] : [0.55, 0.85, 1.0],
+          dead ? MAT.METAL : MAT.EMIS,
+        );
+        part(0.3, 0.06, hz + 0.32, 0.075, 0.42, 0.075, 3, Dk, MAT.METAL, Math.PI / 2);
+        part(0.3, 0.06, hz + 0.72, 0.1, 0.07, 0.1, 3, Jn, MAT.METAL, Math.PI / 2);
+        part(0.3, 0.06, hz + 0.08, 0.11, 0.1, 0.11, 3, Jn, MAT.METAL, Math.PI / 2);
+        part(-0.32, 0.1, hz + 0.02, 0.07, 0.07, 0.03, 1, [0.9, 0.3, 0.2], dead ? MAT.METAL : MAT.EMIS); // its cannon
+        part(0, -hy + 0.03, hz + 0.005, hx * 0.6, 0.03, 0.01, 0, WALK.haz, MAT.HAZARD);
+      } else if (i === 14 || i === 15) {
+        part(0, 0, 0, hx, hy, hz, 2, A, MAT.METAL);
+        part(0, hy, 0, hx * 1.4, hx * 1.4, hx * 1.4, 1, Jn, MAT.METAL);
+        part(0, -hy, 0.03, hx * 1.2, 0.08, hz * 1.3, 2, Dk, MAT.METAL);
+      } else if (i === 16) {
+        part(0, 0, 0, hx, hy, hz, 2, Dk, MAT.METAL);
+        if (!dead) {
+          part(0, 0, hz + 0.005, hx * 0.7, hy * 0.35, 0.01, 0, hot ? [1, 0.2, 0.12] : [1, 0.75, 0.25], MAT.EMIS);
+          if (!ghost) {
+            rot(0, -0.3, 2.6);
+            addLight(bx + T[0], by + T[1], bz + T[2], 7.5, hot ? 1.2 : 1.0, hot ? 0.35 : 0.8, hot ? 0.25 : 0.5, 2);
+          }
+        }
+      } else {
+        part(0, 0, 0, hx, hy, hz, 2, Dk, MAT.METAL);
+        if (!dead && !ghost) part(0, -hy - 0.02, 0, hx * 0.6, 0.02, hz * 0.6, 0, [1, 0.6, 0.2], MAT.EMIS);
+      }
+      return;
+    }
+    if (kind === K.CRATE && e && e.t === 'glass') {
+      part(0, 0, 0, hx, hy, hz, 0, [0.62, 0.82, 0.9], MAT.EMIS);
+      return;
+    }
+    if (kind === K.CRATE && e && e.t === 'wallb') {
+      const v = ((b * 2654435761) >>> 0) / 4294967296;
+      part(0, 0, 0, hx, hy, hz, SOFT, [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04], MAT.GEAR);
+      part(0, hy * 0.6, 0, hx * 0.98, hy * 0.42, hz * 0.98, BOXS, [0.62, 0.58, 0.52], MAT.GEAR, 0);
+      return;
+    } // a brick, each a little different; a crust of old mortar on top
+    if (kind === K.CRATE && e && e.t === 'shelf') {
+      part(0, 0, 0, hx, hy, hz, 2, [0.4, 0.43, 0.47], MAT.METAL);
+      for (const k of [-0.66, -0.33, 0, 0.33, 0.66]) {
+        if (hy >= hx) part(0, hy * k, 0, hx * 1.03, 0.015, hz * 1.03, 2, [0.2, 0.22, 0.25], MAT.METAL);
+        else part(hx * k, 0, 0, 0.015, hy * 1.03, hz * 1.03, 2, [0.2, 0.22, 0.25], MAT.METAL);
+      }
+      return;
+    }
+    if (kind === K.CACHE) {
+      // a cache to search: a green box with a yellow band; dull once it has been emptied
+      let ce = null,
+        dr = null;
+      for (const q of g.s.ents)
+        if (q.t === 'cache') {
+          if (q.b === b) {
+            ce = q;
+            break;
+          }
+          if (q.door === b) {
+            dr = q;
+            break;
+          }
+        }
+      const done = !ce || ce.st !== ST.OK;
+      tint = done && !dr ? 0.5 : 1;
+      if (dr) {
+        part(0, 0, 0, hx, hy, hz, 2, [0.5, 0.54, 0.58], MAT.METAL);
+        part(hx * 0.8, 0, hz + 0.012, 0.02, 0.08, 0.012, 2, [0.12, 0.13, 0.14], MAT.METAL);
+        for (const sy of [0.6, 0.72, 0.84])
+          part(0, hy * sy, hz + 0.004, hx * 0.6, 0.008, 0.004, 2, [0.2, 0.22, 0.25], MAT.METAL);
+        return;
+      }
+      if (ce && ce.cab) {
+        part(-0.01, 0, 0, hx - 0.01, hy, hz, 2, [0.86, 0.87, 0.85], MAT.METAL);
+        part(hx, 0, 0, 0.004, hy * 0.5, hz * 0.14, 0, [0.85, 0.12, 0.1], MAT.EMIS);
+        part(hx, 0, 0, 0.004, hy * 0.16, hz * 0.45, 0, [0.85, 0.12, 0.1], MAT.EMIS);
+        return;
+      }
+      if (ce && ce.door !== undefined) {
+        part(0, 0, -hz + 0.01, hx, hy, 0.01, 2, [0.38, 0.42, 0.46], MAT.METAL);
+        for (const sx of [-1, 1]) part(sx * (hx - 0.01), 0, 0, 0.01, hy, hz, 2, [0.42, 0.46, 0.5], MAT.METAL);
+        part(0, hy - 0.01, 0, hx, 0.01, hz, 2, [0.42, 0.46, 0.5], MAT.METAL);
+        part(0, -hy + 0.02, 0, hx, 0.02, hz, 2, [0.3, 0.33, 0.36], MAT.METAL);
+        part(0, 0, 0, hx * 0.96, 0.01, hz * 0.96, 2, [0.36, 0.4, 0.44], MAT.METAL);
+        if (!done) part(0, 0.12, 0, hx * 0.5, 0.1, hz * 0.5, 2, [0.85, 0.85, 0.8], MAT.METAL);
+        return;
+      }
+      part(0, -0.02, 0, hx, hy * 0.95, hz, 2, [0.2, 0.36, 0.27], MAT.METAL);
+      part(
+        0,
+        hy * 0.5,
+        0,
+        hx * 1.04,
+        hy * 0.13,
+        hz * 1.04,
+        2,
+        done ? [0.35, 0.33, 0.25] : [0.95, 0.78, 0.22],
+        MAT.METAL,
+      );
+      part(0, hy * 0.92, 0, hx * 0.96, hy * 0.1, hz * 0.96, 2, [0.16, 0.3, 0.22], MAT.METAL);
+      for (const sx of [-0.6, 0.6])
+        part(hx * sx, 0.02, hz + 0.012, 0.035, 0.07, 0.012, 2, [0.1, 0.11, 0.12], MAT.METAL);
+      if (!done) part(0, hy * 0.1, hz + 0.008, hx * 0.22, hy * 0.2, 0.008, 0, [1, 0.9, 0.4], MAT.EMIS);
+      return;
+    }
+    if (kind === K.HAULER) {
+      const dead = e && e.st === ST.DOWN;
+      tint = dead ? 0.4 : 1;
+      part(0, -0.2, 0, 1.08, 0.42, 1.48, 0, HAUL.body, MAT.METAL);
+      part(0, 0.45, -0.55, 0.72, 0.3, 0.62, 0, HAUL.cab, MAT.METAL);
+      part(0, 0.3, 0.75, 0.8, 0.12, 0.6, 0, HAUL.body, MAT.HAZARD);
+      part(-0.98, -0.42, 0, 0.16, 0.28, 1.46, 0, HAUL.track, MAT.METAL);
+      part(0.98, -0.42, 0, 0.16, 0.28, 1.46, 0, HAUL.track, MAT.METAL);
+      if (!dead && !ghost) {
+        part(0, 0.5, 0.08, 0.6, 0.14, 0.02, 0, HAUL.glass, MAT.EMIS);
+        const bl = Math.sin(t * 0.012) > 0 ? [1, 0.6, 0.1] : [0.3, 0.15, 0.02];
+        part(0, 0.82, -0.55, 0.12, 0.07, 0.12, 1, bl, MAT.EMIS);
+        rot(0, 0.4, 3.2);
+        addLight(bx + T[0], by + T[1], bz + T[2], 7.5, 1.1, 0.85, 0.5, 2);
+      }
+      return;
+    }
+    const km = KM[kind] || [MAT.PLAIN, [0.7, 0.7, 0.7]];
+    let mat = km[0],
+      col = km[1];
+    const sph = I[b * NI + IO.SH] === 0;
+    if (ghost) {
+      RR.push(
+        bx,
+        by,
+        bz,
+        bqx,
+        bqy,
+        bqz,
+        bqw,
+        hx * 1.02,
+        (sph ? hx : hy) * 1.02,
+        (sph ? hx : hz) * 1.02,
+        sph ? 1 : 0,
+        ghost[0],
+        ghost[1],
+        ghost[2],
+        MAT.GHOST,
+        ghost[3],
+      );
+      return;
+    }
+    let cr = col[0],
+      cg = col[1],
+      cb = col[2];
+    if (kind === K.HOLLOW && opt && e && opt.hidden === e.id) {
+      cr = 0.35;
+      cg = 0.75;
+      cb = 0.85;
+    }
+    if (opt && opt.debug && I[b * NI + IO.FL] & FL.F_SLEEP && kind !== K.GROUND) {
+      cr = cr * 0.5 + 0.15;
+      cg = cg * 0.5 + 0.25;
+      cb = cb * 0.5 + 0.5;
+    }
+    if (e && e.col) {
+      cr = e.col[0];
+      cg = e.col[1];
+      cb = e.col[2];
+      if (e.t === 'car' || e.t === 'cartop') mat = MAT.METAL;
+    } /* containers and vehicles: their own paint (version 65) */
+    let k = 1;
+    if (kind === K.DART || kind === K.SHOT || kind === K.ESHOT) k = 2.2;
+    if (kind === K.SHELL) k = 1.6;
+    if (sph) RR.push(bx, by, bz, bqx, bqy, bqz, bqw, hx * k, hx * k, hx * k, 1, cr, cg, cb, mat, 1);
+    else RR.push(bx, by, bz, bqx, bqy, bqz, bqw, hx, hy, hz, 0, cr, cg, cb, mat, 1);
+    if (kind === K.TAPE) {
+      const yb = 1.0 + 0.12 * Math.sin(t * 0.004 + b);
+      RR.push(
+        bx,
+        yb,
+        bz,
+        0,
+        Math.sin(t * 0.001),
+        0,
+        Math.cos(t * 0.001),
+        0.11,
+        0.11,
+        0.11,
+        0,
+        1,
+        0.85,
+        0.2,
+        MAT.EMIS,
+        1,
+      );
+      RR.push(bx, yb * 0.5, bz, 0, 0, 0, 1, 0.012, yb * 0.5, 0.012, 0, 1, 0.85, 0.2, MAT.EMIS, 1);
+      addLight(bx, 0.8, bz, 3.2, 0.8, 0.65, 0.15, 1);
+    }
+    if (kind === K.BOX && e && e.st === ST.OK) {
+      part(-0.1, 0.08, hz + 0.004, 0.035, 0.02, 0.004, 0, [0.3, 0.95, 1.0], MAT.EMIS);
+      part(0.1, 0.08, hz + 0.004, 0.035, 0.02, 0.004, 0, [0.3, 0.95, 1.0], MAT.EMIS);
+    }
+    if (kind === K.CHARGE) addLight(bx, by + 0.3, bz, 3, 1, 0.4, 0.1, 3);
+    if (e && (e.t === 'car' || e.t === 'cartop' || e.t === 'cont')) vehDress(e, hx, hy, hz);
   }
-  return { decor: D, lamps: L, scorch: [], seed: g.s.seed };
-}
+  // what makes a box read as a container, a car or a van: drawn only, the body is the box (version 65)
+  function vehDress(e, hx, hy, hz) {
+    const tyre = [0.07, 0.07, 0.08],
+      glass = [0.16, 0.22, 0.28],
+      dk = [e.col[0] * 0.55, e.col[1] * 0.55, e.col[2] * 0.55];
+    if (e.t === 'cont') {
+      for (let i = -7; i <= 7; i++) {
+        part((i * hx) / 7.6, 0, hz + 0.01, 0.03, hy * 0.92, 0.012, BOXS, dk, MAT.METAL);
+        part((i * hx) / 7.6, 0, -hz - 0.01, 0.03, hy * 0.92, 0.012, BOXS, dk, MAT.METAL);
+      }
+      part(hx + 0.012, 0, 0, 0.012, hy * 0.95, 0.02, BOXS, dk, MAT.METAL);
+      part(-hx - 0.012, 0, -hz * 0.5, 0.02, hy * 0.9, 0.03, BOXS, [0.5, 0.5, 0.5], MAT.METAL);
+      part(-hx - 0.012, 0, hz * 0.5, 0.02, hy * 0.9, 0.03, BOXS, [0.5, 0.5, 0.5], MAT.METAL);
+      return;
+    }
+    if (e.t === 'cartop') {
+      part(0, 0, hz + 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, glass, MAT.METAL);
+      part(0, 0, -hz - 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, glass, MAT.METAL);
+      part(hx + 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, glass, MAT.METAL);
+      part(-hx - 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, glass, MAT.METAL);
+      return;
+    }
+    const wr = e.van ? 0.36 : 0.32,
+      wx = hx - (e.van ? 0.85 : 0.75),
+      wy = -hy + wr - 0.02;
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) part(sx * wx, wy, sz * (hz - 0.08), wr, 0.1, wr, CYL, tyre, MAT.METAL, HPI);
+    part(hx + 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
+    part(-hx - 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
+    if (e.van) {
+      part(hx + 0.006, hy * 0.45, 0, 0.006, hy * 0.3, hz * 0.85, BOXS, glass, MAT.METAL);
+      part(hx - 0.7, hy * 0.45, hz + 0.006, 0.45, hy * 0.3, 0.006, BOXS, glass, MAT.METAL);
+      part(hx - 0.7, hy * 0.45, -hz - 0.006, 0.45, hy * 0.3, 0.006, BOXS, glass, MAT.METAL);
+    }
+    for (const sz of [-1, 1])
+      part(
+        hx + 0.012,
+        e.van ? -hy + 0.75 : hy * 0.3,
+        sz * (hz - 0.2),
+        0.01,
+        0.06,
+        0.12,
+        BOXS,
+        [0.95, 0.92, 0.75],
+        MAT.METAL,
+      );
+  }
+  // ---- lights: dynamic ones first, then the nearest lamps ----
+  const LQ = [];
+  function addLight(x, y, z, r, cr, cg, cb, prio) {
+    LQ.push([x, y, z, r, cr, cg, cb, prio || 0]);
+  }
 
-// ---- particles ----
-const PN = 2600;
-const P = { buf: new Float32Array(PN * 8), n: 0, nAlpha: 0 };
-const parts = [];
-const flakes = []; for (let i = 0; i < 300; i++) flakes.push([Math.random(), Math.random(), Math.random(), 0.6 + Math.random() * 0.8]);
-const flashes = [];
-function spawn(x, y, z, vx, vy, vz, life, size, r, g, b, a, add, grav, grow) { if (parts.length < 1800) parts.push({ x, y, z, vx, vy, vz, life, t: 0, size, r, g, b, a, add: !!add, grav: grav || 0, grow: grow || 0 }); }
-function fxPuff(x, y, z, n, sc, r, g, b) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = (0.4 + Math.random() * 1.4) * sc; spawn(x, y + 0.05, z, Math.cos(a) * v, 0.4 + Math.random() * 1.2 * sc, Math.sin(a) * v, 0.5 + Math.random() * 0.5, 0.25 * sc + Math.random() * 0.2, r || 0.9, g || 0.94, b || 1, 0.5, false, -1.5, 0.8); } }
-function fxSpark(x, y, z, n, r, g, b) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 5; spawn(x, y, z, Math.cos(a) * v, 1 + Math.random() * 4, Math.sin(a) * v, 0.25 + Math.random() * 0.35, 0.09, r, g, b, 1, true, -12, 0); } }
-// GREEN BLOOD (drawn only; the simulation never sees it). Each drop is thrown from the wound and flies under real gravity (9.8 m/s/s) with a little air drag;
-// where one lands on the ground it leaves a stain. Out of an exit wound the spray goes on along the round's line; at an entry it is a smaller splash back
-// toward the shooter. How many drops and how fast scale with the energy the round lost in the part. Colours and counts are my choices.
-const ZBLOOD = [0.24, 0.42, 0.07];
-function fxBlood(x, y, z, dx, dy, dz, n, sp, SC, back) {
-  for (let i = 0; i < n; i++) { const s = sp * (0.3 + Math.random() * 0.9), j = back ? 0.9 : 0.45, ex = dx + (Math.random() - 0.5) * 2 * j, ey = dy + (Math.random() - 0.3) * 2 * j, ez = dz + (Math.random() - 0.5) * 2 * j, l = Math.hypot(ex, ey, ez) || 1, k = Math.random() * 0.35;
-    if (parts.length < 1800) parts.push({ x, y, z, vx: ex / l * s, vy: ey / l * s, vz: ez / l * s, life: 2.5, t: 0, size: 0.035 + Math.random() * 0.05, r: ZBLOOD[0] * (0.8 + k), g: ZBLOOD[1] * (0.8 + k), b: ZBLOOD[2], a: 0.95, add: false, grav: -9.8, grow: 0, drop: 1, stain: SC || null }); }
-}
-function fxBlast(x, z, r, SC) {
-  for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, v = Math.random() * r * 1.6, up = 1 + Math.random() * 5; spawn(x, 0.4, z, Math.cos(a) * v, up, Math.sin(a) * v, 0.3 + Math.random() * 0.4, 0.5 + Math.random() * 0.7, 1, 0.45 + Math.random() * 0.3, 0.1, 0.35, true, -2, 1.3); }
-  for (let i = 0; i < 34; i++) { const a = Math.random() * 6.283, v = Math.random() * r * 0.7; spawn(x, 0.6, z, Math.cos(a) * v, 1.5 + Math.random() * 2.5, Math.sin(a) * v, 1.4 + Math.random() * 1.4, 1.0 + Math.random() * 0.9, 0.16, 0.16, 0.18, 0.55, false, 0.3, 1.2); }
-  fxSpark(x, 0.6, z, 40, 1, 0.7, 0.25); fxPuff(x, 0, z, 26, 2.4);
-  flashes.push({ x, y: 1.5, z, r: r * 3.2, c: [1.2, 0.75, 0.35], t: 0, life: 0.5 });
-  if (SC) { SC.scorch.push([x, z, r * 0.55]); if (SC.scorch.length > 12) SC.scorch.shift(); }
-}
-function fxMuzzle(x, y, z, dx, dz, enemy) {
-  for (let i = 0; i < 7; i++) spawn(x + dx * 0.3, y, z + dz * 0.3, dx * (3 + Math.random() * 6) + (Math.random() - 0.5) * 2, Math.random() * 1.5, dz * (3 + Math.random() * 6) + (Math.random() - 0.5) * 2, 0.08 + Math.random() * 0.1, 0.3, 1, 0.8, 0.4, 1, true, 0, 0);
-  flashes.push({ x: x + dx * 0.5, y: y + 0.3, z: z + dz * 0.5, r: 7, c: enemy ? [1.4, 0.7, 0.35] : [1.2, 1.0, 0.6], t: 0, life: 0.12 });
-}
-const SNOW = { t: 0, x: 0, z: 0 };
-function updateParticles(dt, cam) {
-  let n = 0; const B = P.buf;
-  // pass 0: alpha-blended (snow, smoke, puffs); pass 1: additive
-  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; if (p.t >= p.life) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.drop) { const dr = 1 - 0.4 * dt; p.vx *= dr; p.vy *= dr; p.vz *= dr; if (p.y < 0.03) { if (p.stain) { const S2 = p.stain.splat || (p.stain.splat = []); S2.push([p.x, p.z, p.size * (1.2 + Math.random() * 1.6), p.r, p.g, p.b]); if (S2.length > 600) S2.shift(); } parts[i] = parts[parts.length - 1]; parts.pop(); } continue; } if (p.y < 0.03) { p.y = 0.03; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; } if (!p.add) { p.vx *= 1 - 2.5 * dt; p.vz *= 1 - 2.5 * dt; } }
-  const put = (x, y, z, r, g, b, a, sz) => { if (n >= PN) return; const k = n * 8; B[k] = x; B[k + 1] = y; B[k + 2] = z; B[k + 3] = r; B[k + 4] = g; B[k + 5] = b; B[k + 6] = a; B[k + 7] = sz; n++; };
-  // falling snow, wrapped in a box around the view
-  const R = Math.min(34, cam.zoom * 1.6 + 6), now = performance.now() * 0.001;
-  { const gg = G.app && G.app.A && G.app.A.g, wd = gg && G.game.windAt ? G.game.windAt(gg) : null, dts = Math.min(0.1, now - (SNOW.t || now)); SNOW.t = now; SNOW.x += (wd ? wd[0] : 0.9) * dts; SNOW.z += (wd ? wd[1] : 0.35) * dts; } /* the snow rides the wind */
-  for (const f of flakes) {
-    const fall = (f[1] - now * 0.11 * f[3]) % 1, y = ((fall + 1) % 1) * 11;
-    let x = (f[0] * 2 * R + SNOW.x + Math.sin(now * 0.7 + f[2] * 9) * 0.4 - cam.tx) % (2 * R); if (x < 0) x += 2 * R;
-    let z = (f[2] * 2 * R + SNOW.z - cam.tz) % (2 * R); if (z < 0) z += 2 * R;
-    put(cam.tx + x - R, y, cam.tz + z - R, 0.92, 0.96, 1, 0.55, 0.07 * f[3]);
-  }
-  for (const p of parts) if (!p.add && p.drop) put(p.x, p.y, p.z, p.r, p.g, p.b, p.a, p.size);
-  for (const p of parts) if (!p.add && !p.drop) { const k = p.t / p.life; put(p.x, p.y, p.z, p.r, p.g, p.b, p.a * (1 - k) * Math.min(1, k * 8), p.size * (1 + p.grow * k)); }
-  P.nAlpha = n;
-  for (const p of parts) if (p.add) { const k = p.t / p.life; put(p.x, p.y, p.z, p.r, p.g, p.b, p.a * (1 - k * k), p.size * (1 + p.grow * k)); }
-  P.n = n;
-  for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; if (f.t >= f.life) flashes.splice(i, 1); }
-  return P;
-}
-
-// ---- fill the renderer's instance list ----
-function fill(R, SC, g, prevF, alpha, t, cam, opt) {
-  RR = R; R.begin(); ghost = null; LQ.length = 0;
-  const w = g.w, F = w.F, I = w.I; CF = F; CP = prevF; CA = alpha;
-  R.map[0] = Gm.MAPW / 2; R.map[1] = Gm.MAPH / 2;
-  for (let pass = 0; pass < 2; pass++) {
-    for (let b = 0; b < w.n; b++) {
-      const fl = I[b * NI + IO.FL]; if (!(fl & FL.F_ACTIVE)) continue;
-      const isOp = I[b * NI + IO.KD] === K.OP; if ((pass === 0) !== isOp) continue;
-      setBody(F, prevF, alpha, b, fl & FL.F_STATIC); drawBody(g, w, b, t, opt);
+  // ---- static dressing built once per map ----
+  function build(g) {
+    const M = g.M,
+      D = [],
+      L = [];
+    const box = (x, y, z, sx, sy, sz, col, mat, alpha, shape) =>
+      D.push([x, y, z, sx, sy, sz, shape || 0, col[0], col[1], col[2], mat, alpha === undefined ? 1 : alpha]);
+    const FLOOR = {
+      prison: [0.33, 0.33, 0.38],
+      barracks: [0.4, 0.36, 0.32],
+      office: [0.32, 0.37, 0.45],
+      freezer: [0.3, 0.45, 0.5],
+    };
+    const LAMP = {
+      prison: [0.95, 0.97, 1.0],
+      barracks: [1.0, 0.68, 0.36],
+      office: [1.0, 0.78, 0.5],
+      freezer: [0.35, 0.95, 0.85],
+    };
+    for (const r of M.rooms) {
+      box(
+        (r.x0 + r.x1) / 2,
+        0.004,
+        (r.z0 + r.z1) / 2,
+        (r.x1 - r.x0) / 2,
+        0.012,
+        (r.z1 - r.z0) / 2,
+        FLOOR[r.role] || [0.35, 0.35, 0.4],
+        MAT.FLOOR,
+      );
+      const c = LAMP[r.role] || [1, 0.7, 0.4];
+      for (const [cx, cz, ox, oz] of [
+        [r.x0, r.z0, -1, -1],
+        [r.x1, r.z1, 1, 1],
+      ]) {
+        box(cx, 3.3, cz, 0.06, 0.32, 0.06, [0.15, 0.17, 0.2], MAT.METAL);
+        box(cx + ox * 0.25, 3.6, cz + oz * 0.25, 0.3, 0.035, 0.035, [0.15, 0.17, 0.2], MAT.METAL);
+        box(cx + ox * 0.5, 3.52, cz + oz * 0.5, 0.13, 0.1, 0.13, c, MAT.EMIS, 1, 1);
+        L.push([cx + ox * 0.9, 3.3, cz + oz * 0.9, 9, c[0] * 0.95, c[1] * 0.95, c[2] * 0.95]);
+      }
+      L.push([r.cx, 2.4, r.cz, 6, c[0] * 0.45, c[1] * 0.45, c[2] * 0.45]);
     }
-    if (pass === 0) R.nOps = R.n;
+    for (const b of M.blocks) {
+      if (b.role === 'yard')
+        box(
+          (b.x0 + b.x1) / 2,
+          0.004,
+          (b.z0 + b.z1) / 2,
+          (b.x1 - b.x0) / 2 - 0.9,
+          0.012,
+          (b.z1 - b.z0) / 2 - 0.9,
+          [0.3, 0.32, 0.37],
+          MAT.FLOOR,
+          2,
+        );
+      if (b.role === 'depot')
+        box(
+          (b.x0 + b.x1) / 2,
+          0.004,
+          (b.z0 + b.z1) / 2,
+          (b.x1 - b.x0) / 2 - 1.2,
+          0.012,
+          (b.z1 - b.z0) / 2 - 1.2,
+          [0.37, 0.39, 0.44],
+          MAT.FLOOR,
+        );
+      if (b.role === 'yard' || b.role === 'depot')
+        L.push([(b.x0 + b.x1) / 2, 5.5, (b.z0 + b.z1) / 2, 11, 0.75, 0.6, 0.38]);
+    }
+    M.gates.forEach((gt, i) => {
+      const alongX = i < 2;
+      for (const sgn of [-1, 1]) {
+        const x = gt[0] + (alongX ? sgn * 1.66 : 0),
+          z = gt[1] + (alongX ? 0 : sgn * 1.66);
+        box(x, 1.55, z, 0.07, 1.55, 0.07, [0.2, 0.22, 0.26], MAT.METAL);
+        box(x, 3.18, z, 0.12, 0.09, 0.12, [1, 0.82, 0.5], MAT.EMIS, 1, 1);
+      }
+      L.push([gt[0], 3.0, gt[1], 8, 1.0, 0.8, 0.5]);
+    });
+    for (const l of M.lz) {
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        box(l[0] + Math.cos(a) * 2.8, 0.1, l[1] + Math.sin(a) * 2.8, 0.07, 0.1, 0.07, [0.3, 1, 0.55], MAT.EMIS, 1, 1);
+      }
+      L.push([l[0], 1.6, l[1], 6.5, 0.2, 0.85, 0.45]);
+    }
+    return { decor: D, lamps: L, scorch: [], seed: g.s.seed };
   }
-  for (const d of SC.decor) R.push(d[0], d[1], d[2], 0, 0, 0, 1, d[3], d[4], d[5], d[6], d[7], d[8], d[9], d[10], d[11]);
-  // mast beacon and container cable
-  for (const e of g.s.ents) {
-    if (e.t === 'mast') { const b = e.segs[e.segs.length - 1]; if (I[b * NI + IO.FL] & FL.F_ACTIVE) { setBody(F, prevF, alpha, b, false); rot(0, F[b * S + O.HY] + 0.12, 0); const on = Math.sin(t * 0.004) > 0 && e.st === ST.OK; R.push(bx + T[0], by + T[1], bz + T[2], 0, 0, 0, 1, 0.13, 0.13, 0.13, 1, on ? 1 : 0.25, 0.1, 0.08, MAT.EMIS, 1); if (on) addLight(bx + T[0], by + T[1], bz + T[2], 7, 0.9, 0.12, 0.1, 1); } }
-    if (e.t === 'cont' && (I[e.b * NI + IO.FL] & FL.F_ACTIVE)) { setBody(F, prevF, alpha, e.b, false); const top = by + F[e.b * S + O.HY]; if (by > 3.6 && top < 6.4) R.push(bx, (top + 6.4) / 2, bz, 0, 0, 0, 1, 0.035, (6.4 - top) / 2, 0.035, 0, 0.1, 0.1, 0.12, MAT.METAL, 1); }
+
+  // ---- particles ----
+  const PN = 2600;
+  const P = { buf: new Float32Array(PN * 8), n: 0, nAlpha: 0 };
+  const parts = [];
+  const flakes = [];
+  for (let i = 0; i < 300; i++) flakes.push([Math.random(), Math.random(), Math.random(), 0.6 + Math.random() * 0.8]);
+  const flashes = [];
+  function spawn(x, y, z, vx, vy, vz, life, size, r, g, b, a, add, grav, grow) {
+    if (parts.length < 1800)
+      parts.push({ x, y, z, vx, vy, vz, life, t: 0, size, r, g, b, a, add: !!add, grav: grav || 0, grow: grow || 0 });
   }
-  // lights
-  for (const f of flashes) { const k = 1 - f.t / f.life; addLight(f.x, f.y, f.z, f.r, f.c[0] * k, f.c[1] * k, f.c[2] * k, 5); }
-  const lamps = SC.lamps.map((l) => [l, (l[0] - cam.tx) ** 2 + (l[2] - cam.tz) ** 2]).sort((a, b) => a[1] - b[1]);
-  LQ.sort((a, b) => b[7] - a[7]);
-  const nd = Math.min(LQ.length, 6);
-  for (let i = 0; i < nd; i++) { const l = LQ[i]; R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]); }
-  for (let i = 0; i < lamps.length && R.nLights < MAXL; i++) { const l = lamps[i][0]; R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]); }
-}
-// ghosts of the previewed result, appended after the solid instances
-function ghosts(R, g, gw, list, color, t) {
-  RR = R; R.ghostStart = R.n; ghost = color; const I = gw.I;
-  CF = gw.F; CP = null; CA = 1;
-  for (const b of list) { if (!(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue; setBody(gw.F, null, 1, b, true); drawBody(g, gw, b, t, null); }
-  R.nGhost = R.n - R.ghostStart; ghost = null;
-}
-G.scene = { setGun, build, fill, ghosts, updateParticles, fxPuff, fxSpark, fxBlast, fxBlood, fxMuzzle, spawn, flashes };
+  function fxPuff(x, y, z, n, sc, r, g, b) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283,
+        v = (0.4 + Math.random() * 1.4) * sc;
+      spawn(
+        x,
+        y + 0.05,
+        z,
+        Math.cos(a) * v,
+        0.4 + Math.random() * 1.2 * sc,
+        Math.sin(a) * v,
+        0.5 + Math.random() * 0.5,
+        0.25 * sc + Math.random() * 0.2,
+        r || 0.9,
+        g || 0.94,
+        b || 1,
+        0.5,
+        false,
+        -1.5,
+        0.8,
+      );
+    }
+  }
+  function fxSpark(x, y, z, n, r, g, b) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283,
+        v = 2 + Math.random() * 5;
+      spawn(
+        x,
+        y,
+        z,
+        Math.cos(a) * v,
+        1 + Math.random() * 4,
+        Math.sin(a) * v,
+        0.25 + Math.random() * 0.35,
+        0.09,
+        r,
+        g,
+        b,
+        1,
+        true,
+        -12,
+        0,
+      );
+    }
+  }
+  // GREEN BLOOD (drawn only; the simulation never sees it). Each drop is thrown from the wound and flies under real gravity (9.8 m/s/s) with a little air drag;
+  // where one lands on the ground it leaves a stain. Out of an exit wound the spray goes on along the round's line; at an entry it is a smaller splash back
+  // toward the shooter. How many drops and how fast scale with the energy the round lost in the part. Colours and counts are my choices.
+  const ZBLOOD = [0.24, 0.42, 0.07];
+  function fxBlood(x, y, z, dx, dy, dz, n, sp, SC, back) {
+    for (let i = 0; i < n; i++) {
+      const s = sp * (0.3 + Math.random() * 0.9),
+        j = back ? 0.9 : 0.45,
+        ex = dx + (Math.random() - 0.5) * 2 * j,
+        ey = dy + (Math.random() - 0.3) * 2 * j,
+        ez = dz + (Math.random() - 0.5) * 2 * j,
+        l = Math.hypot(ex, ey, ez) || 1,
+        k = Math.random() * 0.35;
+      if (parts.length < 1800)
+        parts.push({
+          x,
+          y,
+          z,
+          vx: (ex / l) * s,
+          vy: (ey / l) * s,
+          vz: (ez / l) * s,
+          life: 2.5,
+          t: 0,
+          size: 0.035 + Math.random() * 0.05,
+          r: ZBLOOD[0] * (0.8 + k),
+          g: ZBLOOD[1] * (0.8 + k),
+          b: ZBLOOD[2],
+          a: 0.95,
+          add: false,
+          grav: -9.8,
+          grow: 0,
+          drop: 1,
+          stain: SC || null,
+        });
+    }
+  }
+  function fxBlast(x, z, r, SC) {
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * 6.283,
+        v = Math.random() * r * 1.6,
+        up = 1 + Math.random() * 5;
+      spawn(
+        x,
+        0.4,
+        z,
+        Math.cos(a) * v,
+        up,
+        Math.sin(a) * v,
+        0.3 + Math.random() * 0.4,
+        0.5 + Math.random() * 0.7,
+        1,
+        0.45 + Math.random() * 0.3,
+        0.1,
+        0.35,
+        true,
+        -2,
+        1.3,
+      );
+    }
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * 6.283,
+        v = Math.random() * r * 0.7;
+      spawn(
+        x,
+        0.6,
+        z,
+        Math.cos(a) * v,
+        1.5 + Math.random() * 2.5,
+        Math.sin(a) * v,
+        1.4 + Math.random() * 1.4,
+        1.0 + Math.random() * 0.9,
+        0.16,
+        0.16,
+        0.18,
+        0.55,
+        false,
+        0.3,
+        1.2,
+      );
+    }
+    fxSpark(x, 0.6, z, 40, 1, 0.7, 0.25);
+    fxPuff(x, 0, z, 26, 2.4);
+    flashes.push({ x, y: 1.5, z, r: r * 3.2, c: [1.2, 0.75, 0.35], t: 0, life: 0.5 });
+    if (SC) {
+      SC.scorch.push([x, z, r * 0.55]);
+      if (SC.scorch.length > 12) SC.scorch.shift();
+    }
+  }
+  function fxMuzzle(x, y, z, dx, dz, enemy) {
+    for (let i = 0; i < 7; i++)
+      spawn(
+        x + dx * 0.3,
+        y,
+        z + dz * 0.3,
+        dx * (3 + Math.random() * 6) + (Math.random() - 0.5) * 2,
+        Math.random() * 1.5,
+        dz * (3 + Math.random() * 6) + (Math.random() - 0.5) * 2,
+        0.08 + Math.random() * 0.1,
+        0.3,
+        1,
+        0.8,
+        0.4,
+        1,
+        true,
+        0,
+        0,
+      );
+    flashes.push({
+      x: x + dx * 0.5,
+      y: y + 0.3,
+      z: z + dz * 0.5,
+      r: 7,
+      c: enemy ? [1.4, 0.7, 0.35] : [1.2, 1.0, 0.6],
+      t: 0,
+      life: 0.12,
+    });
+  }
+  const SNOW = { t: 0, x: 0, z: 0 };
+  function updateParticles(dt, cam) {
+    let n = 0;
+    const B = P.buf;
+    // pass 0: alpha-blended (snow, smoke, puffs); pass 1: additive
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.t += dt;
+      if (p.t >= p.life) {
+        parts[i] = parts[parts.length - 1];
+        parts.pop();
+        continue;
+      }
+      p.vy += p.grav * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      if (p.drop) {
+        const dr = 1 - 0.4 * dt;
+        p.vx *= dr;
+        p.vy *= dr;
+        p.vz *= dr;
+        if (p.y < 0.03) {
+          if (p.stain) {
+            const S2 = p.stain.splat || (p.stain.splat = []);
+            S2.push([p.x, p.z, p.size * (1.2 + Math.random() * 1.6), p.r, p.g, p.b]);
+            if (S2.length > 600) S2.shift();
+          }
+          parts[i] = parts[parts.length - 1];
+          parts.pop();
+        }
+        continue;
+      }
+      if (p.y < 0.03) {
+        p.y = 0.03;
+        p.vy *= -0.3;
+        p.vx *= 0.6;
+        p.vz *= 0.6;
+      }
+      if (!p.add) {
+        p.vx *= 1 - 2.5 * dt;
+        p.vz *= 1 - 2.5 * dt;
+      }
+    }
+    const put = (x, y, z, r, g, b, a, sz) => {
+      if (n >= PN) return;
+      const k = n * 8;
+      B[k] = x;
+      B[k + 1] = y;
+      B[k + 2] = z;
+      B[k + 3] = r;
+      B[k + 4] = g;
+      B[k + 5] = b;
+      B[k + 6] = a;
+      B[k + 7] = sz;
+      n++;
+    };
+    // falling snow, wrapped in a box around the view
+    const R = Math.min(34, cam.zoom * 1.6 + 6),
+      now = performance.now() * 0.001;
+    {
+      const gg = G.app && G.app.A && G.app.A.g,
+        wd = gg && G.game.windAt ? G.game.windAt(gg) : null,
+        dts = Math.min(0.1, now - (SNOW.t || now));
+      SNOW.t = now;
+      SNOW.x += (wd ? wd[0] : 0.9) * dts;
+      SNOW.z += (wd ? wd[1] : 0.35) * dts;
+    } /* the snow rides the wind */
+    for (const f of flakes) {
+      const fall = (f[1] - now * 0.11 * f[3]) % 1,
+        y = ((fall + 1) % 1) * 11;
+      let x = (f[0] * 2 * R + SNOW.x + Math.sin(now * 0.7 + f[2] * 9) * 0.4 - cam.tx) % (2 * R);
+      if (x < 0) x += 2 * R;
+      let z = (f[2] * 2 * R + SNOW.z - cam.tz) % (2 * R);
+      if (z < 0) z += 2 * R;
+      put(cam.tx + x - R, y, cam.tz + z - R, 0.92, 0.96, 1, 0.55, 0.07 * f[3]);
+    }
+    for (const p of parts) if (!p.add && p.drop) put(p.x, p.y, p.z, p.r, p.g, p.b, p.a, p.size);
+    for (const p of parts)
+      if (!p.add && !p.drop) {
+        const k = p.t / p.life;
+        put(p.x, p.y, p.z, p.r, p.g, p.b, p.a * (1 - k) * Math.min(1, k * 8), p.size * (1 + p.grow * k));
+      }
+    P.nAlpha = n;
+    for (const p of parts)
+      if (p.add) {
+        const k = p.t / p.life;
+        put(p.x, p.y, p.z, p.r, p.g, p.b, p.a * (1 - k * k), p.size * (1 + p.grow * k));
+      }
+    P.n = n;
+    for (let i = flashes.length - 1; i >= 0; i--) {
+      const f = flashes[i];
+      f.t += dt;
+      if (f.t >= f.life) flashes.splice(i, 1);
+    }
+    return P;
+  }
+
+  // ---- fill the renderer's instance list ----
+  function fill(R, SC, g, prevF, alpha, t, cam, opt) {
+    RR = R;
+    R.begin();
+    ghost = null;
+    LQ.length = 0;
+    const w = g.w,
+      F = w.F,
+      I = w.I;
+    CF = F;
+    CP = prevF;
+    CA = alpha;
+    R.map[0] = Gm.MAPW / 2;
+    R.map[1] = Gm.MAPH / 2;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let b = 0; b < w.n; b++) {
+        const fl = I[b * NI + IO.FL];
+        if (!(fl & FL.F_ACTIVE)) continue;
+        const isOp = I[b * NI + IO.KD] === K.OP;
+        if ((pass === 0) !== isOp) continue;
+        setBody(F, prevF, alpha, b, fl & FL.F_STATIC);
+        drawBody(g, w, b, t, opt);
+      }
+      if (pass === 0) R.nOps = R.n;
+    }
+    for (const d of SC.decor)
+      R.push(d[0], d[1], d[2], 0, 0, 0, 1, d[3], d[4], d[5], d[6], d[7], d[8], d[9], d[10], d[11]);
+    // mast beacon and container cable
+    for (const e of g.s.ents) {
+      if (e.t === 'mast') {
+        const b = e.segs[e.segs.length - 1];
+        if (I[b * NI + IO.FL] & FL.F_ACTIVE) {
+          setBody(F, prevF, alpha, b, false);
+          rot(0, F[b * S + O.HY] + 0.12, 0);
+          const on = Math.sin(t * 0.004) > 0 && e.st === ST.OK;
+          R.push(
+            bx + T[0],
+            by + T[1],
+            bz + T[2],
+            0,
+            0,
+            0,
+            1,
+            0.13,
+            0.13,
+            0.13,
+            1,
+            on ? 1 : 0.25,
+            0.1,
+            0.08,
+            MAT.EMIS,
+            1,
+          );
+          if (on) addLight(bx + T[0], by + T[1], bz + T[2], 7, 0.9, 0.12, 0.1, 1);
+        }
+      }
+      if (e.t === 'cont' && I[e.b * NI + IO.FL] & FL.F_ACTIVE) {
+        setBody(F, prevF, alpha, e.b, false);
+        const top = by + F[e.b * S + O.HY];
+        if (by > 3.6 && top < 6.4)
+          R.push(bx, (top + 6.4) / 2, bz, 0, 0, 0, 1, 0.035, (6.4 - top) / 2, 0.035, 0, 0.1, 0.1, 0.12, MAT.METAL, 1);
+      }
+    }
+    // lights
+    for (const f of flashes) {
+      const k = 1 - f.t / f.life;
+      addLight(f.x, f.y, f.z, f.r, f.c[0] * k, f.c[1] * k, f.c[2] * k, 5);
+    }
+    const lamps = SC.lamps.map((l) => [l, (l[0] - cam.tx) ** 2 + (l[2] - cam.tz) ** 2]).sort((a, b) => a[1] - b[1]);
+    LQ.sort((a, b) => b[7] - a[7]);
+    const nd = Math.min(LQ.length, 6);
+    for (let i = 0; i < nd; i++) {
+      const l = LQ[i];
+      R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
+    }
+    for (let i = 0; i < lamps.length && R.nLights < MAXL; i++) {
+      const l = lamps[i][0];
+      R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
+    }
+  }
+  // ghosts of the previewed result, appended after the solid instances
+  function ghosts(R, g, gw, list, color, t) {
+    RR = R;
+    R.ghostStart = R.n;
+    ghost = color;
+    const I = gw.I;
+    CF = gw.F;
+    CP = null;
+    CA = 1;
+    for (const b of list) {
+      if (!(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
+      setBody(gw.F, null, 1, b, true);
+      drawBody(g, gw, b, t, null);
+    }
+    R.nGhost = R.n - R.ghostStart;
+    ghost = null;
+  }
+  G.scene = {
+    setGun,
+    build,
+    fill,
+    ghosts,
+    updateParticles,
+    fxPuff,
+    fxSpark,
+    fxBlast,
+    fxBlood,
+    fxMuzzle,
+    spawn,
+    flashes,
+  };
 })(typeof globalThis !== 'undefined' ? (globalThis.G = globalThis.G || {}) : this);

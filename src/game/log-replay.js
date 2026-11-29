@@ -1,0 +1,406 @@
+// game.js, part: the command log, replays, hashes, previews, and what game.js offers the page. The parts are joined in the order src/sources.json lists and share one scope.
+function cmd(g, c) {
+  // apply one logged command; start resolution (caller runs ticks)
+  const s = g.s;
+  if (c[0] !== 'T' && c[0] !== 'P' && c[0] !== 'k' && c[0] !== 'x') s.open = null; // anything else Rook does closes the container he had open
+  if (c[0] === 'a') {
+    const ap0 = s.ap;
+    if (!applyAction(g, c[1], c[2], c[3], c[4])) return false;
+    if (s.live) {
+      s.paused = null;
+      liveGo(g, Math.max(1, ap0 - s.ap));
+    }
+  } else if (c[0] === 'T') {
+    if (!applyTake(g, c[1])) return false;
+  } else if (c[0] === 'P') {
+    if (!applyPut(g, c[1])) return false;
+  } else if (c[0] === 'C') {
+  } else if (c[0] === 'l') {
+    if (!applyLive(g, c[1])) return false;
+  } else if (c[0] === 'w') {
+    s.paused = null;
+    if (!applyWait(g, c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12], c[13])) return false;
+  } else if (c[0] === 'e') {
+    if (!endTurn(g)) return false;
+  } else if (c[0] === 'p') {
+    if (!applyPick(g, c[1])) return false;
+  } else if (c[0] === 's') {
+    if (!applyStance(g, c[1])) return false;
+  } else if (c[0] === 'c') {
+    if (!applySelect(g, c[1])) return false;
+  } else if (c[0] === 'm') {
+    if (!applyMode(g, c[1])) return false;
+  } else if (c[0] === 'k') {
+    if (!applyKitSwap(g, c[1], c[2])) return false;
+  } else if (c[0] === 'x') {
+    if (!applyKitDrop(g, c[1], c[2])) return false;
+  } else return false;
+  s.log.push(c);
+  return true;
+}
+function runToRest(g) {
+  let n = 0;
+  while (g.s.res && n < 20000) {
+    tick(g);
+    n++;
+  }
+  return n;
+}
+function cmdSync(g, c) {
+  const ok = cmd(g, c);
+  if (ok) runToRest(g);
+  return ok;
+}
+function hashGame(g) {
+  let h = g.w.hash();
+  const str = JSON.stringify([
+    g.s.loot,
+    g.s.ents.map((e) => [
+      e.t,
+      e.st,
+      e.sus | 0,
+      e.stun | 0,
+      e.sick,
+      e.plan ? [e.plan.ty, e.plan.vx, e.plan.vz, e.plan.dx, e.plan.dz] : 0,
+      e.lk,
+      e.inv,
+      e.hidden,
+      e.hp,
+      e.stance,
+      e.limp,
+      e.noGun,
+      e.tag | 0,
+      e.held | 0,
+      e.asked | 0,
+      e.miss | 0,
+      e.crawl | 0,
+      e.bleed | 0,
+      e.bolts | 0,
+      e.kit ? [e.kit.gun, e.kit.rounds | 0, e.kit.melee] : 0,
+    ]),
+    g.s.kit,
+    g.s.roll,
+    g.s.fires,
+    g.s.checkIn,
+    g.s.codeIns,
+    g.s.watch,
+    g.s.talks,
+    g.s.barkN,
+    g.s.turn,
+    g.s.ap,
+    g.s.alerts,
+    g.s.kills,
+    g.s.objectives,
+    g.s.ammo,
+    g.s.up,
+    g.s.noise,
+    g.s.exposure,
+    g.s.reinf,
+    g.s.sel,
+    g.s.aps,
+    g.s.wear,
+    g.s.peace,
+    g.s.zw ? [zOf(g).state.mode, zOf(g).joints.map((j) => Math.round(j.jHealth * 1e6))] : 0,
+    g.s.mw
+      ? [
+          mechOf(g).state.mode,
+          mechOf(g).joints.map((j) => [j.torn ? 1 : 0, Math.round(j.jHealth * 1e6)]),
+          mechEnt(g).park,
+          mechEnt(g).act ? mechEnt(g).act.t : -1,
+        ]
+      : 0,
+  ]);
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0;
+  return h >>> 0;
+}
+function replay(seed, log, opts) {
+  const g = newGame(seed, opts);
+  for (const c of log) {
+    if (!cmd(g, c)) return { g, ok: false };
+    runToRest(g);
+  }
+  return { g, ok: true };
+}
+function cloneGame(g) {
+  const c = { w: getPW(g), M: g.M, s: cloneState(g.s), pw: null };
+  c.pw = new World(g.w.cap, g.w.jcap);
+  return c;
+}
+// clone that reuses scratch worlds (for previews): world copy plus game state copy
+let FORK = null;
+function forkGame(g) {
+  // an independent copy of the whole game, for planning a chain of actions ahead. Only one fork is alive at a time
+  if (!FORK || FORK.cap !== g.w.cap)
+    FORK = { w: new World(g.w.cap, g.w.jcap), pw: new World(g.w.cap, g.w.jcap), cap: g.w.cap };
+  FORK.w.copyFrom(g.w);
+  return { w: FORK.w, M: g.M, s: cloneState(g.s), pw: FORK.pw };
+}
+let PREV = null;
+function previewClone(g) {
+  if (!PREV || PREV.cap !== g.w.cap)
+    PREV = { w: new World(g.w.cap, g.w.jcap), pw: new World(g.w.cap, g.w.jcap), cap: g.w.cap };
+  PREV.w.copyFrom(g.w);
+  return { w: PREV.w, M: g.M, s: cloneState(g.s), pw: PREV.pw };
+}
+// preview: run the action on a copy; record the actor path up to the first impact(s), noise, sight, end poses
+function preview(g, verb, qx, qz, part) {
+  const c = previewClone(g);
+  c.s.sure = 1;
+  if (c.s.zw) {
+    c.s.still = 1;
+    for (const z of zEnts(c)) z.park = 1;
+  } // the zombie holds still in a preview: the preview shows what Rook's action does, and moving it there costs a phone most of a second // the preview shows the shot going exactly where it is pointed; the chance is shown beside it
+  const before = new Float64Array(g.w.n * 3);
+  for (let b = 0; b < g.w.n; b++) {
+    before[b * 3] = g.w.F[b * S];
+    before[b * 3 + 1] = g.w.F[b * S + 1];
+    before[b * 3 + 2] = g.w.F[b * S + 2];
+  }
+  const susBefore = c.s.ents.map((e) => [e.st, e.sus]);
+  if (!cmd(c, part ? ['a', verb, qx, qz, part] : ['a', verb, qx, qz])) return null;
+  const actor = c.s.res.actor;
+  const path = [];
+  const impactsAllowed = 1 + (g.s.up.preview | 0);
+  let impacts = 0,
+    lastHit = -2,
+    pathDone = false;
+  const hitPts = [];
+  let n = 0,
+    nz = c.s.noise.slice(); // the noise of the action itself, kept even when the action ends the turn
+  const nMax =
+    verb === VERB.GREN
+      ? 120
+      : 20000; /* a thrown grenade is previewed to where it comes to rest, not through its blast: three hundred fragments run four times a second slowed the game to a crawl while one was in hand (version 65 fix) */
+  while (c.s.res && n < nMax) {
+    const r = c.s.res;
+    const pre = r.firstHit;
+    tick(c);
+    n++;
+    if (r.kind === 'player' && c.s.noise.length >= nz.length && c.s.phase === 'player') nz = c.s.noise.slice();
+    if (!pathDone && actor >= 0) {
+      const o = actor * S;
+      const F = c.w.F;
+      path.push(F[o], F[o + 1], F[o + 2]);
+      const h = c.w.I[actor * NI + IO.HIT];
+      const kd = h >= 0 ? c.w.I[h * NI + IO.KD] : 0;
+      if (h >= 0 && kd !== K.GROUND && h !== lastHit) {
+        impacts++;
+        lastHit = h;
+        hitPts.push(F[o], F[o + 1], F[o + 2]);
+        if (impacts >= impactsAllowed) pathDone = true;
+      }
+      if (c.w.I[actor * NI + IO.FL] & FL.F_SLEEP || !(c.w.I[actor * NI + IO.FL] & FL.F_ACTIVE)) pathDone = true;
+      if (path.length > 3 * 400) pathDone = true;
+    }
+  }
+  // ghosts: bodies that moved
+  const ghosts = [];
+  for (let b = 0; b < g.w.n; b++) {
+    const fl = c.w.I[b * NI + IO.FL];
+    if (fl & FL.F_STATIC) continue;
+    const dx = c.w.F[b * S] - before[b * 3],
+      dy = c.w.F[b * S + 1] - before[b * 3 + 1],
+      dz = c.w.F[b * S + 2] - before[b * 3 + 2];
+    if (c.w.I[b * NI + IO.KD] === K.GUN) continue; // his rifle moves with him; no ghost of it
+    if (dx * dx + dy * dy + dz * dz > 0.0025 || !(fl & FL.F_ACTIVE) !== !(g.w.I[b * NI + IO.FL] & FL.F_ACTIVE))
+      ghosts.push(b);
+  }
+  const sight = c.s.ents
+    .map((e, i) =>
+      i < susBefore.length && (e.st !== susBefore[i][0] || (e.sus | 0) > (susBefore[i][1] | 0))
+        ? [i, e.st, e.sus | 0]
+        : null,
+    )
+    .filter(Boolean);
+  return {
+    path,
+    hitPts,
+    noise: nz,
+    ghosts,
+    gw: c.w,
+    sight,
+    hash: hashGame(c),
+    steps: n,
+    over: c.s.over,
+    fx: (c.s.fx || []).slice(),
+    ents: c.s.ents,
+  };
+}
+
+G.game = {
+  zAlert,
+  ZG,
+  _st: stepToward,
+  _bfs: bfs,
+  zEnts,
+  zNear,
+  OPS,
+  opScratch,
+  ZL,
+  ZB,
+  OPB,
+  ZCW,
+  opBody,
+  opWound,
+  opInfect,
+  opPart,
+  GREN,
+  grenBlast,
+  sightRay,
+  ZC,
+  zCrawl,
+  zCrawlEnd,
+  zJ,
+  OSEE,
+  seesPt,
+  seesZ,
+  eyeOf,
+  zCr,
+  buildGun,
+  GUNB,
+  gunMuzzle,
+  gunOk,
+  gunOnLine,
+  qinvB,
+  ZBODY,
+  zWork,
+  zHealthM,
+  zRiseNow,
+  windAt,
+  scentAt,
+  SCENT,
+  zLine,
+  FOCUS,
+  boxItems,
+  itemName,
+  carried,
+  openBox,
+  LIVE,
+  liveDist,
+  BLOW,
+  zBlow,
+  GLASS,
+  glazed,
+  LIFT,
+  liftT,
+  liftChance,
+  covering,
+  SKW,
+  TOOL,
+  PRY,
+  pryT,
+  pryChance,
+  shut,
+  STANCE,
+  STANCEN,
+  STN_SEE,
+  STN_DASH,
+  canStance,
+  stanceCost,
+  K,
+  ST,
+  STN,
+  VERB,
+  VERBN,
+  COST,
+  AP_MAX,
+  UPG,
+  T,
+  MAPW,
+  MAPH,
+  newGame,
+  cmd,
+  cmdSync,
+  tick,
+  runToRest,
+  hashGame,
+  replay,
+  preview,
+  availableVerbs,
+  op,
+  alive,
+  canAct,
+  dashMax,
+  quantAim,
+  Q,
+  bfs,
+  cellOf,
+  lineFree,
+  yawQ,
+  fwdOf,
+  sees,
+  SIGHT,
+  endMission,
+  previewClone,
+  mechOf,
+  mechEnt,
+  opsOf,
+  mechWake,
+  RIFLE,
+  rifleNoise,
+  nextOp,
+  canMode,
+  CLOSE,
+  PARTN,
+  isG,
+  tagLive,
+  behind,
+  los,
+  shotClear,
+  grabT,
+  holdT,
+  chokeT,
+  talkT,
+  rookOf,
+  syncOk,
+  aimEnt,
+  aimExtra,
+  partBody,
+  hitChance,
+  zOf,
+  zTick,
+  planZ,
+  zStruck,
+  ZD,
+  spawnZ,
+  mscale,
+  spreadOf,
+  skillOf,
+  aimFactors,
+  SKN,
+  WSK,
+  SPR,
+  AIMF,
+  barkScan,
+  checkIn,
+  coverAt,
+  coverWorst,
+  STN_H,
+  forkGame,
+  PACK,
+  LOOTN,
+  supplies,
+  canLeave,
+  cacheNear,
+  deadSense,
+  DEADS,
+  packOver,
+  WPN,
+  AMMON,
+  THRV,
+  THRN,
+  FIRE,
+  FLARE,
+  vcost,
+  wpnNoise,
+  gunSlot,
+  lootT,
+  kitHas,
+  kitOk,
+  fireRound,
+  swing,
+  hitEntity,
+  killEnt,
+  rigLimp,
+  _pose: poseEnt,
+};
