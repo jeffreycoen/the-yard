@@ -1,5 +1,5 @@
 // test harness: the yard's zombie is laid face down, unhurt, at its start (harness only), then turns are ended
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']);
 const Gm = G.game,
   S = G.core.S,
   B = G.body,

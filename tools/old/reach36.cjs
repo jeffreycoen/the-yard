@@ -1,5 +1,5 @@
 // version 36: the machine-legged zombie walking at a still Rook in the yard, two-stick time. Prints seconds to come within 1.6 m (Rook's reach), falls, rises.
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game;
 const seed = +process.argv[2];
 const g = Gm.newGame(seed, { yard: 1 }),

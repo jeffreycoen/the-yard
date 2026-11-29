@@ -1,4 +1,4 @@
-for (const f of ['core.js', 'walker.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js']);
 const Mx = G.mech;
 const LEN = +process.argv[2] || 12,
   SP = +process.argv[3] || 0.9,

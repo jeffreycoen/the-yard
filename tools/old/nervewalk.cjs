@@ -1,5 +1,5 @@
 // harness: nerves cut by hand, then auto-pause Waits; does the walk change (pace, falls, crawl)?
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game;
 const [nv, seed] = JSON.parse(process.argv[2]);
 const g = Gm.newGame(seed, { yard: 1 }),

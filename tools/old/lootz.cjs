@@ -1,5 +1,5 @@
 // loot the zombie: a sure head shot from the start, Rook set beside the body, Search, take all
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game,
   S = G.core.S;
 const seed = +process.argv[2] || 12345;

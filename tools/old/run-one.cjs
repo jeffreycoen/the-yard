@@ -1,4 +1,4 @@
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']);
 (async () => {
   const pat = process.argv[2];
   const T = G.tests.T || G.tests.list;

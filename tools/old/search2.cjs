@@ -1,5 +1,5 @@
 // bench search for a way of moving that also turns: each set of numbers is scored on three prey positions (ahead, 60 degrees left, 60 degrees right)
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js']);
 const Mx = G.mech,
   B = G.body,
   v3 = Mx.lib.v3,

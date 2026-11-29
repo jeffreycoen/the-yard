@@ -1,4 +1,4 @@
-for (const f of ['core.js', 'walker.js', 'game.js', 'cam.js', 'tests.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'game.js', 'cam.js', 'tests.js']);
 const GG = G.game;
 const g = GG.newGame(12345);
 const m = g.s.ents[g.s.mechIdx],

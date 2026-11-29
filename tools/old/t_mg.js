@@ -1,4 +1,4 @@
-for (const f of ['core.js', 'walker.js', 'game.js', 'cam.js', 'tests.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'game.js', 'cam.js', 'tests.js']);
 const GG = G.game;
 let t0 = Date.now();
 const g = GG.newGame(+process.argv[2] || 12345);

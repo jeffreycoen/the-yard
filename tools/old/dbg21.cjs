@@ -1,4 +1,4 @@
-for (const f of ['core.js', 'walker.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js']);
 const Mx = G.mech;
 const mw = Mx.makeWorld(500, 500);
 Mx.bindField(mw);

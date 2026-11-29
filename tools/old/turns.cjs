@@ -1,5 +1,5 @@
 // harness: Rook stood 1.1 m from the zombie; one blow of a hand weapon at a called part, then turns are ended; prints distance each turn
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']);
 const Gm = G.game,
   S = G.core.S;
 const [wid, part, turns, seed, gap] = JSON.parse(process.argv[2]);

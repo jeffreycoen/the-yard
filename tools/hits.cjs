@@ -1,6 +1,6 @@
 // how many rounds it takes: Rook stands RANGE m from the nearest zombie and fires one weapon at one part until it falls, is down for good, or the shots run out.
 // node src/hits.cjs <seed> <weapon r22|ar|hunt|rev|shot> <part 0 none|1 head|2 torso|4 R leg> [range 8] [shots 20]
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']) require('../src/' + f);
+require('../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']);
 const Gm = G.game,
   S = G.core.S,
   O = G.core.O;

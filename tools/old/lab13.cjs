@@ -1,5 +1,5 @@
 // one calibration and fall bench: each weapon at each part of a dead and a holdout, from front, side and back
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game,
   C = G.core,
   S = C.S,

@@ -1,4 +1,4 @@
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']) require('../src/' + f);
+require('../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']);
 const seed = process.argv[2] ? +process.argv[2] : require('crypto').randomBytes(4).readUInt32LE(0) >>> 1;
 console.log('seed', seed);
 const r = G.tests.botPlay(seed, 40, 0);

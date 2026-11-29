@@ -1,5 +1,5 @@
 // the zombie laid face down (harness), then a hatchet chop straight down onto each limb part by direct call: does it come away?
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game,
   S = G.core.S,
   B = G.body,

@@ -1,4 +1,4 @@
-for (const f of ['core.js', 'game.js', 'cam.js', 'tests.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'game.js', 'cam.js', 'tests.js']);
 const C = G.core,
   Gm = G.game,
   S = C.S,

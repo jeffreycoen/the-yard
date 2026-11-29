@@ -1,5 +1,5 @@
 // two-stick play in node: 'l' 2, run toward it, attack along the aim (rifle), then a called head shot with focus; cooldown, meter, replay
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game,
   S = G.core.S;
 const [seed] = JSON.parse(process.argv[2]);

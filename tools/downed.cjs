@@ -1,7 +1,7 @@
 // what a downed zombie does next: Rook shoots one part from RANGE m until it is down for good (as hits.cjs), then stops shooting, lets it attack
 // him, and stands still for SECS game seconds while its distance to him, its grabs and its bites are logged every 5 s.
 // node src/downed.cjs <seed> <weapon> <part 0 none|4 R leg> [range 4] [secs 90]
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']) require('../src/' + f);
+require('../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']);
 const Gm = G.game,
   S = G.core.S;
 const [seed, wid, part, range, secs] = [

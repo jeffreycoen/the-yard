@@ -1,5 +1,5 @@
 // auto-pause in the yard: Rook waits in place; each Wait lets 2.3 s pass; prints distance, pauses, and a replay check
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game;
 const seed = +process.argv[2] || 12345;
 const g = Gm.newGame(seed, { yard: 1 }),

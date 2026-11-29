@@ -6,7 +6,7 @@ const path = require('path'),
 const dir = path.resolve(process.argv[2] || path.join(__dirname, '..', 'src'));
 const out = [];
 {
-  const code = `for (const f of ['ref.js','core.js','walker.js','body.js','lib.js','game.js','cam.js','tests.js']) { try { require(${JSON.stringify(dir)} + '/' + f); } catch (e) { if (f !== 'ref.js') throw e; } }
+  const code = `require(${JSON.stringify(dir)} + '/join.cjs').load(['ref.js','core.js','walker.js','body.js','lib.js','game.js','cam.js','tests.js']);
   const Gm = G.game, R = G.REF; const r = Gm.replay(R.seed, R.log); console.log('reference run seed ' + R.seed + ': hash ' + Gm.hashGame(r.g) + ' (embedded ' + R.hash + '), steps ' + r.g.s.steps);
   for (const seed of [12345, 4242]) { const g = Gm.newGame(seed, { yard: 1 }); Gm.cmd(g, ['l', 2]); Gm.runToRest(g); for (let i = 0; i < 40; i++) { Gm.cmd(g, ['w', 15]); Gm.runToRest(g); } console.log('yard seed ' + seed + ' after 10 s: hash ' + Gm.hashGame(g)); }`;
   out.push(execFileSync(process.execPath, ['-e', code], { encoding: 'utf8' }).trim());

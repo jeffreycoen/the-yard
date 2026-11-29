@@ -1,5 +1,5 @@
 // continuous time: slices of 15 steps (0.25 s) issued back to back, as the page does while playing; distance over time, pauses, searches, replay
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game;
 const [seed, secs] = JSON.parse(process.argv[2]);
 const g = Gm.newGame(seed, { yard: 1 }),

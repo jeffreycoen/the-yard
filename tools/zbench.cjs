@@ -1,7 +1,7 @@
 // zombie walk bench (version 37 work). node zbench.cjs seed mode [key=val ...]; mode still | side.
 // still: Rook stands; prints seconds to come within 1.6 m (cap 120 s). side: Rook runs sideways at full stick 3 s in every 10 (as side36.cjs), 150 s;
 // prints falls, rule rises, and seconds to first come within 1.6 m. key=val set ZD fields (feed, side, pace, ...) before the game is made.
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../src/' + f);
+require('../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game;
 const [seed, mode, ...kv] = process.argv.slice(2);
 for (const p of kv) {

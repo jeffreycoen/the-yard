@@ -1,5 +1,5 @@
 // bench search for getting up: from lying face down (or up) to standing, then handed to the standing balance
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js']);
 const Mx = G.mech,
   B = G.body,
   v3 = Mx.lib.v3,

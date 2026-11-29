@@ -1,4 +1,4 @@
-for (const f of ['core.js', 'walker.js', 'body.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js']);
 const Mx = G.mech,
   B = G.body;
 const seed = +process.argv[2] || 7701,

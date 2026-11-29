@@ -1,5 +1,5 @@
 globalThis.G = {};
-for (const f of ['core.js', 'walker.js', '../game.v10.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', '../game.v10.js']);
 const Gm = G.game,
   S = G.core.S;
 const seed = +(process.argv[2] || 12345);

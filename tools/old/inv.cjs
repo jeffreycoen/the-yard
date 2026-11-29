@@ -1,5 +1,5 @@
 // containers as inventories: open the toolbox, cabinet (after the shove) and locker by the game's commands; take and put; replay check
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game,
   S = G.core.S;
 const seed = +process.argv[2] || 12345;

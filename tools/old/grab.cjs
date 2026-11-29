@@ -1,5 +1,5 @@
 // grab bench: node grab.cjs seed T mode [k=v]  mode: still | step (1.5 m aside every 5 s) | strafe (walks sideways 2 s each way) | circle (keeps walking round it at 1.5 m)
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game,
   S = G.core.S;
 const [seed, T, mode, ...kv] = process.argv.slice(2);

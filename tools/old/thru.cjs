@@ -1,5 +1,5 @@
 // does a round that leaves the body carry on? a crate is not needed: print the round's speed and place after the hit
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']);
 const Gm = G.game,
   S = G.core.S;
 const g = Gm.newGame(12345, { sure: 1, yard: 1 }),

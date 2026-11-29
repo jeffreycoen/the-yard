@@ -1,5 +1,5 @@
 // combat as a player meets it: yard, auto-pause on, real aim spread; shoot one called part, Wait, shoot again..., printing what each shot did and how it then moves
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game,
   S = G.core.S;
 const [wid, part, shots, seed] = JSON.parse(process.argv[2]);

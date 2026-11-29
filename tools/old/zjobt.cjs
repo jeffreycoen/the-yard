@@ -1,6 +1,6 @@
 // the zombie's search while time runs: shoot its leg, let it come while Rook backs off; the page is stood in for by 8 ms of search work per game step.
 // prints every search (when started, kind, and how long time had to wait for it when it fell due)
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game,
   S = G.core.S;
 const seed = +process.argv[2],

@@ -1,5 +1,5 @@
 // version 36: Rook keeps moving to the zombie's side (stick sideways 3 s in every 10), 150 s; counts falls and rule rises; then shots: .22 at a leg, then the head. Replay check.
-for (const f of ['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']) require('../../src/' + f);
+require('../../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js']);
 const Gm = G.game,
   S = G.core.S;
 const seed = +process.argv[2];
