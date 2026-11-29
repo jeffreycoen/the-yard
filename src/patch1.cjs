@@ -1,33 +1,61 @@
-const fs = require('fs'); let s = fs.readFileSync('game.js', 'utf8');
-function rep(a, b) { const i = s.indexOf(a); if (i < 0) throw new Error('no match: ' + a.slice(0, 70)); if (s.indexOf(a, i + 1) >= 0) throw new Error('multi match: ' + a.slice(0, 70)); s = s.slice(0, i) + b + s.slice(i + a.length); }
-rep("BOUND: 9, FREE: 10, OK: 11 };", "BOUND: 9, FREE: 10, OK: 11, HELD: 12 };");
+const fs = require('fs');
+let s = fs.readFileSync('game.js', 'utf8');
+function rep(a, b) {
+  const i = s.indexOf(a);
+  if (i < 0) throw new Error('no match: ' + a.slice(0, 70));
+  if (s.indexOf(a, i + 1) >= 0) throw new Error('multi match: ' + a.slice(0, 70));
+  s = s.slice(0, i) + b + s.slice(i + a.length);
+}
+rep('BOUND: 9, FREE: 10, OK: 11 };', 'BOUND: 9, FREE: 10, OK: 11, HELD: 12 };');
 rep("'bound', 'free', 'ok'];", "'bound', 'free', 'ok', 'held'];");
-rep("BOX: 9, RIFLE: 10 };", "BOX: 9, RIFLE: 10, GRAB: 11, HOLDUP: 12, CHOKE: 13, TALK: 14, TAG: 15, WATCH: 16, SYNC: 17 };");
+rep(
+  'BOX: 9, RIFLE: 10 };',
+  'BOX: 9, RIFLE: 10, GRAB: 11, HOLDUP: 12, CHOKE: 13, TALK: 14, TAG: 15, WATCH: 16, SYNC: 17 };',
+);
 rep("'Box', 'Rifle'];", "'Box', 'Rifle', 'Grab', 'Hold up', 'Choke', 'Question', 'Tag', 'Overwatch', 'Sync'];");
-rep("const COST = [1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 2];", `const COST = [1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 2, 1, 1, 2, 1, 0, 2, 2];
+rep(
+  'const COST = [1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 2];',
+  `const COST = [1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 2, 1, 1, 2, 1, 0, 2, 2];
 // close moves, teamwork and radio check-ins: distances in metres, lengths in turns. All guesses.
 const CLOSE = { grab: 1.6, grabKeep: 1.8, grabTurns: 2, hold: 5, holdKeep: 6.5, holdTurns: 3, choke: 1.6, chokeStun: 6, talk: 6, tag: 30, watch: 40, checkEvery: 4, behind: -0.3 };
-const PARTN = ['', 'Head', 'Body', 'Arm', 'Leg'];`);
-rep("e.st !== ST.DORMANT && e.st !== ST.BOUND; }", "e.st !== ST.DORMANT && e.st !== ST.BOUND && e.st !== ST.HELD; }");
-rep("wear: 0, peace: 0, reserve: 0,", "wear: 0, peace: 0, reserve: 0, barks: [], barkN: 0, checkIn: CLOSE.checkEvery, codeIns: 0, talks: 0, watch: 0, tagged: 0, nG: 0,");
-rep("s.ents.push(e); buildRig(g, e, x, z, grp, K.GUARD, heavy ? 50 : 36);", "s.ents.push(e); buildRig(g, e, x, z, grp, K.GUARD, heavy ? 50 : 36); e.home = [x, z]; e.num = ++s.nG;");
-rep("  planEnemies(g);\n  s.res = null;\n  return g;", "  planEnemies(g); barkScan(g);\n  s.res = null;\n  return g;");
+const PARTN = ['', 'Head', 'Body', 'Arm', 'Leg'];`,
+);
+rep('e.st !== ST.DORMANT && e.st !== ST.BOUND; }', 'e.st !== ST.DORMANT && e.st !== ST.BOUND && e.st !== ST.HELD; }');
+rep(
+  'wear: 0, peace: 0, reserve: 0,',
+  'wear: 0, peace: 0, reserve: 0, barks: [], barkN: 0, checkIn: CLOSE.checkEvery, codeIns: 0, talks: 0, watch: 0, tagged: 0, nG: 0,',
+);
+rep(
+  's.ents.push(e); buildRig(g, e, x, z, grp, K.GUARD, heavy ? 50 : 36);',
+  's.ents.push(e); buildRig(g, e, x, z, grp, K.GUARD, heavy ? 50 : 36); e.home = [x, z]; e.num = ++s.nG;',
+);
+rep('  planEnemies(g);\n  s.res = null;\n  return g;', '  planEnemies(g); barkScan(g);\n  s.res = null;\n  return g;');
 // hurtSearch: a hit from behind does not give the shooter away
-rep(`  const o = op(g); if (!o || !canAct(e) || e.t === 'dead') return;
+rep(
+  `  const o = op(g); if (!o || !canAct(e) || e.t === 'dead') return;
   if (e.st === ST.CALM || e.st === ST.SUSP) { e.st = ST.SEARCH; e.lk = [Math.round(px(g, o.b) * 100) / 100, Math.round(pz(g, o.b) * 100) / 100]; e.lost = 0; }`,
-`  const sh = g.s.res && g.s.res.shooter >= 0 ? g.s.ents[g.s.res.shooter] : null, o = sh || op(g); if (!o || !canAct(e) || e.t === 'dead') return;
+  `  const sh = g.s.res && g.s.res.shooter >= 0 ? g.s.ents[g.s.res.shooter] : null, o = sh || op(g); if (!o || !canAct(e) || e.t === 'dead') return;
   if (e.st !== ST.CALM && e.st !== ST.SUSP) return;
   if (behind(g, e, px(g, o.b), pz(g, o.b))) { e.st = ST.SUSP; e.inv = [Math.round(px(g, e.b) * 100) / 100, Math.round(pz(g, e.b) * 100) / 100]; e.susT = 3; e.sus = Math.max(e.sus, 50); } // hit from behind: it does not know where the shot came from
-  else { e.st = ST.SEARCH; e.lk = [Math.round(px(g, o.b) * 100) / 100, Math.round(pz(g, o.b) * 100) / 100]; e.lost = 0; }`);
-rep("  if (role === 2) e.noGun = 1;\n  hurtSearch(g, e);", "  if (role === 2) e.noGun = 1;\n  if (canAct(e) && e.t !== 'dead') bark(g, e, role >= 3 ? 'Agh! My leg!' : 'Agh! My arm!');\n  hurtSearch(g, e);");
+  else { e.st = ST.SEARCH; e.lk = [Math.round(px(g, o.b) * 100) / 100, Math.round(pz(g, o.b) * 100) / 100]; e.lost = 0; }`,
+);
+rep(
+  '  if (role === 2) e.noGun = 1;\n  hurtSearch(g, e);',
+  "  if (role === 2) e.noGun = 1;\n  if (canAct(e) && e.t !== 'dead') bark(g, e, role >= 3 ? 'Agh! My leg!' : 'Agh! My arm!');\n  hurtSearch(g, e);",
+);
 // verbs
-rep("  if (opNear(g, ['prisoner'], 1.8, (e) => e.st === ST.BOUND)) out.push(VERB.FREE);\n  return out;", `  if (opNear(g, ['prisoner'], 1.8, (e) => e.st === ST.BOUND)) out.push(VERB.FREE);
+rep(
+  "  if (opNear(g, ['prisoner'], 1.8, (e) => e.st === ST.BOUND)) out.push(VERB.FREE);\n  return out;",
+  `  if (opNear(g, ['prisoner'], 1.8, (e) => e.st === ST.BOUND)) out.push(VERB.FREE);
   if (!sn && !prone) { if (grabT(g)) out.push(VERB.GRAB); if (holdT(g)) out.push(VERB.HOLDUP); if (chokeT(g)) out.push(VERB.CHOKE); if (talkT(g)) out.push(VERB.TALK); }
   if (!sn && !s.tagged) out.push(VERB.TAG);
   if (sn && s.ammo.rifle > 0 && !s.watch) out.push(VERB.WATCH);
   if (!sn && s.ammo.dart > 0 && syncOk(g)) out.push(VERB.SYNC);
-  return out;`);
-rep("function dragTarget(g) {", `// ---- facing, lines of sight, close moves, teamwork ----
+  return out;`,
+);
+rep(
+  'function dragTarget(g) {',
+  `// ---- facing, lines of sight, close moves, teamwork ----
 const isG = (e) => e.t === 'guard' || e.t === 'heavy';
 const tagLive = (e) => (isG(e) && canAct(e)) || (e.t === 'dead' && e.st === ST.HUNT);
 function behind(g, e, x, z) { const f = fwdOf(g.w, e.b), dx = x - px(g, e.b), dz = z - pz(g, e.b), l = Math.sqrt(dx * dx + dz * dz) || 1; return (f[0] * dx + f[2] * dz) / l < CLOSE.behind; }
@@ -120,27 +148,46 @@ function overwatchFire(g) {
   radio(g, 'ROOK', 'Overwatch. Taking the shot.');
   return true;
 }
-function dragTarget(g) {`);
+function dragTarget(g) {`,
+);
 // applyAction
-rep("function applyAction(g, verb, qx, qz) {", "function applyAction(g, verb, qx, qz, part) {");
-rep("  const needAim = verb !== VERB.HIDE && verb !== VERB.FREE && verb !== VERB.BOX;", "  const needAim = verb !== VERB.HIDE && verb !== VERB.FREE && verb !== VERB.BOX && verb !== VERB.GRAB && verb !== VERB.HOLDUP && verb !== VERB.CHOKE && verb !== VERB.TALK && verb !== VERB.WATCH;");
-rep("  const mu = Math.sqrt((0.8 + s.up.grip) * 0.8);\n  s.fired = 0;", `  const mu = Math.sqrt((0.8 + s.up.grip) * 0.8);
+rep('function applyAction(g, verb, qx, qz) {', 'function applyAction(g, verb, qx, qz, part) {');
+rep(
+  '  const needAim = verb !== VERB.HIDE && verb !== VERB.FREE && verb !== VERB.BOX;',
+  '  const needAim = verb !== VERB.HIDE && verb !== VERB.FREE && verb !== VERB.BOX && verb !== VERB.GRAB && verb !== VERB.HOLDUP && verb !== VERB.CHOKE && verb !== VERB.TALK && verb !== VERB.WATCH;',
+);
+rep(
+  '  const mu = Math.sqrt((0.8 + s.up.grip) * 0.8);\n  s.fired = 0;',
+  `  const mu = Math.sqrt((0.8 + s.up.grip) * 0.8);
   part = part | 0; let extra = 0, tgt = null; const shotV = verb === VERB.DART || verb === VERB.HEAVY || verb === VERB.RIFLE, tx = F[oo + O.PX] + ax, tz = F[oo + O.PZ] + az;
   if (shotV && part >= 1 && part <= 4) { tgt = aimEnt(g, tx, tz, 1.0); if (tgt) { extra = o.cls === 'sniper' && tgt.tag ? 0 : 1; if (s.ap < COST[verb] + extra) return false; } } // a called shot costs one more point; Rook calls shots on tagged targets for nothing
   if (verb === VERB.TAG) { tgt = aimEnt(g, tx, tz, 1.5, (e) => !e.tag && tagLive(e) && los(g, o, e)); if (!tgt || (px(g, tgt.b) - F[oo + O.PX]) ** 2 + (pz(g, tgt.b) - F[oo + O.PZ]) ** 2 > CLOSE.tag * CLOSE.tag) return false; }
   if (verb === VERB.SYNC) { tgt = aimEnt(g, tx, tz, 1.5, (e) => e.tag && tagLive(e)); if (!tgt) return false; }
-  s.fired = 0;`);
+  s.fired = 0;`,
+);
 // replace dart/heavy and rifle blocks
-{ const a = s.indexOf("  } else if (verb === VERB.DART || verb === VERB.HEAVY) {"), b = s.indexOf("  } else if (verb === VERB.DECOY || verb === VERB.CHARGE) {"); if (a < 0 || b < a) throw new Error('shot block');
-  s = s.slice(0, a) + `  } else if (shotV) {
+{
+  const a = s.indexOf('  } else if (verb === VERB.DART || verb === VERB.HEAVY) {'),
+    b = s.indexOf('  } else if (verb === VERB.DECOY || verb === VERB.CHARGE) {');
+  if (a < 0 || b < a) throw new Error('shot block');
+  s =
+    s.slice(0, a) +
+    `  } else if (shotV) {
     const b = fireShot(g, o, verb === VERB.DART ? 'dart' : verb === VERB.HEAVY ? 'heavy' : 'rifle', dx, dz, tgt ? partBody(g, tgt, part) : -1);
     s.res.actor = b; s.res.proj = b;
-` + s.slice(b); }
-rep(`      hitEntity(g, hb, imp, ob, 'shove');
-      noise(g, F[oo + O.PX] + dx, F[oo + O.PZ] + dz, 4, 'shove');`, `      const he = entOfBody(g, hb), quiet = he && isG(he) && canAct(he) && behind(g, he, F[oo + O.PX], F[oo + O.PZ]); // a shove from behind makes no sound
+` +
+    s.slice(b);
+}
+rep(
+  `      hitEntity(g, hb, imp, ob, 'shove');
+      noise(g, F[oo + O.PX] + dx, F[oo + O.PZ] + dz, 4, 'shove');`,
+  `      const he = entOfBody(g, hb), quiet = he && isG(he) && canAct(he) && behind(g, he, F[oo + O.PX], F[oo + O.PZ]); // a shove from behind makes no sound
       hitEntity(g, hb, imp, ob, 'shove');
-      if (!quiet) noise(g, F[oo + O.PX] + dx, F[oo + O.PZ] + dz, 4, 'shove');`);
-rep("  }\n  s.ap -= COST[verb];\n  return true;", `  } else if (verb === VERB.GRAB) { holdEnt(g, grabT(g), o, 'grab');
+      if (!quiet) noise(g, F[oo + O.PX] + dx, F[oo + O.PZ] + dz, 4, 'shove');`,
+);
+rep(
+  '  }\n  s.ap -= COST[verb];\n  return true;',
+  `  } else if (verb === VERB.GRAB) { holdEnt(g, grabT(g), o, 'grab');
   } else if (verb === VERB.HOLDUP) { const e = holdT(g); faceBody(w, ob, px(g, e.b) - F[oo + O.PX], pz(g, e.b) - F[oo + O.PZ]); holdEnt(g, e, o, 'hold');
   } else if (verb === VERB.CHOKE) { const e = chokeT(g); armsTo(w, e, 0); e.held = 0; stunEnt(g, e, 'choke', ob); e.stun = CLOSE.chokeStun;
   } else if (verb === VERB.TALK) { question(g, talkT(g));
@@ -155,28 +202,65 @@ rep("  }\n  s.ap -= COST[verb];\n  return true;", `  } else if (verb === VERB.GR
     s.aps[r[1]] -= 2; s.res.actor = b; s.res.proj = b;
   }
   s.ap -= COST[verb] + extra;
-  return true;`);
+  return true;`,
+);
 // found bodies and held comrades
-rep("if ((f.t !== 'guard' && f.t !== 'heavy') || f === e || (f.st !== ST.STUN && f.st !== ST.DOWN) || f.foundBy) continue;", "if ((f.t !== 'guard' && f.t !== 'heavy') || f === e || (f.st !== ST.STUN && f.st !== ST.DOWN && f.st !== ST.HELD) || f.foundBy) continue;");
-rep("      if (d > 0) { f.foundBy = e.id + 1; if (e.st === ST.CALM", "      if (d > 0 && f.st === ST.HELD) { if (e.st !== ST.ALERT) { e.lk = [Math.round(px(g, f.b) * 100) / 100, Math.round(pz(g, f.b) * 100) / 100]; e.seen = 1; setAlert(g, e); } continue; } // a comrade with its hands up gives the game away\n      if (d > 0) { f.foundBy = e.id + 1; bark(g, e, 'Man down!'); if (e.st === ST.CALM");
-rep("  if (r.steps % 10 === 0) sightSample(g);", "  if (r.steps % 10 === 0) { sightSample(g); barkScan(g); }");
-rep("  if (r.drag >= 0) w.cutJoint(r.drag);\n  sightSample(g);", "  if (r.drag >= 0) w.cutJoint(r.drag);\n  sightSample(g); barkScan(g);");
-rep("  else if (s.phase === 'enemy') afterEnemy(g);", "  else if (s.phase === 'enemy') { if (s.watch && overwatchFire(g)) return; afterEnemy(g); }");
-rep("w.wakeIsland(e.b); e.st = ST.SUSP; e.inv = [x, z]; e.susT = 3; e.sus = 60; e.foundBy = 0;", "w.wakeIsland(e.b); e.st = ST.SUSP; e.inv = [x, z]; e.susT = 3; e.sus = 60; e.foundBy = 0; e.miss = 0; armsTo(w, e, 0);");
-rep("  const s = g.s, o = op(g);\n  // state upkeep\n", `  const s = g.s, o = op(g);
+rep(
+  "if ((f.t !== 'guard' && f.t !== 'heavy') || f === e || (f.st !== ST.STUN && f.st !== ST.DOWN) || f.foundBy) continue;",
+  "if ((f.t !== 'guard' && f.t !== 'heavy') || f === e || (f.st !== ST.STUN && f.st !== ST.DOWN && f.st !== ST.HELD) || f.foundBy) continue;",
+);
+rep(
+  '      if (d > 0) { f.foundBy = e.id + 1; if (e.st === ST.CALM',
+  "      if (d > 0 && f.st === ST.HELD) { if (e.st !== ST.ALERT) { e.lk = [Math.round(px(g, f.b) * 100) / 100, Math.round(pz(g, f.b) * 100) / 100]; e.seen = 1; setAlert(g, e); } continue; } // a comrade with its hands up gives the game away\n      if (d > 0) { f.foundBy = e.id + 1; bark(g, e, 'Man down!'); if (e.st === ST.CALM",
+);
+rep('  if (r.steps % 10 === 0) sightSample(g);', '  if (r.steps % 10 === 0) { sightSample(g); barkScan(g); }');
+rep(
+  '  if (r.drag >= 0) w.cutJoint(r.drag);\n  sightSample(g);',
+  '  if (r.drag >= 0) w.cutJoint(r.drag);\n  sightSample(g); barkScan(g);',
+);
+rep(
+  "  else if (s.phase === 'enemy') afterEnemy(g);",
+  "  else if (s.phase === 'enemy') { if (s.watch && overwatchFire(g)) return; afterEnemy(g); }",
+);
+rep(
+  'w.wakeIsland(e.b); e.st = ST.SUSP; e.inv = [x, z]; e.susT = 3; e.sus = 60; e.foundBy = 0;',
+  'w.wakeIsland(e.b); e.st = ST.SUSP; e.inv = [x, z]; e.susT = 3; e.sus = 60; e.foundBy = 0; e.miss = 0; armsTo(w, e, 0);',
+);
+rep(
+  '  const s = g.s, o = op(g);\n  // state upkeep\n',
+  `  const s = g.s, o = op(g);
   // holds run down; a guard whose captor has gone, or whose time is up, breaks free and shouts
   for (const e of s.ents) if (e.st === ST.HELD) {
     const c = s.ents[e.hby], keep = e.hk === 'grab' ? CLOSE.grabKeep : CLOSE.holdKeep, dx = px(g, c.b) - px(g, e.b), dz = pz(g, c.b) - pz(g, e.b);
     if (--e.held <= 0 || !alive(c) || c.hidden >= 0 || dx * dx + dz * dz > keep * keep) releaseHeld(g, e, c);
   }
   // state upkeep
-`);
-rep("    e.seen = 0;\n  }\n", "    e.seen = 0;\n  }\n  if (--s.checkIn <= 0) { s.checkIn = CLOSE.checkEvery; checkIn(g); }\n  barkScan(g); s.tagged = 0; s.watch = 0;\n");
-rep("  if (c[0] === 'a') { if (!applyAction(g, c[1], c[2], c[3])) return false; }", "  if (c[0] === 'a') { if (!applyAction(g, c[1], c[2], c[3], c[4])) return false; }");
-rep("e.hidden, e.hp, e.stance, e.limp, e.noGun]), g.s.turn,", "e.hidden, e.hp, e.stance, e.limp, e.noGun, e.tag | 0, e.held | 0, e.asked | 0, e.miss | 0]), g.s.checkIn, g.s.codeIns, g.s.watch, g.s.talks, g.s.barkN, g.s.turn,");
-rep("function preview(g, verb, qx, qz) {", "function preview(g, verb, qx, qz, part) {");
-rep("  if (!cmd(c, ['a', verb, qx, qz])) return null;", "  if (!cmd(c, part ? ['a', verb, qx, qz, part] : ['a', verb, qx, qz])) return null;");
-rep("RIFLE, rifleNoise, nextOp, canMode };", "RIFLE, rifleNoise, nextOp, canMode, CLOSE, PARTN, isG, tagLive, behind, los, grabT, holdT, chokeT, talkT, rookOf, syncOk, aimEnt, aimExtra, partBody, barkScan, checkIn };");
+`,
+);
+rep(
+  '    e.seen = 0;\n  }\n',
+  '    e.seen = 0;\n  }\n  if (--s.checkIn <= 0) { s.checkIn = CLOSE.checkEvery; checkIn(g); }\n  barkScan(g); s.tagged = 0; s.watch = 0;\n',
+);
+rep(
+  "  if (c[0] === 'a') { if (!applyAction(g, c[1], c[2], c[3])) return false; }",
+  "  if (c[0] === 'a') { if (!applyAction(g, c[1], c[2], c[3], c[4])) return false; }",
+);
+rep(
+  'e.hidden, e.hp, e.stance, e.limp, e.noGun]), g.s.turn,',
+  'e.hidden, e.hp, e.stance, e.limp, e.noGun, e.tag | 0, e.held | 0, e.asked | 0, e.miss | 0]), g.s.checkIn, g.s.codeIns, g.s.watch, g.s.talks, g.s.barkN, g.s.turn,',
+);
+rep('function preview(g, verb, qx, qz) {', 'function preview(g, verb, qx, qz, part) {');
+rep(
+  "  if (!cmd(c, ['a', verb, qx, qz])) return null;",
+  "  if (!cmd(c, part ? ['a', verb, qx, qz, part] : ['a', verb, qx, qz])) return null;",
+);
+rep(
+  'RIFLE, rifleNoise, nextOp, canMode };',
+  'RIFLE, rifleNoise, nextOp, canMode, CLOSE, PARTN, isG, tagLive, behind, los, grabT, holdT, chokeT, talkT, rookOf, syncOk, aimEnt, aimExtra, partBody, barkScan, checkIn };',
+);
 // the left arm comes down when a guard plans again
-rep("      if (e.rig && !e.limp[2]) w.hingeTarget(e.rig.h[2],", "      if (e.rig && !e.limp[1]) w.hingeTarget(e.rig.h[1], 0);\n      if (e.rig && !e.limp[2]) w.hingeTarget(e.rig.h[2],");
+rep(
+  '      if (e.rig && !e.limp[2]) w.hingeTarget(e.rig.h[2],',
+  '      if (e.rig && !e.limp[1]) w.hingeTarget(e.rig.h[1], 0);\n      if (e.rig && !e.limp[2]) w.hingeTarget(e.rig.h[2],',
+);
 fs.writeFileSync('game.js', s);
