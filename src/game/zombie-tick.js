@@ -207,6 +207,7 @@ function zPre(g, e, mech) {
   const a = e.act,
     fallen = Mx.mechFallen(mech);
   if (a) a.t++;
+  zLegGain(mech);
   if (e.st !== ST.DOWN && !fallen) {
     if (e.settle > 0) {
       e.settle--;

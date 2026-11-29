@@ -19,6 +19,8 @@ const ZD = {
   pace: 0.55,
   turnTol: 0.35,
   reach: 1.0,
+  legGain: 5,
+  legRamp: 1.5,
   dur: 420,
   halt: 40,
   rise: 2,
@@ -141,6 +143,18 @@ function spawnZ(g, x, z, yaw, later) {
   if (!later) zSettle(g);
   return e;
 }
+function zLegGain(mech) {
+  if (!ZD.legGain || mech.frozen || !mech.state.spawnDone || (mech._legGain || 0) >= 1) return;
+  const was = 1 + (ZD.legGain - 1) * (mech._legGain || 0);
+  mech._legGain = Math.min(1, (mech._legGain || 0) + (ZD.legRamp ? ((1 / 120) * MSUB) / ZD.legRamp : 1));
+  const k = (1 + (ZD.legGain - 1) * mech._legGain) / was;
+  for (const j of mech.joints)
+    if (/^[LR](hipRoll|hipPitch|knee)$/.test(j.name)) {
+      if (j._kd0 == null) j._kd0 = j.kd / was;
+      j.kp *= k;
+      j.kd = Math.min(j._kd0 * was * k, 0.9 * j.Ichain * 120);
+    }
+} /* once it stands settled: its hips and knees held ZD.legGain times as firmly as the machine's own gain law gives for joints of its strength (the gain law ties firmness to strength; a person's legs are weaker than the machine's but held as firmly). Strength itself is unchanged. */
 function zSettle(g) {
   const zw = g.s.zw;
   mscale(1);

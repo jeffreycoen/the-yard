@@ -127,7 +127,18 @@ function zRiseNow(g, e) {
       th.eT = { x: th.e.x, y: th.e.y, z: th.e.z };
     }
   } // its controller starts afresh, as when it was first built
+  const held = [];
+  for (const m of s.zw.mechs)
+    if (m !== zm) {
+      held.push([m, m.frozen, m.links.map((b) => b.frozen)]);
+      m.frozen = 1;
+      for (const b of m.links) b.frozen = 1;
+    } /* the others are held still meanwhile: no game time passes for them (before, they ran these 4 s too, and jumped up to 0.6 m in one frame) */
   for (let i = 0; i < 480; i++) Mx.stepWorld(s.zw, null); // and it settles on its feet as it did when it was first placed (no game time passes: part of the same rule)
+  for (const [m, f, lf] of held) {
+    m.frozen = f;
+    m.links.forEach((b, i) => (b.frozen = lf[i]));
+  }
   mechSync(g, zm);
   mscale(0);
   e.park = 0;

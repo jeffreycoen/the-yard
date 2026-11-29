@@ -36,8 +36,9 @@ w.setVel(o.b, 0, 0, 0);
 Gm.zAlert(g, e, 'sight');
 const dist = () => Math.hypot(m.hull.pos.x / 4 - w.F[o.b * S], m.hull.pos.z / 4 - w.F[o.b * S + 2]);
 const fallen = () => G.mech.mechFallen(m) || m.hull.R[4] < 0.5;
+const fellAt = [];
 let falls = 0,
-  was = fallen(),
+  was = false,
   reach = null,
   cpu = 0,
   path = 0,
@@ -50,7 +51,10 @@ for (let q = 0; q < secs * 4 && Gm.alive(o); q++) {
   Gm.runToRest(g);
   cpu += Number(process.hrtime.bigint() - t) / 1e6;
   const f = fallen();
-  if (f && !was) falls++;
+  if (f && !was) {
+    falls++;
+    fellAt.push((q + 1) / 4);
+  }
   was = f;
   path += Math.hypot(m.hull.pos.x - lx, m.hull.pos.z - lz) / 4;
   lx = m.hull.pos.x;
@@ -80,6 +84,7 @@ console.log(
     range,
     ang,
     reachedAt: reach,
+    fellAt,
     end: +dist().toFixed(2),
     falls,
     rises: e.rises | 0,
