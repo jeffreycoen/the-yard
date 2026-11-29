@@ -2,7 +2,7 @@ import fs from 'fs';
 const dir = new URL('.', import.meta.url).pathname;
 const files = [
   'core.js',
-  'mech.gen.js',
+  'walker.js',
   'body.js',
   'lib.js',
   'game.js',

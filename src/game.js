@@ -1437,7 +1437,7 @@
     return e;
   }
   // =============================== THE WALKER =================================
-  // The boss is coldsnap's walking machine, run by coldsnap's own code (mech.gen.js) at its own size and its own
+  // The boss is coldsnap's walking machine, run by coldsnap's own code (walker.js) at its own size and its own
   // step of 1/120 s. It appears here at 4/9 size by the scaling rule in coldsnap's mech spec: lengths x s, times and
   // speeds x sqrt(s), masses x s^3. With s = 4/9 the square root is 2/3, so three of its steps fit one game step.
   let MS = 4 / 9,
