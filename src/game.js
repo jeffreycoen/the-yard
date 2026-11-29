@@ -634,9 +634,9 @@ const ZCW = { win: 4, min: 0.1 }; // it judges each way over 3 s of its own time
 // the blood in him (OPB.L litres) and what each wound bleeds. A bite starts the infection, which turns him after OPB.sick seconds unless medicine is in him first.
 // The zombie grips with its real hands: a hand that touches him holds the point it touched with a spring that pulls both bodies equally, up to the grip its
 // arm has left; pulled harder than that, the hold slips. Its head must touch him to bite. Numbers are mine, not measured, except where marked:
-// 5 litres of blood in a grown man and death past about 40 percent lost (the ATLS haemorrhage classes); the rest (grip 250 N a hand, 0.6 litre a minute from a
+// 5 litres of blood in a grown man and death past about 40 percent lost (the ATLS haemorrhage classes); a hand grips with 450 N, near a grown man's measured hand grip of about 45 kg (version 70; it was 250 N, too weak for a downed one to haul itself to him); the rest ( 0.6 litre a minute from a
 // bite, 4 minutes to turn) are guesses.
-const OPB = { L: 5.0, dieL: 3.0, gripN: 250, k: 3000, tearGap: 0.12, tire: 1.5, reach: 1.5, biteCd: 90, sick: 240, more: 30, bBite: 0.01, bFrag: 0.003 };
+const OPB = { L: 5.0, dieL: 3.0, gripN: 450, k: 3000, tearGap: 0.12, tire: 1.5, reach: 1.5, biteCd: 90, sick: 240, more: 30, bBite: 0.01, bFrag: 0.003 };
 const OPPN = { head: 'head', torso: 'chest', Larm: 'left arm', Rarm: 'right arm', Lleg: 'left leg', Rleg: 'right leg' };
 function opBody(o) { if (!o.ph) { o.ph = { head: 100, torso: 100, Larm: 100, Rarm: 100, Lleg: 100, Rleg: 100 }; o.blood = OPB.L; o.wounds = []; } return o; }
 function opPart(g, o, x, y, z) { // which part of him a point on his box is: by height up his body and how far it lies to his side
@@ -700,7 +700,7 @@ function zReach(g, e, m) { const o = op(g); if (!o) return; const F = g.w.F, d =
 // will be when it lands (his speed times the time a leap takes). It lunges when he is between ZL.min and ZL.max metres away and the store can pay; to leap it
 // must first come to a stand, as coldsnap's machine must. While it crouches it keeps re-aiming. The window, lead time and wait between lunges are my numbers.
 const ZL = { on: 1, min: 1.5, max: 3.2, lead: 1.1, cd: 150, stopMax: 90 };
-function zLunge(g, e, m) { const s = g.s, o = op(g); if (!ZL.on || (s.yard && !e.noticed) || !o || !alive(o) || s.peace || !s.yard) { e.lunge = 0; return false; } const zw = s.zw, F = g.w.F, ob = o.b * S;
+function zLunge(g, e, m) { const s = g.s, o = op(g); if (!ZL.on || e.noRise || (s.yard && !e.noticed) || !o || !alive(o) || s.peace || !s.yard) { e.lunge = 0; return false; } const zw = s.zw, F = g.w.F, ob = o.b * S;
   const aim = () => { const T = ZL.lead, tx = (F[ob] + F[ob + O.VX] * T) / MS, tz = (F[ob + 2] + F[ob + O.VZ] * T) / MS, hx = m.hull.pos.x, hz = m.hull.pos.z, dx = tx - hx, dz = tz - hz, d = Math.hypot(dx, dz), mx = ZL.max / MS; return d > mx ? [hx + dx * mx / d, hz + dz * mx / d] : [tx, tz]; };
   if (m.leap) { if (m.leap.phase === 'crouch') { const [tx, tz] = aim(), sv = Mx.mechLeapSolve(zw, m, tx, tz); if (sv.ok) { m.leap.tgt = { x: tx, z: tz }; m.leap.d = sv.d; m.leap.rho = sv.rho; m.leap.v0S = sv.v0; m.leap.tgtY = sv.tgtY; } } return true; }
   const d = Math.hypot(F[ob] / MS - m.hull.pos.x, F[ob + 2] / MS - m.hull.pos.z) * MS;
@@ -725,6 +725,7 @@ function zCrawlEnd(m) { const c = m._crawl; if (!c) return; for (const n in c.ke
 function zCrawl(g, e, m) {
   const s = g.s, o = op(g); if (!o) return; let c = m._crawl;
   if (m.right) { if (c) { c.mode = 'getting up'; c.tried = 1; } return; }
+  if (c && e.noRise) c.wantUp = 0; /* too hurt to stand (zAfter): it does not try */
   if (c && c.tried) { c.tried = 0; c.waitT = ZD.retry; } if (c && c.waitT > 0) c.waitT -= 1 / 120 * MSUB; if (!c || !c.wantUp || c.waitT > 0 || m.gasJ < ZD.gasTry) m.state._downT2 = 0; else c.wantUp = 0; /* it chooses when to try to get up: when walking is the faster way it knows (ZD.walkV against ZD.crawlV, both measured on the bench), or when its crawl has gone too slow; never sooner than ZD.retry s after a failed try, and only with a well charged store (ZD.gasTry J) */ /* coldsnap's self-righting has the body: jets roll it upright and the legs tuck under */
   if (!c) { c = m._crawl = { keep: {}, ph: 'L', t: 0, fr: m.links[19].friction }; c.wantUp = ZD.walkV > ZD.crawlV ? 1 : 0; c.back = ZC.back === 1 ? 'crab' : ZC.back === 2 && zJit(s, 977 + (e.falls | 0))[0] > 1 ? 'crab' : 'roll'; /* on its back: roll over or crab walk; ZC.back 2 lets each fall choose */
     for (const n of ['LarmSwing', 'RarmSwing', 'Lelbow', 'Relbow', 'LarmAb', 'RarmAb']) { const j = zJ(m, n); if (!j) continue; c.keep[n] = { tauMax: j.tauMax, kp: j.kp, kd: j.kd, lo: j.lo, hi: j.hi }; const sh = n.indexOf('arm') > 0, T = sh ? ZC.sh : ZC.el; j.tauMax = T; j.kp = T * ZC.kpS / 0.3; j.kd = j.kp * ZC.kdS; if (sh && n.indexOf('Swing') > 0) { j.lo = ZC.lo; j.hi = ZC.hi; } }
@@ -852,6 +853,7 @@ function zPre(g, e, mech) {
     } else { Mx.mechCommand(mech, { travel: 0, lateral: 0 }); if (a && a.until == null) e.act = null; }
   } else if (a && a.until == null) e.act = null;
   if (fallen && e.st !== ST.DOWN && s.yard && !ZD.noCrawl) zCrawl(g, e, mech); else if (mech._crawl) zCrawlEnd(mech);
+  if (e.noRise && mech.state) { mech.state._downT2 = 0; if (mech.right) { mech.right = null; for (const th of mech.thrusters) th.cmd = 0; } } /* too hurt to stand: its jets do not right it */
   if (s.yard && e.st !== ST.DOWN) { zReach(g, e, mech); zLean(g, e, mech); } if (e.st === ST.DOWN && mech.hold) mech.hold = {}; /* ended, its hands let go */
   e.run = (e.run | 0) + 1;
   if (mech.elbows && !mech._crawl) for (const sd in mech.elbows) mech.elbows[sd].target = ZD.elbowT; /* its elbows held a little bent, forearms forward: a held pose, not a played motion */
@@ -1022,7 +1024,8 @@ function zRound(g, e, cr, pe, x, y, z) {
     // what that did there
     cr.mus = cr.mus || {}; cr.broken = cr.broken || {}; const S = b.nm[0] === 'L' || b.nm[0] === 'R' ? b.nm[0] : '', words = [];
     const cut = Math.min(0.9, 2 * rw * (len.flesh + len.brain) * (ZBONE[seg] ? sinA : 1) / (4 * (seg === 'foot' ? H.h[0] * H.h[1] : H.h[0] * H.h[2]))); // the share of the part's muscle the wound channel severs
-    cr.mus[b.nm] = (cr.mus[b.nm] == null ? 1 : cr.mus[b.nm]) * (1 - cut);
+    const dE = 0.5 * R.m * (vin * vin - v * v), cutE = ZE[seg] ? Math.min(0.9, dE / ZE[seg]) : 0; /* the energy the round left in this part tears the flesh round its channel too (version 70) */
+    cr.mus[b.nm] = (cr.mus[b.nm] == null ? 1 : cr.mus[b.nm]) * (1 - cut) * (1 - cutE);
     const kinds = ZMUS[seg] ? ZMUS[seg].map((k) => S + k) : seg === 'chest' ? ['waist', 'neck', (H.p[0] + H.q[0] * H.t0 > 0 ? 'L' : 'R') + 'shF', (H.p[0] + H.q[0] * H.t0 > 0 ? 'L' : 'R') + 'shA'] : seg === 'pelvis' ? ['waist', (H.p[0] + H.q[0] * H.t0 > 0 ? 'L' : 'R') + 'hipF', (H.p[0] + H.q[0] * H.t0 > 0 ? 'L' : 'R') + 'hipA'] : ['neck'];
     for (const j of new Set(kinds.map((k) => cr.J[k]))) { if (j && !j.torn) j.jHealth = Math.max(0.001, j.jHealth * (1 - cut)); }
     words.push(Math.round((len.flesh + len.brain) * 100) + ' cm of ' + (len.brain > 0 ? 'skull and brain' : 'flesh'));
@@ -1178,6 +1181,12 @@ function zPush(cr, b, px_, py_, pz_, dv, m) {
 // muscle cut in a part takes the same share of strength from the joints that part works; a cut nerve silences its joint one way; a broken bone leaves
 // the joints it levers with 8% of their strength (my guess at what the flesh round a broken bone still carries); every wound lowers the load its joints
 // take before they tear, and a joint that tears lets its limb go as a loose body. A destroyed brain or a cut spine leaves the joints it drove limp.
+// WOUNDS ADD UP (version 70). Besides the flesh its channel cuts, a round tears the flesh round the channel in proportion to the energy it leaves in
+// the part: ZE joules leave a part with none of its muscle working. The trunk carries the body's weight over the legs, so the muscle left in chest and
+// belly scales the hips, knees and waist; with too little left in the trunk or in a leg, it cannot stand and is not stood up. All ZE numbers and both
+// thresholds are my guesses, set so three or four .45 rounds to the body put it down.
+const ZE = { chest: 1200, pelvis: 1200, thigh: 900, shank: 900, uarm: 900, farm: 900, foot: 900 }, ZDOWN = { trunk: 0.35, leg: 0.3 };
+function zTrunk(cr) { const M = cr.mus || {}; return (M.chest == null ? 1 : M.chest) * (M.pelvis == null ? 1 : M.pelvis); }
 const ZML = ['pelvis', 'thigh', 'thigh', 'thigh', 'shank', 'shank', 'foot']; // pelvis, then each leg's yaw block, hip block, thigh, shin, ankle block, foot
 const ZLEG = ['LhipYaw', 'LhipRoll', 'LhipPitch', 'Lknee', 'LanklePitch', 'LankleRoll', 'RhipYaw', 'RhipRoll', 'RhipPitch', 'Rknee', 'RanklePitch', 'RankleRoll'];
 const ZJA = { knee: 'knee', hipF: 'hipPitch', hipA: 'hipRoll', hipY: 'hipYaw', ankle: 'anklePitch', ankR: 'ankleRoll', elbow: 'elbow', shF: 'armSwing', shA: 'armSwing', wrist: 'elbow' }; // a shoulder and an elbow; no wrist, its hand is the end of its forearm
@@ -1194,6 +1203,7 @@ function zMechMul(cr) { // each joint's strength each way: nerves, then the musc
     set('hipYaw', ['thigh']); set('hipRoll', ['thigh']); set('hipPitch', ['thigh']); set('knee', ['thigh', 'shank']); set('anklePitch', ['shank']); set('ankleRoll', ['shank']); set('armSwing', ['uarm']); if (cr.J[S + 'elbow'] && cr.J[S + 'elbow'].name) set('elbow', ['uarm']);
   }
   const wj = cr.J.waist, k = m('chest') * m('pelvis'); wj.hP *= k; wj.hN *= k;
+  for (const S of ['L', 'R']) for (const n of ['hipPitch', 'knee']) { const j = cr.J[S + n]; j.hP *= k; j.hN *= k; } /* the trunk carries its weight over the legs */
   for (const j of cr.joints) if (j.dead) { j.hP = 0; j.hN = 0; }
 }
 function zAfter(g, e, mech, cr) { // after any wound: strengths, its health readout, and whether its legs can stand it up again
@@ -1202,7 +1212,7 @@ function zAfter(g, e, mech, cr) { // after any wound: strengths, its health read
   for (const S of ['L', 'R']) { if (cr.J[S + 'armSwing'].torn || (cr.J[S + 'elbow'] && cr.J[S + 'elbow'].torn)) h[S + 'arm'] = 0; if (ZLEG.some((n) => n[0] === S && cr.J[n].torn)) h[S + 'leg'] = 0; }
   if (e.st === ST.DOWN && e.cause === 'head') h.head = 0;
   mech.hp = h; e.zwear = 600 - Object.values(h).reduce((p, v) => p + v, 0);
-  const B = cr.broken; e.noRise = e.noRise || (cr.spine ? 'its spine is cut' : B.Lthigh || B.Rthigh ? 'a thigh bone is broken' : B.Lshank || B.Rshank ? 'a shin bone is broken' : mechLegTorn(mech) ? 'a leg is torn off' : null);
+  const B = cr.broken; e.noRise = e.noRise || (cr.spine ? 'its spine is cut' : B.Lthigh || B.Rthigh ? 'a thigh bone is broken' : B.Lshank || B.Rshank ? 'a shin bone is broken' : mechLegTorn(mech) ? 'a leg is torn off' : zTrunk(cr) < ZDOWN.trunk ? 'its body is too torn to carry it' : ['L', 'R'].some((S) => (cr.mus[S + 'thigh'] == null ? 1 : cr.mus[S + 'thigh']) * (cr.mus[S + 'shank'] == null ? 1 : cr.mus[S + 'shank']) < ZDOWN.leg) ? 'a leg is too torn to stand on' : null);
   e.tornN = mech.joints.filter((j) => j.torn).length;
 }
 // a round or a swing that strikes it (version 15's rule): the blow lands on the struck link and its joints carry it or not. A hard blow on the
