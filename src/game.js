@@ -981,6 +981,7 @@ function zHealth(cr) { // each part's health, 0 to 100, read off what has really
   const M = cr.mus || {}, B = cr.broken || {}, limb = (S, segs) => segs.some((q) => B[S + q] || cr.lost[S + q]) ? 0 : Math.round(100 * segs.reduce((a, q) => a * (M[S + q] == null ? 1 : M[S + q]), 1));
   return { head: cr.brain ? 0 : Math.round(100 * (M.head == null ? 1 : M.head)), torso: cr.spine ? 0 : Math.round(100 * (M.chest == null ? 1 : M.chest) * (M.pelvis == null ? 1 : M.pelvis)), Larm: limb('L', ['uarm', 'farm', 'hand']), Rarm: limb('R', ['uarm', 'farm', 'hand']), Lleg: limb('L', ['thigh', 'shank', 'foot']), Rleg: limb('R', ['thigh', 'shank', 'foot']) };
 }
+function fxPush(g, f) { if (g.fx && g.fx.length < 300) g.fx.push(f); } // what the page draws for a hit (blood, dust, sparks). Only the live game has g.fx; it never touches the simulation
 function zRound(g, e, cr, pe, x, y, z) {
   const s = g.s, w = g.w, R = RND[pe.wid], d = pe.dir, A0 = Math.PI * R.d * R.d / 4, AB = R.db ? Math.PI * R.db * R.db / 4 : A0, rw = R.wr * R.d / 2; let A = A0;
   pe.zdone = 1; zWake(g);
@@ -1001,6 +1002,7 @@ function zRound(g, e, cr, pe, x, y, z) {
   mscale(1);
   for (const H of hits) {
     if (stopped || glanced) break; const b = H.b, seg = b.seg, vin = v, side = b.nm[0] === 'L' ? 'left ' : b.nm[0] === 'R' ? 'right ' : '';
+    fxPush(g, { k: 'zin', p: [ox + d[0] * H.t0, oy + d[1] * H.t0, oz + d[2] * H.t0], d: [d[0], d[1], d[2]], v: vin, m: R.m, seg });
     const at = (t) => [H.p[0] + H.q[0] * t, H.p[1] + H.q[1] * t, H.p[2] + H.q[2] * t];
     // a round meeting the skull at a shallow angle, without the speed across the bone to break in, glances off
     if (seg === 'head') { const c = at(H.t0 + 0.001), cs = Math.abs(H.q[H.ax]); if (zMat('head', c[0], c[1], c[2], H.h[0], H.h[1], H.h[2]) === 'bone' && cs < 0.5 && 0.5 * R.m * v * v * cs * cs < MAT.bone.s * A * 0.006) {
@@ -1014,6 +1016,7 @@ function zRound(g, e, cr, pe, x, y, z) {
     for (; t < H.t1; t += 0.001) { const c = at(t + 0.0005), mk = zMat(seg, c[0], c[1], c[2], H.h[0], H.h[1], H.h[2]); let M; M = mk === 'spine' ? MAT.bone : MAT[mk]; A = M === MAT.bone ? AB : A0; const a = M.rho * R.cd * A / (2 * R.m), bb = M.s * A / R.m, v2 = (v * v + bb / a) * Math.exp(-2 * a * 0.001) - bb / a, e0 = 0.5 * R.m * v * v;
       len[mk] += 0.001; depth += 0.001; if (mk === 'flesh' && NERVE[seg]) { const q = zNerve(cr, b, c, rw); if (q) nw.push(q); } if (v2 <= 0) { if (mk === 'bone') eb += e0; if (mk === 'spine') es += e0; v = 0; stopped = true; break; } const nv = Math.sqrt(v2), de = e0 - 0.5 * R.m * nv * nv; if (mk === 'bone') eb += de; if (mk === 'spine') es += de; v = nv; }
     last = t;
+    if (!stopped) fxPush(g, { k: 'zout', p: [ox + d[0] * H.t1, oy + d[1] * H.t1, oz + d[2] * H.t1], d: [d[0], d[1], d[2]], v, m: R.m, seg });
     zPush(cr, b, ox + d[0] * H.t0, oy + d[1] * H.t0, oz + d[2] * H.t0, [d[0] * (vin - v), d[1] * (vin - v), d[2] * (vin - v)], R.m); // the part takes exactly the momentum the round lost in it
     // what that did there
     cr.mus = cr.mus || {}; cr.broken = cr.broken || {}; const S = b.nm[0] === 'L' || b.nm[0] === 'R' ? b.nm[0] : '', words = [];
@@ -2357,6 +2360,7 @@ function tick(g) {
   const EV = w.EV;
   for (let k = 0; k < w.nev; k++) {
     const a = EV[k * 6], b = EV[k * 6 + 1], imp = EV[k * 6 + 2];
+    if (g.fx) { const ea = entOfBody(g, a), eb = entOfBody(g, b), pr = ea && ea.t === 'proj' && ea.wid && RND[ea.wid] ? ea : eb && eb.t === 'proj' && eb.wid && RND[eb.wid] ? eb : null, ot = pr === ea ? eb : ea, ob = pr === ea ? b : a; if (pr && (!ot || (ot.t !== 'zdead' && ot !== op(g))) && (pr.fxn | 0) < 2) { pr.fxn = (pr.fxn | 0) + 1; const pb = pr.b * S; fxPush(g, { k: 'hit', p: [EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5]], d: [F[pb + O.VX], F[pb + O.VY], F[pb + O.VZ]], ground: I[ob * NI + IO.KD] === K.GROUND, metal: !!(ot && (ot.t === 'car' || ot.t === 'cont' || ot.t === 'locker')) }); } } /* a round striking anything but the dead or him: for the page's dust and sparks */
     { const ea = entOfBody(g, a), eb = entOfBody(g, b); if (ea && eb) { if (ea.t === 'glass' && eb.t === 'proj' && eb.wid && RND[eb.wid]) glassRound(g, a, eb); else if (eb.t === 'glass' && ea.t === 'proj' && ea.wid && RND[ea.wid]) glassRound(g, b, ea); } }
     { const ea = entOfBody(g, a), eb = entOfBody(g, b), za = ea && ea.t === 'zdead', zb = eb && eb.t === 'zdead', pt = za ? eb : zb ? ea : null; if (pt && pt.wid && !pt.zdone && ((pt.t === 'proj' && ((WPN[pt.wid] && WPN[pt.wid].c === 'gun') || pt.wid === 'frag')) || BLOW[pt.wid])) zStruck(g, za ? ea : eb, za ? a : b, imp, EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5], za ? b : a); } // a blow or a thrown thing is worked out however lightly it lands
     if (imp < 1.5) continue;

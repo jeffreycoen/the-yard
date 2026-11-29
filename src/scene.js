@@ -333,7 +333,7 @@ function drawBody(g, w, b, t, opt) {
   if (kind === K.MECH || kind === K.MLINK || kind === K.MFOOT) { // the Walker: every part drawn is one of its real links
     const i = e ? e.parts.indexOf(b) : -1, dead = e && e.st === ST.DOWN, hot = e && e.st === ST.ALERT; tint = dead ? 0.45 : 1;
     if (e && e.t === 'zdead') { // the yard's dead, drawn as a dead person on the real links of coldsnap's machine; every piece sits inside its own link's box, so what is seen is what is struck
-      const LK = zLook(((g.s.seed | 0) + Math.imul(e.id + 1, 0x9e3779b1)) | 0), /* each zombie its own look */ li2 = i > 6 && i < 13 ? i - 6 : i, left = i >= 1 && i <= 6, SK = LK.SK, SKD = LK.SKD, LV = [0.36, 0.27, 0.34], VN = [0.27, 0.30, 0.38], BR = [0.28, 0.04, 0.03], BRF = [0.45, 0.06, 0.05], SH = LK.SH, CT = LK.CT, CTD = LK.CTD, TR = LK.TR, TRD = LK.TRD, BN = [0.72, 0.68, 0.58], HR = LK.HR, PK = [0.24, 0.27, 0.20], DK = [0.04, 0.03, 0.03], TH = [0.62, 0.57, 0.42]; tint = dead ? 0.6 : 1;
+      const LK = zLook(((g.s.seed | 0) + Math.imul(e.id + 1, 0x9e3779b1)) | 0), /* each zombie its own look */ li2 = i > 6 && i < 13 ? i - 6 : i, left = i >= 1 && i <= 6, SK = LK.SK, SKD = LK.SKD, LV = [0.36, 0.27, 0.34], VN = [0.27, 0.30, 0.38], BR = [0.12, 0.22, 0.04], BRF = [0.30, 0.50, 0.08], SH = LK.SH, CT = LK.CT, CTD = LK.CTD, TR = LK.TR, TRD = LK.TRD, BN = [0.72, 0.68, 0.58], HR = LK.HR, PK = [0.24, 0.27, 0.20], DK = [0.04, 0.03, 0.03], TH = [0.62, 0.57, 0.42]; tint = dead ? 0.6 : 1;
       if (i === 0) { // hips: trousers, a belt with its buckle, the shirt tail hanging out behind, a dark stain
         part(0, -hy * 0.05, 0, hx * 0.92, hy * 0.95, hz * 0.88, SOFT, TR, MAT.CLOTH); part(0, hy * 0.72, 0, hx * 0.96, hy * 0.14, hz * 0.92, SOFT, [0.11, 0.09, 0.07], MAT.GEAR); part(0, hy * 0.72, hz * 0.93, hx * 0.14, hy * 0.11, hz * 0.04, BOXS, [0.45, 0.42, 0.35], MAT.GEAR);
         part(0, hy * 0.35, -hz * 0.9, hx * 0.8, hy * 0.35, hz * 0.06, SOFT, SH, MAT.CLOTH); part(0, -hy * 0.1, hz * 0.88, hx * 0.06, hy * 0.6, hz * 0.04, BOXS, TRD, MAT.CLOTH); part(hx * 0.35, -hy * 0.15, hz * 0.89, hx * 0.3, hy * 0.45, 0.01, BOXS, BR, MAT.SKIN); }
@@ -496,6 +496,14 @@ const flashes = [];
 function spawn(x, y, z, vx, vy, vz, life, size, r, g, b, a, add, grav, grow) { if (parts.length < 1800) parts.push({ x, y, z, vx, vy, vz, life, t: 0, size, r, g, b, a, add: !!add, grav: grav || 0, grow: grow || 0 }); }
 function fxPuff(x, y, z, n, sc, r, g, b) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = (0.4 + Math.random() * 1.4) * sc; spawn(x, y + 0.05, z, Math.cos(a) * v, 0.4 + Math.random() * 1.2 * sc, Math.sin(a) * v, 0.5 + Math.random() * 0.5, 0.25 * sc + Math.random() * 0.2, r || 0.9, g || 0.94, b || 1, 0.5, false, -1.5, 0.8); } }
 function fxSpark(x, y, z, n, r, g, b) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 5; spawn(x, y, z, Math.cos(a) * v, 1 + Math.random() * 4, Math.sin(a) * v, 0.25 + Math.random() * 0.35, 0.09, r, g, b, 1, true, -12, 0); } }
+// GREEN BLOOD (drawn only; the simulation never sees it). Each drop is thrown from the wound and flies under real gravity (9.8 m/s/s) with a little air drag;
+// where one lands on the ground it leaves a stain. Out of an exit wound the spray goes on along the round's line; at an entry it is a smaller splash back
+// toward the shooter. How many drops and how fast scale with the energy the round lost in the part. Colours and counts are my choices.
+const ZBLOOD = [0.24, 0.42, 0.07];
+function fxBlood(x, y, z, dx, dy, dz, n, sp, SC, back) {
+  for (let i = 0; i < n; i++) { const s = sp * (0.3 + Math.random() * 0.9), j = back ? 0.9 : 0.45, ex = dx + (Math.random() - 0.5) * 2 * j, ey = dy + (Math.random() - 0.3) * 2 * j, ez = dz + (Math.random() - 0.5) * 2 * j, l = Math.hypot(ex, ey, ez) || 1, k = Math.random() * 0.35;
+    if (parts.length < 1800) parts.push({ x, y, z, vx: ex / l * s, vy: ey / l * s, vz: ez / l * s, life: 2.5, t: 0, size: 0.035 + Math.random() * 0.05, r: ZBLOOD[0] * (0.8 + k), g: ZBLOOD[1] * (0.8 + k), b: ZBLOOD[2], a: 0.95, add: false, grav: -9.8, grow: 0, drop: 1, stain: SC || null }); }
+}
 function fxBlast(x, z, r, SC) {
   for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, v = Math.random() * r * 1.6, up = 1 + Math.random() * 5; spawn(x, 0.4, z, Math.cos(a) * v, up, Math.sin(a) * v, 0.3 + Math.random() * 0.4, 0.5 + Math.random() * 0.7, 1, 0.45 + Math.random() * 0.3, 0.1, 0.35, true, -2, 1.3); }
   for (let i = 0; i < 34; i++) { const a = Math.random() * 6.283, v = Math.random() * r * 0.7; spawn(x, 0.6, z, Math.cos(a) * v, 1.5 + Math.random() * 2.5, Math.sin(a) * v, 1.4 + Math.random() * 1.4, 1.0 + Math.random() * 0.9, 0.16, 0.16, 0.18, 0.55, false, 0.3, 1.2); }
@@ -511,7 +519,7 @@ const SNOW = { t: 0, x: 0, z: 0 };
 function updateParticles(dt, cam) {
   let n = 0; const B = P.buf;
   // pass 0: alpha-blended (snow, smoke, puffs); pass 1: additive
-  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; if (p.t >= p.life) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < 0.03) { p.y = 0.03; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; } if (!p.add) { p.vx *= 1 - 2.5 * dt; p.vz *= 1 - 2.5 * dt; } }
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; if (p.t >= p.life) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.drop) { const dr = 1 - 0.4 * dt; p.vx *= dr; p.vy *= dr; p.vz *= dr; if (p.y < 0.03) { if (p.stain) { const S2 = p.stain.splat || (p.stain.splat = []); S2.push([p.x, p.z, p.size * (1.2 + Math.random() * 1.6), p.r, p.g, p.b]); if (S2.length > 600) S2.shift(); } parts[i] = parts[parts.length - 1]; parts.pop(); } continue; } if (p.y < 0.03) { p.y = 0.03; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; } if (!p.add) { p.vx *= 1 - 2.5 * dt; p.vz *= 1 - 2.5 * dt; } }
   const put = (x, y, z, r, g, b, a, sz) => { if (n >= PN) return; const k = n * 8; B[k] = x; B[k + 1] = y; B[k + 2] = z; B[k + 3] = r; B[k + 4] = g; B[k + 5] = b; B[k + 6] = a; B[k + 7] = sz; n++; };
   // falling snow, wrapped in a box around the view
   const R = Math.min(34, cam.zoom * 1.6 + 6), now = performance.now() * 0.001;
@@ -522,7 +530,8 @@ function updateParticles(dt, cam) {
     let z = (f[2] * 2 * R + SNOW.z - cam.tz) % (2 * R); if (z < 0) z += 2 * R;
     put(cam.tx + x - R, y, cam.tz + z - R, 0.92, 0.96, 1, 0.55, 0.07 * f[3]);
   }
-  for (const p of parts) if (!p.add) { const k = p.t / p.life; put(p.x, p.y, p.z, p.r, p.g, p.b, p.a * (1 - k) * Math.min(1, k * 8), p.size * (1 + p.grow * k)); }
+  for (const p of parts) if (!p.add && p.drop) put(p.x, p.y, p.z, p.r, p.g, p.b, p.a, p.size);
+  for (const p of parts) if (!p.add && !p.drop) { const k = p.t / p.life; put(p.x, p.y, p.z, p.r, p.g, p.b, p.a * (1 - k) * Math.min(1, k * 8), p.size * (1 + p.grow * k)); }
   P.nAlpha = n;
   for (const p of parts) if (p.add) { const k = p.t / p.life; put(p.x, p.y, p.z, p.r, p.g, p.b, p.a * (1 - k * k), p.size * (1 + p.grow * k)); }
   P.n = n;
@@ -564,5 +573,5 @@ function ghosts(R, g, gw, list, color, t) {
   for (const b of list) { if (!(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue; setBody(gw.F, null, 1, b, true); drawBody(g, gw, b, t, null); }
   R.nGhost = R.n - R.ghostStart; ghost = null;
 }
-G.scene = { setGun, build, fill, ghosts, updateParticles, fxPuff, fxSpark, fxBlast, fxMuzzle, spawn, flashes };
+G.scene = { setGun, build, fill, ghosts, updateParticles, fxPuff, fxSpark, fxBlast, fxBlood, fxMuzzle, spawn, flashes };
 })(typeof globalThis !== 'undefined' ? (globalThis.G = globalThis.G || {}) : this);

@@ -87,12 +87,26 @@ function defaultZoom() { return A.cam.h > A.cam.w ? 12.5 : 10.5; }
 function startGame(seed, log, brief) {
   A.g = Gm.newGame(seed, { yard: 1 }); A.focus = null; A.fq = []; A.slow = false; A.faceD = null; A.aimD = null; A.fire = 0; A.play = false; A.pend = []; A.pauseN = A.g.s.pauseN | 0; A.prev = null; chainClear(); A.run = null; clearAim(); A.replay = null;
   for (const c of log) { if (!Gm.cmd(A.g, c)) break; Gm.runToRest(A.g); }
-  A.sc = SCN.build(A.g); A.entSeen = A.g.s.ents.length; A.trails.length = 0;
+  A.g.fx = []; /* from here on the game reports its hits for drawing */ A.sc = SCN.build(A.g); A.entSeen = A.g.s.ents.length; A.trails.length = 0;
   A.prevF = new Float64Array(A.g.w.F.length); A.prevF.set(A.g.w.F);
   const p = opPos(); A.cam.tx = p[0]; A.cam.tz = p[1] + 5; A.cam.zoom = defaultZoom(); A.cam.yaw = Math.PI; A.cam.update(); A.cam.clamp();
   A.lastRadio = A.g.s.radio.length; A.verb = 0; A.follow = true; A.routes = {}; A.bubbles = []; A.barkSeen = A.g.s.barkN; A.part = 0; A.nOut = -1; A.lastHp = undefined;
   if (brief) showBrief(); else hideModal();
   refreshHUD(); save();
+}
+// HITS MADE VISIBLE: a round into one of the dead throws green blood from where it went in (a splash back toward the shooter) and, if it came out, a
+// spray on along its line from the exit; the drops fly and land as SCN.fxBlood works out. A round into the ground kicks up dust and leaves a hole; into
+// metal it throws sparks; into anything else, dust. Drawn only.
+function fxDrain(g) {
+  if (!g.fx || !g.fx.length) return;
+  for (const f of g.fx) { const p = f.p, d = f.d, E = 0.5 * (f.m || 0.003) * (f.v || 0) * (f.v || 0);
+    if (f.k === 'zin') { SCN.fxBlood(p[0], p[1], p[2], -d[0], -d[1] + 0.3, -d[2], Math.min(14, 3 + Math.round(E / 60)), 1.2 + Math.min(2.5, E / 400), A.sc, true); }
+    else if (f.k === 'zout') { SCN.fxBlood(p[0], p[1], p[2], d[0], d[1] + 0.15, d[2], Math.min(40, 8 + Math.round(f.v / 12)), Math.min(14, 2.5 + f.v * 0.025), A.sc, false); SCN.fxPuff(p[0], p[1] - 0.05, p[2], 2, 0.35, 0.3, 0.5, 0.12); }
+    else if (f.k === 'hit') { const l = Math.hypot(d[0], d[1], d[2]) || 1;
+      if (f.ground) { SCN.fxPuff(p[0], 0.02, p[2], 4, 0.45, 0.82, 0.86, 0.9); (A.sc.marks || (A.sc.marks = [])).push([p[0], p[2], 0.035]); if (A.sc.marks.length > 200) A.sc.marks.shift(); }
+      else if (f.metal) SCN.fxSpark(p[0] - d[0] / l * 0.02, p[1], p[2] - d[2] / l * 0.02, 10, 1, 0.8, 0.4);
+      else { SCN.fxPuff(p[0], p[1] - 0.1, p[2], 3, 0.4, 0.7, 0.68, 0.62); SCN.fxSpark(p[0], p[1], p[2], 3, 0.9, 0.85, 0.7); } } }
+  g.fx.length = 0;
 }
 function save() { try { localStorage.setItem('silentthaw.save', JSON.stringify({ v: 2, seed: A.g.s.seed, log: A.g.s.log })); } catch (e) { /* ignore */ } }
 function resize() {
@@ -719,7 +733,7 @@ function showOver() {
   m.querySelector('#rp').onclick = () => { startReplay(s.seed, s.log.slice(), Gm.hashGame(A.g)); };
 }
 function startReplay(seed, log, want) {
-  hideModal(); clearAim(); A.g = Gm.newGame(seed, { yard: 1 }); A.sc = SCN.build(A.g); A.entSeen = A.g.s.ents.length; A.prevF.set(A.g.w.F); A.replay = { log, i: 0, want, t: 0 }; A.lastRadio = A.g.s.radio.length; A.routes = {}; A.bubbles = []; A.barkSeen = 0; A.nOut = -1; refreshHUD();
+  hideModal(); clearAim(); A.g = Gm.newGame(seed, { yard: 1 }); A.g.fx = []; A.sc = SCN.build(A.g); A.entSeen = A.g.s.ents.length; A.prevF.set(A.g.w.F); A.replay = { log, i: 0, want, t: 0 }; A.lastRadio = A.g.s.radio.length; A.routes = {}; A.bubbles = []; A.barkSeen = 0; A.nOut = -1; refreshHUD();
 }
 function showMenu() {
   const m = modal('<h2>Menu</h2><button class="opt" id="mb">How to play</button><button class="opt" id="mr">Restart this map</button><button class="opt" id="mn">New mission (new map)</button><button class="opt" id="ms">Sound: ' + (AU.on ? 'on' : 'off') + '</button><button class="opt" id="mj">Rocket flames: ' + (A.jets ? 'shown' : 'hidden') + '</button><button class="opt" id="mf">Fog of war: ' + (A.fog ? 'on' : 'off') + '</button><button class="opt" id="mm">Music: ' + (AU.music ? 'on' : 'off') + '</button>' +
@@ -848,6 +862,9 @@ function draw(alpha, t, dt) {
   const Y = 0.035;
   // scorch marks
   for (const sc of A.sc.scorch) ov.disc(sc[0], sc[1], sc[2], Y - 0.005, [0.03, 0.03, 0.04, 0.75], 24, [0.03, 0.03, 0.04, 0]);
+  fxDrain(g); /* blood and impacts the game reported since the last frame */
+  for (const m of A.sc.marks || []) ov.disc(m[0], m[1], m[2], Y - 0.004, [0.05, 0.05, 0.06, 0.8], 8, [0.05, 0.05, 0.06, 0.3]); /* where rounds went into the ground */
+  for (const b of A.sc.splat || []) ov.disc(b[0], b[1], b[2], Y - 0.003, [b[3] * 0.7, b[4] * 0.7, b[5] * 0.7, 0.85], 8, [b[3] * 0.6, b[4] * 0.6, b[5] * 0.6, 0.35]); /* green blood where its drops landed */
   // landing zones
   if (A.aim && aimPart()) { const pg = PG(), o2 = Gm.op(pg), tg = Gm.aimEnt(pg, pg.w.F[o2.b * S] + A.aim[0] / Gm.Q, pg.w.F[o2.b * S + 2] + A.aim[1] / Gm.Q, 1.0), te = tg && g.s.ents[tg.id]; // a ring round the part that is called
     if (te && te.rig) { const pb = Gm.partBody(g, te, aimPart()), k = 0.75 + 0.25 * Math.sin(t / 160); ov.ring(F[pb * S], F[pb * S + 2], 0.24, F[pb * S + 1], [1, 0.85, 0.2, k], 16, px(2.5)); ov.ring(F[pb * S], F[pb * S + 2], 0.34, F[pb * S + 1], [1, 0.85, 0.2, 0.35 * k], 16, px(1.5)); } }
