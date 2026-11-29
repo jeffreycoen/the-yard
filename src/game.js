@@ -543,17 +543,19 @@ function mechContacts(g, cw, mech) {
     w.nc = 0;
   };
   const L = mech.links, nL = L.length;
+  /* the world's bodies that could touch a link at all, found once for this step (version 71: the same checks, in the same order, as before; only done once instead of once per link) */
+  let ux0 = 1e9, uy0 = 1e9, uz0 = 1e9, ux1 = -1e9, uy1 = -1e9, uz1 = -1e9; for (let a = 0; a < nL; a++) { const k = L[a].si * 6; if (AB[k] < ux0) ux0 = AB[k]; if (AB[k + 1] < uy0) uy0 = AB[k + 1]; if (AB[k + 2] < uz0) uz0 = AB[k + 2]; if (AB[k + 3] > ux1) ux1 = AB[k + 3]; if (AB[k + 4] > uy1) uy1 = AB[k + 4]; if (AB[k + 5] > uz1) uz1 = AB[k + 5]; }
+  const cand = []; for (let j = 0; j < w.n; j++) { const fl = I[j * NI + IO.FL]; if (!(fl & FL.F_ACTIVE) || (fl & (FL.F_GHOST | FL.F_BULLET))) continue; const kd = I[j * NI + IO.KD]; if (kd === K.GROUND || kd === K.MECH || kd === K.MLINK || kd === K.MFOOT) continue; const kb = j * 6; if (ux0 > AB[kb + 3] || AB[kb] > ux1 || uy0 > AB[kb + 4] || AB[kb + 1] > uy1 || uz0 > AB[kb + 5] || AB[kb + 2] > uz1) continue; cand.push(j); }
   for (let a = 0; a < nL; a++) {
     const la = L[a], si = la.si, k = si * 6;
     const moving = la.v.x * la.v.x + la.v.y * la.v.y + la.v.z * la.v.z > 0.0025;
     for (let b = a + 1; b < nL; b++) { // links not joined through a hinge chain may touch (foot against foot)
-      const lb = L[b], key = la.id < lb.id ? la.id * 100000 + lb.id : lb.id * 100000 + la.id; if (pairs.has(key)) continue;
-      const kb = lb.si * 6; if (AB[k] > AB[kb + 3] || AB[kb] > AB[k + 3] || AB[k + 1] > AB[kb + 4] || AB[kb + 1] > AB[k + 4] || AB[k + 2] > AB[kb + 5] || AB[kb + 2] > AB[k + 5]) continue;
+      const lb = L[b], kb = lb.si * 6; if (AB[k] > AB[kb + 3] || AB[kb] > AB[k + 3] || AB[k + 1] > AB[kb + 4] || AB[kb + 1] > AB[k + 4] || AB[k + 2] > AB[kb + 5] || AB[kb + 2] > AB[k + 5]) continue; /* boxes apart first: cheaper than the lookup below, and the same pairs pass both */
+      const key = la.id < lb.id ? la.id * 100000 + lb.id : lb.id * 100000 + la.id; if (pairs.has(key)) continue;
       const lo = si < lb.si ? si : lb.si, hi = si < lb.si ? lb.si : si; w.nc = 0; w.collide(lo, hi); emit(la, lb, null, lo, hi);
     }
-    for (let j = 0; j < w.n; j++) {
-      const fl = I[j * NI + IO.FL]; if (!(fl & FL.F_ACTIVE) || (fl & (FL.F_GHOST | FL.F_BULLET))) continue;
-      const kd = I[j * NI + IO.KD]; if (kd === K.GROUND || kd === K.MECH || kd === K.MLINK || kd === K.MFOOT) continue;
+    for (let ci = 0; ci < cand.length; ci++) {
+      const j = cand[ci], fl = I[j * NI + IO.FL];
       const kb = j * 6; if (AB[k] > AB[kb + 3] || AB[kb] > AB[k + 3] || AB[k + 1] > AB[kb + 4] || AB[kb + 1] > AB[k + 4] || AB[k + 2] > AB[kb + 5] || AB[kb + 2] > AB[k + 5]) continue;
       if ((fl & FL.F_SLEEP) && moving) w.wakeIsland(j);
       const lo = si < j ? si : j, hi = si < j ? j : si; w.nc = 0; w.collide(lo, hi); if (w.nc > 0) emit(la, null, prox(j), lo, hi);

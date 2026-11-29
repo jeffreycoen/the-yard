@@ -769,6 +769,7 @@ function hurtShow(g) { const s = g.s, H = s.hurt; if (!H || !H.length) return; f
     if (big && h.k !== 'faster') { fx.className = ''; void fx.offsetWidth; fx.className = 'on'; try { tone(h.k === 'bite' ? 180 : 420, h.k === 'bite' ? 60 : 160, 0.35, 'sawtooth', 0.12); tone(90, 45, 0.5, 'sine', 0.2, 0.05); } catch (e) {} } } }
 function sickShow(g) { const c = $('sickc'); if (!c) return; const o = Gm.op(g); const T = o && Gm.alive(o) && o.sickT != null ? o.sickT : null; if (T == null) { c.style.display = 'none'; return; }
   c.style.display = 'block'; const mb = $('menu'); if (mb && mb.style.top) c.style.top = mb.style.top; /* level with the Menu button, between it and the map */ const t = Math.max(0, Math.ceil(T)), txt = '<small>INFECTED · TURNS IN</small>' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); if (c._t !== txt) { c.innerHTML = txt; c._t = txt; } }
+const FRAMEB = 30; // ms of game steps a frame may spend before it lets the rest go (version 71). The steps themselves are the same; only how many run per frame changes
 function frame(t) {
   requestAnimationFrame(frame);
   { const F = A.fps || (A.fps = { n: 0, t0: t }); F.n++; if (t - F.t0 >= 500) { const el = document.getElementById('fps'); if (el) el.textContent = Math.round(F.n * 1000 / (t - F.t0)) + ' fps'; F.n = 0; F.t0 = t; } } /* frames drawn per second, counted over each half second */
@@ -799,7 +800,8 @@ function frame(t) {
     if (A.freeze > 0) { A.freeze -= dt; rate = 0; } // a hard hit holds the picture for a moment
     A.acc += dt * rate;
     let n = 0; const t0 = performance.now();
-    while (A.acc >= C.DT && g.s.res && n < 40) { A.prevF.set(F); const nb = s.noise.length, nf = (s.fx || []).length; const busy = Gm.tick(g); A.acc -= C.DT; n++; fxScan(g, nb, nf); if (busy === 'wait') { const tw = performance.now(); while (g.s.res && Gm.tick(g) === 'wait' && performance.now() - tw < 45); A.acc = 0; break; } /* while it works out how to move no game time passes; the page spends up to 45 ms of each frame on that search */ if (A.freeze > 0) { A.acc = 0; break; } }
+    while (A.acc >= C.DT && g.s.res && n < 40 && performance.now() - t0 < FRAMEB) { A.prevF.set(F); const nb = s.noise.length, nf = (s.fx || []).length; const busy = Gm.tick(g); A.acc -= C.DT; n++; fxScan(g, nb, nf); if (busy === 'wait') { const tw = performance.now(); while (g.s.res && Gm.tick(g) === 'wait' && performance.now() - tw < 45); A.acc = 0; break; } /* while it works out how to move no game time passes; the page spends up to 45 ms of each frame on that search */ if (A.freeze > 0) { A.acc = 0; break; } }
+    if (A.acc >= C.DT && performance.now() - t0 >= FRAMEB) A.acc = Math.min(A.acc, C.DT); /* (version 71) fallen behind: the steps this frame had no time for are let go, so time runs slower for a while instead of the page piling up catch-up steps and freezing */
     if (s.live === 1 && (s.pauseN | 0) !== A.pauseN) { A.pauseN = s.pauseN | 0; if (A.play) { A.play = false; SFX.blip(); refreshHUD(); } } // stopped by itself: from this very step
     if (n) A.stepMs = A.stepMs * 0.9 + ((performance.now() - t0) / n) * 0.1;
     let mv = 0; for (let b = 1; b < g.w.n; b++) { const fl = I[b * NI + IO.FL]; if (!(fl & FL.F_ACTIVE) || (fl & (FL.F_STATIC | FL.F_SLEEP))) continue; const o = b * S; const v2 = F[o + O.VX] ** 2 + F[o + O.VY] ** 2 + F[o + O.VZ] ** 2; if (v2 > mv) mv = v2;
