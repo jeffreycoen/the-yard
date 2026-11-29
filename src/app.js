@@ -205,17 +205,17 @@ function twinTarget(g, dir) { // the figure nearest the aim line, within 25 degr
   for (const e of s.ents) { if (e.t !== 'zdead' || !Gm.alive(e) || e.st === ST.DOWN) continue; const dx = w.F[e.b * S] - ox, dz = w.F[e.b * S + 2] - oz, l = Math.hypot(dx, dz); if (l > 25 || l < 0.1) continue; const c = dir ? (dx * dir[0] + dz * dir[1]) / l : 1; if (c < 0.9) continue; const sc = l * (2 - c); if (sc < bs) { bs = sc; best = e; } }
   return best;
 }
-// THE CARRIED RETICLE, after coldsnap's direct control of a unit: the aim is a point held as an offset from Rook. The right stick sets its direction at once (see retStep) and it stays put when let go, so walking carries it along;
+// THE CARRIED RETICLE, after coldsnap's direct control of a unit: the aim is a point held as an offset from Rook. The right stick steers it at up to 14 m/s and it stays put when let go, so walking carries it along;
 // the mouse sets it where it points. It keeps within 25 m. Within 4 m of one of the dead it locks on, and the lock holds until the raw point moves more than 4 m off it.
-const RET = { speed: 14, r: 25, snap: 4, gun: 12, gMin: 2, gMax: 20 }; /* gun: how far ahead the stick's aim point sits; gMin..gMax: grenade range from a light to a full push (choices, not measured) */
+const RET = { speed: 14, r: 25, snap: 4 };
 function retDead(g, x, z) { const s = g.s, w = g.w; let best = null, bd = RET.snap; const tg = A.tag != null ? s.ents[A.tag] : null; if (tg && Gm.alive(tg) && tg.st !== ST.DOWN && Math.hypot(w.F[tg.b * S] - x, w.F[tg.b * S + 2] - z) < RET.snap) return tg; /* the tagged one wins */ for (const e of s.ents) { if (e.t !== 'zdead' || !Gm.alive(e) || e.st === ST.DOWN) continue; const d = Math.hypot(w.F[e.b * S] - x, w.F[e.b * S + 2] - z); if (d < bd) { bd = d; best = e; } } return best; }
 function retStep(g, dt) { // moves the reticle for this frame and works out the lock
   const w = g.w, o = Gm.op(g); if (!o) return; const ox = w.F[o.b * S], oz = w.F[o.b * S + 2], c = A.cam;
   if (!A.ret) { const t = twinTarget(g, null); A.ret = t ? [w.F[t.b * S] - ox, w.F[t.b * S + 2] - oz] : [0, 6]; }
-  if (A.aimS) { const a = c.unproject(c.w / 2, c.h / 2, 0), l = Math.hypot(A.aimS[0], A.aimS[1]) || 1, b = c.unproject(c.w / 2 + A.aimS[0] / l * 60, c.h / 2 + A.aimS[1] / l * 60, 0), wx = b[0] - a[0], wz = b[2] - a[2], wl = Math.hypot(wx, wz) || 1, gr = twinVerb(g) === VERB.GREN, d = gr ? RET.gMin + (RET.gMax - RET.gMin) * (A.aimS[2] - 0.12) / 0.88 : RET.gun; A.ret = [wx / wl * d, wz / wl * d]; A.mouseAim = null; A.stickAim = true; } /* the right stick points the way he faces, at once: a gun aims along it at the ground RET.gun ahead (the shot flies on to whatever it meets first); a grenade lands as far out as the stick is pushed. Let go and he keeps facing that way */
-  else if (A.mouseAim) { const m = c.unproject(A.mouseAim[0], A.mouseAim[1], 0); A.ret = [m[0] - ox, m[2] - oz]; A.stickAim = false; }
+  if (A.aimS) { const a = c.unproject(c.w / 2, c.h / 2, 0), l = Math.hypot(A.aimS[0], A.aimS[1]) || 1, b = c.unproject(c.w / 2 + A.aimS[0] / l * 60, c.h / 2 + A.aimS[1] / l * 60, 0), wx = b[0] - a[0], wz = b[2] - a[2], wl = Math.hypot(wx, wz) || 1, v = RET.speed * A.aimS[2] * dt; A.ret[0] += wx / wl * v; A.ret[1] += wz / wl * v; A.mouseAim = null; }
+  else if (A.mouseAim) { const m = c.unproject(A.mouseAim[0], A.mouseAim[1], 0); A.ret = [m[0] - ox, m[2] - oz]; }
   const l = Math.hypot(A.ret[0], A.ret[1]); if (l > RET.r) { A.ret[0] *= RET.r / l; A.ret[1] *= RET.r / l; }
-  if (!(A.aimS && twinVerb(g) === VERB.GREN)) for (let i = 0; i < 40; i++) { const q = c.project(ox + A.ret[0], 0, oz + A.ret[1]); if (q[0] > 24 && q[0] < c.w - 24 && q[1] > 96 && q[1] < c.h * 0.7) break; A.ret[0] *= 0.93; A.ret[1] *= 0.93; } /* and it stays on the screen, so it is always seen */
+  for (let i = 0; i < 40; i++) { const q = c.project(ox + A.ret[0], 0, oz + A.ret[1]); if (q[0] > 24 && q[0] < c.w - 24 && q[1] > 96 && q[1] < c.h * 0.7) break; A.ret[0] *= 0.93; A.ret[1] *= 0.93; } /* and it stays on the screen, so it is always seen */
   { const tg = A.tag != null ? g.s.ents[A.tag] : null; if (!tg || !Gm.alive(tg) || tg.st === ST.DOWN) { if (A.tag != null && tg && !Gm.alive(tg)) A.tag = null; A.tagHold = false; } else if (A.tagHold) { const tx = w.F[tg.b * S] - ox, tz = w.F[tg.b * S + 2] - oz; if (Math.hypot(A.ret[0] - tx, A.ret[1] - tz) > RET.snap) A.tagHold = false; else A.ret = [tx, tz]; } } /* a tag holds the aim on it while Rook moves, until the stick or mouse pulls it more than 4 m away */
   A.lock = A.tagHold && A.tag != null ? A.tag : null; /* no snap: the reticle never jumps onto a figure near it, and the shot goes to the spot under it. Only a tag (a deliberate choice) holds the aim on its figure's middle */
 }
@@ -251,8 +251,8 @@ function twinVerb(g) { const k = g.s.kit, i = A.wsel | 0; if (i === 2) { if (k.t
 function aimSpot(g, dir) {
   const o = Gm.op(g); if (!o || !Gm.gunOk(g, o)) return null; const w = g.w, F = w.F, lk = A.lock != null ? g.s.ents[A.lock] : null, ob = o.b * S; let tx, ty, tz;
   if (lk) { tx = F[lk.b * S]; ty = F[lk.b * S + 1]; tz = F[lk.b * S + 2]; }
-  else { const R = A.ret && Math.hypot(A.ret[0], A.ret[1]) > 0.5 ? A.ret : [dir[0] * 12, dir[1] * 12]; tx = F[ob] + R[0]; tz = F[ob + 2] + R[1]; const hb = w.raycastSolid(tx, 6, tz, 0, -1, 0, 6, o.b); ty = hb >= 0 ? 6 - w.rayT : 0; if (A.stickAim) ty = null; }
-  const m0 = Gm.gunMuzzle(g, o), m = [m0[0] - m0[3] * 1.2, m0[1] - m0[4] * 1.2, m0[2] - m0[5] * 1.2], hx = tx - m[0], hz = tz - m[2], hl = Math.hypot(hx, hz); if (hl < 0.3) return null; if (ty === null) ty = m[1]; /* aimed with the right stick: level along his facing, so the round flies on to whatever it meets first */ /* from the shoulder pocket the bore turns about, so the line holds however the rifle is tipped */
+  else { const R = A.ret && Math.hypot(A.ret[0], A.ret[1]) > 0.5 ? A.ret : [dir[0] * 12, dir[1] * 12]; tx = F[ob] + R[0]; tz = F[ob + 2] + R[1]; const hb = w.raycastSolid(tx, 6, tz, 0, -1, 0, 6, o.b); ty = hb >= 0 ? 6 - w.rayT : 0; }
+  const m0 = Gm.gunMuzzle(g, o), m = [m0[0] - m0[3] * 1.2, m0[1] - m0[4] * 1.2, m0[2] - m0[5] * 1.2], hx = tx - m[0], hz = tz - m[2], hl = Math.hypot(hx, hz); if (hl < 0.3) return null; /* from the shoulder pocket the bore turns about, so the line holds however the rifle is tipped */
   return [Math.round(Math.atan2(ty - m[1], hl) * 1e5), Math.round(hl * 100), Math.round(hx / hl * 10000), Math.round(hz / hl * 10000)];
 }
 function twinSlice(g, sv) {
@@ -570,7 +570,7 @@ function zMoving1(g, e) { if (!e || e.park) return false; const m = Gm.zOf(g, e)
 function showBrief() { // the opening popup: a few lines; the rest is under Menu, How to play
   if (!A.g.s.yard) return showHelp();
   const live = Gm.LIVE.ap / 60, m = modal('<h1>SILENT THAW</h1><p>Rook, alone in a small yard at Kestrel Station. Search it for food, medicine and fuel. One of the dead stands 8.5 m away.</p>' +
-    '<p><b>Left stick</b> moves Rook: push a little to walk, all the way to sprint. <b>Right stick</b> turns him to face the way it points, and the ready weapon points there too; let go and he keeps facing that way. With a grenade ready, how far you push sets how far it goes. <b>ATTACK</b> fires or swings that way, and keeps firing while held. On a computer the mouse places the reticle and the left button fires.</p>' +
+    '<p><b>Left stick</b> moves Rook: push a little to walk, all the way to sprint. <b>Right stick</b> steers the reticle on the ground; let go and it stays where it is, carried along as he walks. Near one of the dead it locks on. <b>ATTACK</b> fires or swings at it, and keeps firing while held. On a computer the mouse places the reticle and the left button fires.</p>' +
     '<p><b>FOCUS</b> stops time on the target. Tap parts to call shots (each spends focus, which refills), then FIRE: they play out slowed. <b>USE</b> searches, pries or lifts what is next to him. <b>SWAP</b> changes weapon, the stance button cycles stand, crouch, prone. Time never stops otherwise. On a keyboard: WASD moves, the mouse aims, a click attacks.</p>' +
     '<p class="sub">Everything else, and the switches: Menu, How to play.</p><button class="big" id="go">Begin</button><button class="opt" id="hp">How to play</button>');
   m.querySelector('#go').onclick = () => { const fr = s0intro(); hideModal(); au(); if (A.g.s.log.length === 0 && !A.g.s.live) { doCmd(['l', 2]); refreshHUD(); if (fr) startIntro(); } };
