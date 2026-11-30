@@ -60,7 +60,7 @@ function zTick(g) {
   for (const e of Z) if (e.riseLeft) zRiseStep(g, e); /* (version 74) one stood up by rule settles a part at a time */
   for (const e of Z) {
     const m = zOf(g, e);
-    if (m && (e.riseLeft || (m._zwA && m._zwA.rise) || (!m.zwA && (Mx.mechFallen(m) || m._crawl))))
+    if (m && (e.riseLeft || (m._zwA && (m._zwA.rise || m._zwA.crawl)) || (!m.zwA && (Mx.mechFallen(m) || m._crawl))))
       e.downT = s.steps | 0;
   } /* (version 99) the last step it was on the ground or getting up: it is blind until ZSEE.blind seconds after (wind-scent.js zSight) */
   for (const e of Z) {

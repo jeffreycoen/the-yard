@@ -322,6 +322,7 @@ G.game = {
   zAlert,
   zwFK,
   zwOff,
+  zwCrawl,
   zwLegStr,
   VEH,
   vehWorld,
