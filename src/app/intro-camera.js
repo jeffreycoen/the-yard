@@ -1,4 +1,6 @@
 // app.js, part: the opening shot and the camera. The parts are joined in the order src/sources.json lists and share one scope.
+// (version 101) the view a game starts in, and that a reset returns to: turned 45 degrees from square-on, so the yard shows as a diamond (Jeff: "start the game it the map turned 45 degrees")
+const CAMYAW = Math.PI + Math.PI / 4;
 function s0intro() {
   return !!(A.g && A.g.s.yard && A.g.s.log.length === 0 && !A.intro);
 }
@@ -17,7 +19,7 @@ function endIntro() {
   if (!A.intro) return;
   A.intro = null;
   A.cam.zoom = defaultZoom();
-  A.cam.yaw = Math.PI;
+  A.cam.yaw = CAMYAW;
   A.cam.update();
   camOnRook();
   A.cam.update();
@@ -42,12 +44,12 @@ function introCam() {
     const k = ez(u / 0.55);
     tg = [rp[0] + (zp[0] - rp[0]) * (0.5 + 0.5 * k), rp[1] + (zp[1] - rp[1]) * (0.5 + 0.5 * k)];
     zoom = z0 * (2.0 - 1.45 * k);
-    yaw = Math.PI + 1.7 - 1.0 * k;
+    yaw = CAMYAW + 1.7 - 1.0 * k;
   } else {
     const k = ez((u - 0.55) / 0.45);
     tg = [zp[0] + (rp[0] - zp[0]) * k, zp[1] + (rp[1] - zp[1]) * k];
     zoom = z0 * (0.55 + 0.45 * k);
-    yaw = Math.PI + 0.7 * (1 - k);
+    yaw = CAMYAW + 0.7 * (1 - k);
   }
   c.zoom = zoom * (A.introK || 1);
   c.yaw = yaw;
@@ -75,13 +77,13 @@ function camOnRook(al) {
 }
 function resetView() {
   const p = opPos();
-  A.cam.yaw = Math.PI;
+  A.cam.yaw = CAMYAW;
   A.cam.update();
   const c0 = camAt(p);
   A.cam.tx = c0[0];
   A.cam.tz = c0[1];
   A.cam.zoom = defaultZoom();
-  A.cam.yaw = Math.PI;
+  A.cam.yaw = CAMYAW;
   A.cam.update();
   A.cam.clamp();
   A.follow = true;

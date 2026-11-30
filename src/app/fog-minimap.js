@@ -123,6 +123,15 @@ function minimap() {
   c.clearRect(0, 0, W, H);
   c.fillStyle = '#1a2534';
   c.fillRect(0, 0, W, H);
+  c.save();
+  {
+    const r = A.cam.yaw - Math.PI,
+      k = 1 / (Math.abs(Math.cos(r)) + Math.abs(Math.sin(r)));
+    c.translate(W / 2, H / 2);
+    c.rotate(r);
+    c.scale(k, k);
+    c.translate(-W / 2, -H / 2);
+  } /* (version 101) turned as the view is turned, and shrunk to fit, so up on the map is up on the screen */
   if (!yd) {
     c.strokeStyle = '#4b5d73';
     c.lineWidth = 2;
@@ -205,6 +214,7 @@ function minimap() {
   });
   c.closePath();
   c.stroke();
+  c.restore();
 }
 function hud(t) {
   if (t - (A.miniT || 0) > 90) {

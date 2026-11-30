@@ -78,7 +78,7 @@ function startGame(seed, log, brief) {
   A.cam.tx = p[0];
   A.cam.tz = p[1] + 5;
   A.cam.zoom = defaultZoom();
-  A.cam.yaw = Math.PI;
+  A.cam.yaw = CAMYAW;
   A.cam.update();
   A.cam.clamp();
   A.lastRadio = A.g.s.radio.length;
