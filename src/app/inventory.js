@@ -42,18 +42,19 @@ const ICO = {
 const ICODEFS =
   '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
   [
-    ['st-steel', '#c3ccd3', '#6b757e', '#3d454c'],
-    ['st-dark', '#555e66', '#2a3035', '#16191c'],
-    ['st-wood', '#b67b46', '#83532c', '#5a3920'],
-    ['st-brass', '#f6d98a', '#c99a3e', '#8a6224'],
-    ['st-copper', '#e9a06c', '#b86a3c', '#6e3a1e'],
-    ['st-red', '#e0584a', '#b0342c', '#6e1d17'],
-    ['st-cloth', '#fbf7ec', '#e4dccb', '#bdb39b'],
-    ['st-glass', '#8fd6a8', '#3f8a5c', '#1f4a33'],
-    ['st-paper', '#f1ead4', '#dcd2b4', '#b4a985'],
-    ['st-brick', '#c9694a', '#a24e33', '#6e2f1e'],
-    ['st-tin', '#eef1f3', '#b3bac0', '#7b848b'],
-    ['st-orange', '#f7ad55', '#e07b28', '#9a4b14'],
+    // (version 105) worn, dull paint: greyed steel, dark oiled wood, rust, dirty cloth. The bright toy colours read as cartoons.
+    ['st-steel', '#9aa09f', '#5d6261', '#33373a'],
+    ['st-dark', '#45484a', '#26292b', '#141617'],
+    ['st-wood', '#7c5a3c', '#5b402a', '#3a2919'],
+    ['st-brass', '#b49a5e', '#8a7034', '#574420'],
+    ['st-copper', '#a77a56', '#7d5233', '#4b2f1c'],
+    ['st-red', '#8e4a3c', '#6c3329', '#401d17'],
+    ['st-cloth', '#c9c2ae', '#aaa18a', '#7f7763'],
+    ['st-glass', '#6f8a72', '#435c48', '#26362a'],
+    ['st-paper', '#c7bc9c', '#ab9f7d', '#7f7458'],
+    ['st-brick', '#8e5642', '#6d3e2d', '#46271c'],
+    ['st-tin', '#b4b6b1', '#8a8c87', '#5d5f5b'],
+    ['st-orange', '#b07b45', '#8a5a2c', '#5a3818'],
   ]
     .map(
       (c) =>
@@ -68,6 +69,15 @@ const ICODEFS =
         '"/></linearGradient>',
     )
     .join('') +
+  // (version 105) grime over every picture: fine grit and larger stains, clipped to the shapes
+  '<filter id="st-grime" filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">' +
+  '<feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7" result="n1"/>' +
+  '<feColorMatrix in="n1" type="matrix" values="0 0 0 0 .1  0 0 0 0 .09  0 0 0 0 .07  0 0 0 -1.5 .82" result="grit"/>' +
+  '<feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="3" seed="3" result="n2"/>' +
+  '<feColorMatrix in="n2" type="matrix" values="0 0 0 0 .16  0 0 0 0 .12  0 0 0 0 .08  0 0 0 -2.2 1.15" result="stain"/>' +
+  '<feMerge result="dirt"><feMergeNode in="stain"/><feMergeNode in="grit"/></feMerge>' +
+  '<feComposite in="dirt" in2="SourceGraphic" operator="in" result="d2"/>' +
+  '<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="d2"/></feMerge></filter>' +
   '<radialGradient id="st-glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".95"/><stop offset=".5" stop-color="#ff8a3a" stop-opacity=".45"/><stop offset="1" stop-color="#ff5a1a" stop-opacity="0"/></radialGradient></defs></svg>';
 const ICOW = {
   p45: 'pistol',
@@ -101,7 +111,7 @@ function icoOf(it) {
 }
 function svgI(n) {
   if (!document.getElementById('st-steel')) document.body.insertAdjacentHTML('beforeend', ICODEFS);
-  return '<svg viewBox="0 0 64 64" class="ic">' + (ICO[n] || '') + '</svg>';
+  return '<svg viewBox="0 0 64 64" class="ic"><g filter="url(#st-grime)">' + (ICO[n] || '') + '</g></svg>';
 }
 function catOf(it) {
   return it.k === 'wpn'
@@ -155,47 +165,36 @@ function slot(it, key, sel, cls) {
     '</button>'
   );
 }
+// (version 105) what a thing is for, in plain sentences
 function itemInfo(it) {
   const W = it.k === 'wpn' ? Gm.WPN[it.id] : null,
     K2 = A.g.s.kit;
-  if (W)
-    return W.c === 'gun'
-      ? K2.ammo[W.a] +
-          ' ' +
-          Gm.AMMON[W.a] +
-          ' carried · ' +
-          W.ap +
-          ' AP a shot · heard ' +
-          (it.id === 'r22' ? Gm.wpnNoise(it) : W.noise) +
-          ' m'
-      : it.dur +
-          ' of ' +
-          W.dur +
-          ' swings left · ' +
-          W.ap +
-          ' AP · ' +
-          (W.noise ? 'heard ' + W.noise + ' m' : 'silent');
+  if (W) {
+    if (W.c === 'gun') return K2.ammo[W.a] + ' ' + Gm.AMMON[W.a] + ' left. ' + noiseWords(it.id === 'r22' ? Gm.wpnNoise(it) : W.noise);
+    const f = it.dur / Math.max(1, W.dur | 0);
+    return (f > 0.75 ? 'In good shape.' : f > 0.35 ? 'Worn.' : 'Close to breaking.') + ' ' + noiseWords(W.noise | 0);
+  }
   if (it.k === 'tool')
     return (
       it.u +
       ' ' +
       Gm.TOOL[it.t].unit +
-      (it.t === 'crowbar'
-        ? ' · opens latched things (Pry)'
-        : it.t === 'bandage'
-          ? ' · stops bleeding (USE when hurt)'
-          : it.t === 'hammer'
-            ? ' · drives nails and stakes (MAKE)'
-            : it.t === 'pliers'
-              ? ' · cuts and twists wire (MAKE)'
-              : ' · no use yet')
+      '. ' +
+      ({
+        crowbar: 'Forces open locked doors and lids.',
+        bandage: 'Binds a bleeding wound.',
+        hammer: 'Drives nails. Needed to make some things.',
+        pliers: 'Cuts and twists wire. Needed to make some things.',
+        spray: 'Seals bleeding wounds fast.',
+        charge: 'Brings down a brick wall. Set it against the wall and get clear.',
+      }[it.t] || '')
     );
-  if (it.k === 'mat') return it.n + ' · for making things (MAKE) · weighs nothing';
-  if (it.k === 'book') return (A.g.s.know.read[it.b] ? 'Read. ' : 'Not read. ') + Gm.BOOK[it.b].txt;
-  if (it.k === 'trap') return it.n + ' · set it from MAKE · ' + Gm.TRAP[it.t].secs + ' s to set';
-  if (it.k === 'ammo') return it.n + ' rounds · weighs nothing';
-  if (it.k === 'thr') return it.n + ' to throw · weighs nothing';
-  return it.n + ' · one pack slot each' + (it.k === 'med' ? ' · stops the sickness' : '');
+  if (it.k === 'mat') return it.n + ' carried. Used for making things. It weighs nothing.';
+  if (it.k === 'book') return (A.g.s.know.read[it.b] ? 'Read. ' : 'Not read yet. ') + Gm.BOOK[it.b].txt;
+  if (it.k === 'trap') return it.n + ' carried. Set it from the MAKE screen. It takes ' + Gm.TRAP[it.t].secs + ' seconds.';
+  if (it.k === 'ammo') return it.n + ' rounds. They weigh nothing.';
+  if (it.k === 'thr') return it.n + ' to throw. They weigh nothing.';
+  return it.n + ' carried. Each one takes a pack slot.' + (it.k === 'med' ? ' Cures the infection from a bite.' : '');
 }
 // Rook's side: two ready slots, six pack slots (one per thing carried in the pack), a belt of things that take no slot
 function rookSide(g, sel) {

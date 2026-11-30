@@ -49,7 +49,7 @@ function twinVerb(g) {
     if (k.ready[2]) return VERB.W3;
     A.wsel = 0;
     return twinVerb(g);
-  } /* (version 106) 4: the third ready weapon, the silenced rifle */
+  } /* (version 108) 4: the third ready weapon, the silenced rifle */
   return k.ready[i] ? VERB.W1 + i : k.ready[1 - i] ? VERB.W1 + 1 - i : 0;
 }
 // the spot aimed at, in the world: the locked figure's middle, else the ground under the reticle (the top of whatever is there). Returned as the line from the

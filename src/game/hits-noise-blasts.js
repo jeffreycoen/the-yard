@@ -486,7 +486,7 @@ function blastTear(g, x, y, z) {
       zm,
       cr,
     ); /* the torn parts are not marked lost: the fragments of the same burst arrive with the wave and strike the body whole */
-    radio(g, 'MOTH', 'The blast tore it apart at the burst.');
+    radio(g, 'MOTH', 'The blast tore it apart.');
   }
 }
 function blastWave(g, x, y, z, rng) {

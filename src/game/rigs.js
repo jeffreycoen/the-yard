@@ -374,19 +374,16 @@ function rigUse(g, e) {
     cmd: bl && !prone ? ['X'] : null,
     name: RIGC[e.k].n,
     act: 'CUT IT',
-    tool: bl ? (bl === 'hatchet' ? 'Hatchet' : 'Knife') + ' · ' + rigCutSecs(g, e) + ' s' : 'A blade',
+    tool: bl ? 'With the ' + (bl === 'hatchet' ? 'hatchet' : 'knife') + '. About ' + Math.max(1, Math.round(rigCutSecs(g, e))) + ' seconds.' : 'It needs a knife or a hatchet.',
     lack: !bl,
     skill: 'Hand weapons ' + ((o.sk || {}).hand | 0),
     note:
-      Ld.n +
-      ', ' +
-      Ld.kg +
-      ' kg · ' +
-      rigTension(g, e) +
-      ' N on the rope' +
-      (e.cutS > 0 ? ' · ' + Math.round(e.cutS * 100) + '% shot through' : ''),
+      'It holds up a ' +
+      Ld.n.toLowerCase() +
+      '. Anything under it gets crushed.' +
+      (e.cutS > 0 ? ' The rope is ' + (e.cutS > 0.5 ? 'badly' : 'partly') + ' shot through.' : ''),
     noise: RIGC.cut.noise,
-    why: !bl ? 'Needs a knife or a hatchet' : prone ? 'Not while prone' : '',
+    why: !bl ? 'Find a knife or a hatchet.' : prone ? 'He has to get up first.' : '',
   };
 }
 function applyRigCut(g) {
@@ -404,7 +401,7 @@ function rigCutDone(g, id) {
   const e = g.s.ents[id];
   if (!e || e.t !== 'rig' || e.st !== ST.OK) return;
   rigLoose(g, e, 'cut');
-  radio(g, 'YOU', 'Through. ' + RIGC.load[e.lk].n + ' away.');
+  radio(g, 'YOU', 'Cut through. The ' + RIGC.load[e.lk].n.toLowerCase() + ' is loose.');
 }
 // the share of a round rope's cross-section that lies within half a round's width of a line passing m from its middle
 function rigShare(m, r, Rr) {
@@ -452,7 +449,7 @@ function rigStep(g) {
     if (e.st === ST.OK) {
       if (!w.JI[e.j * C.JNI + C.JALIVE]) {
         rigLoose(g, e, 'parted');
-        radio(g, 'MOTH', 'The ' + RIGC[e.k].n.toLowerCase() + ' parted. ' + RIGC.load[e.lk].n + ' away.');
+        radio(g, 'MOTH', 'The rope gave way. The ' + RIGC.load[e.lk].n.toLowerCase() + ' is loose.');
       }
     }
     if (e.st === ST.DOWN) {
@@ -532,20 +529,11 @@ function rigRounds(g) {
         for (const b of rigBods(e)) w.wake(b);
         if (left < rigTension(g, e)) {
           rigLoose(g, e, 'shot');
-          radio(g, 'MOTH', 'The ' + RND[p.wid].n + ' cut the rope through. ' + RIGC.load[e.lk].n + ' away.');
+          radio(g, 'MOTH', 'The shot cut the rope. The ' + RIGC.load[e.lk].n.toLowerCase() + ' is loose.');
         } else
           radio(
             g,
-            'MOTH',
-            'The ' +
-              RND[p.wid].n +
-              ' cut ' +
-              Math.round(e.cutS * 100) +
-              '% of the rope. It holds ' +
-              Math.round(left) +
-              ' N; the load pulls ' +
-              rigTension(g, e) +
-              ' N.',
+            'MOTH', 'The shot nicked the rope' + (e.cutS > 0.5 ? ', badly' : '') + '. It is still holding.',
           );
         break;
       }
@@ -696,7 +684,7 @@ function rigTouch(g, zw, dt) {
         ze.act = null;
         ze.plan = null;
         ze.cause = 'wounds';
-        radio(g, 'MOTH', 'The ' + RIGC.load[e.lk].n.toLowerCase() + ' has finished it.');
+        radio(g, 'MOTH', 'The ' + RIGC.load[e.lk].n.toLowerCase() + ' finished it.');
       }
       if (was !== ST.DOWN && ze.st === ST.DOWN) e.kills = (e.kills | 0) + 1;
       zAfter(g, ze, lk._zm, cr);

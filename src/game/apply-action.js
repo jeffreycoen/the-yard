@@ -409,16 +409,7 @@ function applyAction(g, verb, qx, qz, part) {
           }
           radio(
             g,
-            nm,
-            LOOTN[c.loot] +
-              ', ' +
-              n +
-              '. Pack ' +
-              o.load +
-              ' of ' +
-              PACK.cap +
-              '.' +
-              (o.load > PACK.free ? ' It slows me.' : ''),
+            nm, LOOTN[c.loot] + (n > 1 ? ', ' + n + ' of them.' : '.') + (o.load >= PACK.cap ? ' My pack is full now.' : o.load > PACK.free ? ' My pack is heavy. It slows me down.' : ''),
           );
         }
       }

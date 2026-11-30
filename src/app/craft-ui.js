@@ -42,6 +42,10 @@ Object.assign(ICO, {
 ICO.t_cordwire = ICO.t_wire;
 // ---- THE USE CARD: what is in reach, what USE does to it, the tool and the skill behind it, the chance, how far it is heard. It sits above the left stick,
 // clear of the middle of the screen, and is hidden with the sticks when a screen is open. Work in hand shows there as a bar.
+// how far a job is heard, in words (version 105)
+function noiseWords(m) {
+  return m == null ? '' : !m ? 'Quiet.' : m < 6 ? 'A little noise.' : m < 15 ? 'Noisy. The dead nearby will hear.' : 'Loud. Heard across the yard.';
+}
 function useCard() {
   const el = $('ucard');
   if (!el) return;
@@ -73,7 +77,8 @@ function useCard() {
       Math.round(u.frac * 100) +
       '%"></i></div><span>' +
       u.left +
-      ' s left · move to stop</span>';
+      (u.left === 1 ? ' second' : ' seconds') +
+      ' left. Moving stops it.</span>';
   else
     h =
       '<em>' +
@@ -85,15 +90,9 @@ function useCard() {
       (u.p != null ? ' · ' + u.p + '%' : '') +
       '</b>' +
       (u.why ? '<span class="no">' + u.why + '</span>' : '') +
-      '<span' +
-      (u.lack ? ' class="no"' : '') +
-      '>' +
-      u.tool +
-      (u.skill ? ' · ' + u.skill : '') +
-      '</span><span>' +
-      u.note +
-      (u.noise ? ' · heard ' + u.noise + ' m' : ' · silent') +
-      (u.study ? ' · can be cut open' : '') +
+      (u.tool && !(u.lack && u.why) ? '<span' + (u.lack ? ' class="no"' : '') + '>' + u.tool + '</span>' : '') +
+      '<span>' +
+      [u.note, noiseWords(u.noise), u.study ? 'He could cut it open to learn how they work.' : ''].filter(Boolean).join(' ') +
       '</span>';
   el.innerHTML = h;
   el.style.display = 'block';
@@ -154,7 +153,7 @@ function makeScreen() {
     '</div>';
   const traps = Gm.TRAPV.filter((t) => (Gm.TRAP[t].pour ? K2.mats.petrol > 0 : K2.traps[t] > 0));
   if (traps.length) {
-    h += '<div class="lab">TRAPS CARRIED · SET JUST AHEAD OF HIM, ACROSS HIS WAY</div>';
+    h += '<div class="lab">TRAPS CARRIED · SET ON THE GROUND JUST AHEAD OF HIM</div>';
     for (const t of traps) {
       const T = Gm.TRAP[t],
         lk = Gm.trapLacks(g, t);
@@ -163,14 +162,15 @@ function makeScreen() {
         svgI('t_' + t) +
         '<div><b>' +
         T.n +
-        (T.pour ? ' · ' + T.L + ' litres of ' + K2.mats.petrol : ' × ' + K2.traps[t]) +
+        (T.pour ? '' : ' × ' + K2.traps[t]) +
         '</b><i>' +
         trapSays(g, t) +
+        'Takes ' +
         T.secs +
-        ' s to set' +
-        (T.noise ? ' · heard ' + T.noise + ' m' : ' · silent') +
-        (T.need ? ' · driven in with a hammer or a brick' : '') +
-        (lk.length ? '<br><u>Needs ' + lk.join(', ') + '</u>' : '') +
+        ' seconds to set. ' +
+        noiseWords(T.noise | 0) +
+        (T.need ? ' The stakes go in with a hammer or a brick.' : '') +
+        (lk.length ? '<br><u>Needs ' + lk.join(', ') + '.</u>' : '') +
         '</i></div></div><button data-set="' +
         Gm.TRAPV.indexOf(t) +
         '"' +
@@ -222,14 +222,10 @@ function makeScreen() {
       '<br>' +
       need.join(' ') +
       (other.length ? ' <q class="no">' + other.join(', ') + '</q>' : '') +
-      '<br>' +
-      Gm.SKW[R.sk] +
-      ' ' +
-      o.sk[R.sk] +
-      ' · ' +
-      Gm.craftSecs(o, R) +
-      ' s' +
-      (R.noise ? ' · heard ' + R.noise + ' m' : ' · quiet') +
+      '<br>Takes ' +
+      Math.max(1, Math.round(Gm.craftSecs(o, R))) +
+      ' seconds. ' +
+      noiseWords(R.noise | 0) +
       '</i></div></div><button data-mk="' +
       i +
       '"' +
@@ -246,17 +242,21 @@ function makeScreen() {
 // one line on what a trap does, with its own numbers, and for a wire what each end would be fixed to from where he stands
 function trapSays(g, t) {
   const T = Gm.TRAP[t];
-  if (T.pour) return 'A film on the ground that burns once a flame reaches it: a petrol bomb, a grenade, fire next to it.<br>';
-  if (t === 'jaw') return 'Two sprung jaws, ' + T.J + ' J between them, shut on what treads on the pan with ' + T.pan + ' N. On him too.<br>';
-  if (t === 'spikes') return 'Nails up through two planks. A foot coming down with more than ' + T.sole + ' N goes onto one. His too.<br>';
-  if (t === 'rattle') return 'Sounds in wind over ' + T.calm + ' m/s and draws the dead to it.<br>';
+  if (T.pour) return 'Petrol poured on the ground. It burns when a flame reaches it: a petrol bomb, a grenade or a fire nearby.<br>';
+  if (t === 'jaw') return 'Steel jaws that snap shut on whatever steps in them. Mind your own feet.<br>';
+  if (t === 'spikes') return 'Nails up through two planks. Anything that steps on it gets a nail through the foot, you included.<br>';
+  if (t === 'rattle') return 'Cans on a stake. They rattle in the wind and draw the dead to them.<br>';
   const e = Gm.wireEnds(g, t, Gm.trapSpot(g, t)),
-    w = (q) => (q.tie ? 'tied to ' + (q.what || 'something solid') : 'a stake'),
+    w = (q) => (q.tie ? 'tied to ' + (q.what ? q.what.toLowerCase() : 'something solid') : 'on a stake'),
     both = e[0].tie && e[1].tie;
   return (
-    'Left end: ' + w(e[0]) + '. Right end: ' + w(e[1]) + '. ' +
-    (both ? 'Holds ' + T.line + ' N, what the line holds.' : 'Holds ' + Math.round(Math.min(T.hold * (0.6 + (0.4 * (Gm.op(g).sk.brawn | 0)) / 100), T.line)) + ' N, what he can drive a stake to hold; tied off both ends it holds ' + T.line + '.') +
-    ' Run through it and it trips him.<br>'
+    'A wire at shin height to trip the dead. ' +
+    (both
+      ? 'From here both ends tie off to something solid, so it will hold well.'
+      : e[0].tie || e[1].tie
+        ? 'From here one end ties off to ' + ((e[0].tie ? e[0] : e[1]).what || 'something solid').toLowerCase() + ' and the other goes on a stake. Tied at both ends it holds better.'
+        : 'From here both ends go on stakes. Set it between two solid things and it holds better.') +
+    ' Run through it yourself and you will trip.<br>'
   );
 }
 function notesScreen() {
@@ -266,7 +266,7 @@ function notesScreen() {
   clearAim();
   chainClear();
   let h = '<div class="inv">' + kitTabs('notes');
-  h += '<div class="lab">TO READ · HE STANDS STILL AND TIME RUNS</div>';
+  h += '<div class="lab">TO READ · HE STANDS STILL WHILE HE READS</div>';
   const books = Gm.BOOKV.filter((b) => K2.books[b] > 0);
   if (!books.length)
     h +=
@@ -284,10 +284,11 @@ function notesScreen() {
       '<br>' +
       (done
         ? 'Read.'
-        : B.secs +
-          ' s to read · teaches ' +
-          B.rcp.map((r) => Gm.RCP[r].n.toLowerCase()).join(', ') +
-          (B.sk ? ' · ' + Gm.SKW[B.sk[0]] + ' +' + B.sk[1] : '')) +
+        : 'Takes ' +
+          B.secs +
+          ' seconds to read. Teaches ' +
+          B.rcp.map((r) => Gm.RCP[r].n.toLowerCase()).join(' and ') +
+          '.') +
       '</i></div></div><button data-rd="' +
       Gm.BOOKV.indexOf(b) +
       '"' +
@@ -305,11 +306,11 @@ function notesScreen() {
     s.know.dead +
     ' of 2</b><i>' +
     (s.know.dead >= 1
-      ? 'Known: how much more damage finishes the nearest one (shown at the top).'
-      : 'The first shows him what it takes to finish one.') +
+      ? 'He can now tell how close the nearest one is to dropping. It shows at the top of the screen.'
+      : 'Cutting one open shows him how close they are to dropping.') +
     '<br>' +
-    (s.know.dead >= 2 ? 'Known: where the muscle runs. Medicine +10.' : 'The second teaches his hands: Medicine +10.') +
-    '<br>Stand at a dead one with a knife or hatchet. Medicine sets how long it takes.</i></div></div><button data-st="1"' +
+    (s.know.dead >= 2 ? 'He knows how they are put together. It made him better at treating wounds.' : 'A second one teaches him how they are put together, and makes him better at treating wounds.') +
+    '<br>Stand by a dead one with a knife or a hatchet.</i></div></div><button data-st="1"' +
     (st && !s.busy ? '' : ' disabled') +
     '>CUT</button></div>';
   h +=

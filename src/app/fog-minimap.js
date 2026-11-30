@@ -280,4 +280,6 @@ G.app = {
   opPos,
   mgOpen,
   mgFire,
+  invScreen,
+  makeScreen,
 };

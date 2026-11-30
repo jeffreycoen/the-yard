@@ -52,7 +52,7 @@ function setupTwin() {
     else
       showRadio(
         'YOU',
-        u && u.why ? u.why + '.' : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.',
+        u && u.why ? u.why.replace(/\.?$/, '.') : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.',
       );
   });
   press('theal', () => {
@@ -68,7 +68,7 @@ function setupTwin() {
     if (n2 === 4 && !k.ready[2]) n2 = 2;
     if (n2 === 2 && !(k.thr.gren > 0)) n2 = 3;
     if (n2 === 3 && !(k.thr.petrol > 0)) n2 = 0;
-    A.wsel = n2 % 5; /* weapon, weapon, (version 106) the third weapon, grenade, petrol bomb */
+    A.wsel = n2 % 5; /* weapon, weapon, (version 108) the third weapon, grenade, petrol bomb */
     A.prevKey = '';
     SFX.blip();
     refreshHUD();

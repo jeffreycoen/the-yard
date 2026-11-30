@@ -66,7 +66,7 @@ const WPN = {
     gap: 5,
   }, // burst: three rounds a pull, gap steps apart (750 a minute)
   hunt: { n: 'Hunting rifle', c: 'gun', a: 'rf', ap: 2, noise: 36, r: 0.035, m: 0.6, v: 100, edge: 3.5, dmg: 2 },
-  // (version 106) the silenced rifle: a bolt-action .300 Blackout with a suppressor and a scope, firing heavy subsonic rounds. Slower than sound, so there is no
+  // (version 108) the silenced rifle: a bolt-action .300 Blackout with a suppressor and a scope, firing heavy subsonic rounds. Slower than sound, so there is no
   // crack along its path; the suppressor takes the muzzle blast down to about 128 dB at the shooter, against about 157 dB for the .45 (published figures
   // for such rifles). On the game's own hearing scale (the .45 heard at 39 m, the 5.56 at 56 m) that is heard about 11 m away: noise 8 (my fit). ap 2: the
   // bolt is worked between shots, 0.7 s (the hunting rifle's; a called shot needs a point spare, so 3 would forbid Focus).
@@ -166,7 +166,7 @@ const WSK = {
 const SPR = {
   p45: 0.018,
   ar: 0.009,
-  snp: 0.004, // (version 106) a scoped bolt rifle: the steadiest of his guns (my number; the hunting rifle is 0.007)
+  snp: 0.004, // (version 108) a scoped bolt rifle: the steadiest of his guns (my number; the hunting rifle is 0.007)
   r22: 0.011,
   hunt: 0.007,
   rev: 0.018,

@@ -68,7 +68,7 @@ function scanEnts() {
         foe = A.g.w.I[e.b * NI + IO.KD] === 23;
       SCN.fxMuzzle(F[o], 1.35, F[o + 2], F[o + O.VX] / v, F[o + O.VZ] / v, foe);
       if (foe || (Gm.WPN[e.wid] && Gm.WPN[e.wid].noise >= 14)) SFX.shot();
-      else SFX.pfft(); /* (version 106) his loud guns crack as the others' do; only a quiet one (the silenced rifle) is the soft pfft */
+      else SFX.pfft(); /* (version 108) his loud guns crack as the others' do; only a quiet one (the silenced rifle) is the soft pfft */
     }
   };
   if (A.reSeen > s.steps) A.reSeen = -1; /* a new game */

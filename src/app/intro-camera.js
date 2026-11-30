@@ -72,7 +72,7 @@ function camOnRook(al) {
     o = b * S,
     p = P && k < 1 ? [P[o] + (F[o] - P[o]) * k, P[o + 2] + (F[o + 2] - P[o + 2]) * k] : [F[o], F[o + 2]];
   {
-    // (version 106) THE SCOPE'S VIEW: with the silenced rifle in his hands the view slides toward the reticle (RET.look of the way), so a far target is on the
+    // (version 108) THE SCOPE'S VIEW: with the silenced rifle in his hands the view slides toward the reticle (RET.look of the way), so a far target is on the
     // screen, but never so far that Rook leaves it. Without it the view eases back onto him.
     const cm = A.cam,
       t = [0, 0];

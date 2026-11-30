@@ -113,7 +113,7 @@ const VERB = {
   LIFT: 30,
   GREN: 31,
   BAND: 32,
-  W3: 33, // (version 106) a third ready weapon: the silenced rifle
+  W3: 33, // (version 108) a third ready weapon: the silenced rifle
 };
 const VERBN = [
   'Move',
@@ -153,7 +153,7 @@ const VERBN = [
 ];
 // action-point costs; three points per turn. Drag, hide and free are guesses.
 const COST = [1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 2, 1, 1, 2, 1, 0, 2, 2, 1, 1, 0, 1, 1, 1, 1, 1, 1, 2, 1, 2, 2, 1, 1, 1];
-// (version 106) the ready slot a weapon action uses (0, 1 or 2), or -1; and the action for a slot
+// (version 108) the ready slot a weapon action uses (0, 1 or 2), or -1; and the action for a slot
 function wSlot(v) {
   return v === VERB.W1 ? 0 : v === VERB.W2 ? 1 : v === VERB.W3 ? 2 : -1;
 }
