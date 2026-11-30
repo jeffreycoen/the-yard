@@ -369,6 +369,7 @@ function grenBlast(g, x, y, z, by) {
     mscale(0);
   }
   noise(g, x, z, 45, 'blast');
+  vehFlash(g, x, z); // (version 81) its flash lights spilled fuel within reach
 }
 function explode(g, x, y, z, r, kv, cause) {
   // method from the coldsnap engine's explode(): linear falloff, lifted direction, mass temper,

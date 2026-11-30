@@ -130,6 +130,10 @@ function fxDrain(g) {
         false,
       );
       SCN.fxPuff(p[0], p[1] - 0.05, p[2], 2, 0.35, 0.3, 0.5, 0.12);
+    } else if (f.k === 'glass') {
+      SCN.fxSpark(p[0], p[1], p[2], 16, 0.8, 0.95, 1);
+      SCN.fxPuff(p[0], p[1], p[2], 3, 0.3, 0.8, 0.9, 1);
+      SFX.glass();
     } else if (f.k === 'hit') {
       const l = Math.hypot(d[0], d[1], d[2]) || 1;
       if (f.ground) {

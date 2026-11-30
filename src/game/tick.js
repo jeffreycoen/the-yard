@@ -27,6 +27,7 @@ function tick(g) {
   if (s.live && r.kind === 'player') livePause(g);
   mechTick(g);
   if (s.yard) glassCheck(g);
+  if (s.yard) vehStep(g);
   if (s.pry) pryStep(g);
   if (s.lift) liftStep(g);
   if (s.walk) walkStep(g);
@@ -83,6 +84,14 @@ function tick(g) {
         });
       }
     } /* a round striking anything but the dead or him: for the page's dust and sparks */
+    {
+      const ea = entOfBody(g, a),
+        eb = entOfBody(g, b);
+      if (ea && eb) {
+        if (VEHT[ea.t] && eb.t === 'proj' && eb.wid && RND[eb.wid]) vehHit(g, ea, a, eb, EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5]);
+        else if (VEHT[eb.t] && ea.t === 'proj' && ea.wid && RND[ea.wid]) vehHit(g, eb, b, ea, EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5]);
+      }
+    } /* (version 81) a round or fragment on a vehicle: a hole, and what lies behind it (vehicles.js) */
     {
       const ea = entOfBody(g, a),
         eb = entOfBody(g, b);

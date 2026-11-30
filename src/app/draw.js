@@ -292,6 +292,22 @@ function draw(alpha, t, dt) {
     }
   }
   // the other character's ring
+  // (version 81) spilled fuel: a dark wet patch; alight: flames over it, a glow on the ground and its sound
+  for (const P of s.pools || []) {
+    if (!(P.L > 0)) continue;
+    const r = Math.sqrt((P.L * 0.001) / 0.002 / Math.PI);
+    ov.disc(P.x, P.z, r, Y - 0.002, [0.1, 0.09, 0.06, 0.6], 20, [0.1, 0.09, 0.06, 0.25]);
+    if (P.fire) {
+      top.disc(P.x, P.z, r * 1.25, 0.05, [1, 0.5, 0.1, 0.22 + 0.06 * Math.sin(t / 70)], 24);
+      SCN.fxFire(P.x, P.z, r, Math.min(0.05, dt));
+      const op2 = Gm.op(g),
+        d = op2 ? Math.hypot(F[op2.b * S] - P.x, F[op2.b * S + 2] - P.z) : 30;
+      if (t - (A.fireSnd || 0) > 260) {
+        A.fireSnd = t;
+        SFX.fire(Math.max(0, 1 - d / 25) * Math.min(1, 0.4 + r * 0.5));
+      }
+    }
+  }
   for (const f of s.fires || []) {
     top.disc(f[0], f[1], f[2], 0.07, [1, 0.45, 0.1, 0.28], 36);
     top.ring(f[0], f[1], f[2], 0.08, [1, 0.6, 0.15, 0.95], 36, px(2));

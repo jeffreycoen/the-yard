@@ -1483,6 +1483,15 @@
       cr = e.col[0];
       cg = e.col[1];
       cb = e.col[2];
+      {
+        const E2 = g.s.ents,
+          lo = e.t === 'cartop' && E2[e.id - 1] && E2[e.id - 1].t === 'car' ? E2[e.id - 1] : e;
+        if (lo.burnt) {
+          cr = 0.09 + cr * 0.08;
+          cg = 0.085 + cg * 0.08;
+          cb = 0.08 + cb * 0.08;
+        } /* (version 81) burnt out: its paint gone to soot */
+      }
       if (e.t === 'car' || e.t === 'cartop') mat = MAT.METAL;
     } /* containers and vehicles: their own paint (version 65) */
     let k = 1;
@@ -1525,6 +1534,24 @@
     const tyre = [0.07, 0.07, 0.08],
       glass = [0.16, 0.22, 0.28],
       dk = [e.col[0] * 0.55, e.col[1] * 0.55, e.col[2] * 0.55];
+    // (version 81) every hole a round or fragment has made, where it struck, in the vehicle's own frame (so it moves with it): a dark pit just proud of the panel
+    for (const h of e.holes || []) {
+      const f = h[3],
+        o = 0.004;
+      part(
+        f === 0 ? Math.sign(h[0]) * (hx + o) : h[0],
+        f === 1 ? Math.sign(h[1]) * (hy + o) : h[1],
+        f === 2 ? Math.sign(h[2]) * (hz + o) : h[2],
+        f === 0 ? 0.004 : 0.022,
+        f === 1 ? 0.004 : 0.022,
+        f === 2 ? 0.004 : 0.022,
+        BOXS,
+        [0.015, 0.015, 0.02],
+        MAT.PLAIN,
+      );
+    }
+    const gone = [0.03, 0.035, 0.04],
+      gl = (bit) => ((e.gout | 0) & (1 << bit) ? gone : glass); /* a window put out shows the dark inside */
     if (e.t === 'cont') {
       for (let i = -7; i <= 7; i++) {
         part((i * hx) / 7.6, 0, hz + 0.01, 0.03, hy * 0.92, 0.012, BOXS, dk, MAT.METAL);
@@ -1536,23 +1563,26 @@
       return;
     }
     if (e.t === 'cartop') {
-      part(0, 0, hz + 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, glass, MAT.METAL);
-      part(0, 0, -hz - 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, glass, MAT.METAL);
-      part(hx + 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, glass, MAT.METAL);
-      part(-hx - 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, glass, MAT.METAL);
+      part(0, 0, hz + 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, gl(0), (e.gout | 0) & 1 ? MAT.PLAIN : MAT.METAL);
+      part(0, 0, -hz - 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, gl(1), (e.gout | 0) & 2 ? MAT.PLAIN : MAT.METAL);
+      part(hx + 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, gl(2), (e.gout | 0) & 4 ? MAT.PLAIN : MAT.METAL);
+      part(-hx - 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, gl(3), (e.gout | 0) & 8 ? MAT.PLAIN : MAT.METAL);
       return;
     }
     const wr = e.van ? 0.36 : 0.32,
       wx = hx - (e.van ? 0.85 : 0.75),
       wy = -hy + wr - 0.02;
     for (const sx of [-1, 1])
-      for (const sz of [-1, 1]) part(sx * wx, wy, sz * (hz - 0.08), wr, 0.1, wr, CYL, tyre, MAT.METAL, HPI);
+      for (const sz of [-1, 1]) {
+        const fl = (e.flat | 0) & (1 << ((sx > 0 ? 0 : 2) + (sz > 0 ? 0 : 1))); /* (version 81) a holed tyre sits flat on its rim: drawn only, the vehicle is one box and does not sink */
+        part(sx * wx, fl ? -hy + wr * 0.62 : wy, sz * (hz - 0.08), fl ? wr * 1.08 : wr, fl ? 0.12 : 0.1, fl ? wr * 0.62 : wr, CYL, tyre, MAT.METAL, HPI);
+      }
     part(hx + 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
     part(-hx - 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
     if (e.van) {
-      part(hx + 0.006, hy * 0.45, 0, 0.006, hy * 0.3, hz * 0.85, BOXS, glass, MAT.METAL);
-      part(hx - 0.7, hy * 0.45, hz + 0.006, 0.45, hy * 0.3, 0.006, BOXS, glass, MAT.METAL);
-      part(hx - 0.7, hy * 0.45, -hz - 0.006, 0.45, hy * 0.3, 0.006, BOXS, glass, MAT.METAL);
+      part(hx + 0.006, hy * 0.45, 0, 0.006, hy * 0.3, hz * 0.85, BOXS, gl(2), MAT.METAL);
+      part(hx - 0.7, hy * 0.45, hz + 0.006, 0.45, hy * 0.3, 0.006, BOXS, gl(0), MAT.METAL);
+      part(hx - 0.7, hy * 0.45, -hz - 0.006, 0.45, hy * 0.3, 0.006, BOXS, gl(1), MAT.METAL);
     }
     for (const sz of [-1, 1])
       part(
@@ -1694,6 +1724,21 @@
         -1.5,
         0.8,
       );
+    }
+  }
+  // (version 81) a fuel fire r metres across: flames rising from all over it, sparks, and smoke above; called each frame with the frame's length
+  function fxFire(x, z, r, dt) {
+    const n = Math.min(14, 2 + r * 5) * dt * 30;
+    for (let i = Math.random() < n - Math.floor(n) ? -1 : 0; i < Math.floor(n); i++) {
+      const a = Math.random() * 6.283,
+        d = Math.sqrt(Math.random()) * r,
+        px = x + Math.cos(a) * d,
+        pz = z + Math.sin(a) * d,
+        hot = Math.random();
+      spawn(px, 0.08, pz, (Math.random() - 0.5) * 0.4, 1.2 + Math.random() * (1.4 + r), (Math.random() - 0.5) * 0.4, 0.45 + Math.random() * 0.5, 0.22 + r * 0.16 + Math.random() * 0.2, 1, 0.45 + hot * 0.4, 0.08 + hot * 0.15, 0.85, true, 1.2, 0.5);
+      if (Math.random() < 0.25)
+        spawn(px, 0.9 + r, pz, (Math.random() - 0.5) * 0.5, 1.4 + Math.random(), (Math.random() - 0.5) * 0.5, 1.6 + Math.random() * 1.2, 0.5 + r * 0.3, 0.1, 0.1, 0.11, 0.5, false, 0.5, 1.4);
+      if (Math.random() < 0.06) spawn(px, 0.3, pz, (Math.random() - 0.5) * 2, 2 + Math.random() * 3, (Math.random() - 0.5) * 2, 0.6, 0.04, 1, 0.8, 0.3, 1, true, -6, 0);
     }
   }
   function fxSpark(x, y, z, n, r, g, b) {
@@ -1973,6 +2018,11 @@
     R.begin();
     ghost = null;
     LQ.length = 0;
+    for (const P of g.s.pools || [])
+      if (P.fire && P.L > 0) {
+        const r = Math.sqrt((P.L * 0.001) / 0.002 / Math.PI);
+        addLight(P.x, 0.9 + r * 0.5, P.z, 5 + r * 5, 1.3, 0.62 + 0.1 * Math.sin(t / 60 + P.x), 0.2, 3);
+      } /* (version 81) a fuel fire lights the yard round it, flickering */
     const w = g.w,
       F = w.F,
       I = w.I;
@@ -2072,6 +2122,8 @@
     updateParticles,
     fxPuff,
     fxSpark,
+    fxFire,
+    addLight,
     fxBlast,
     fxBlood,
     fxMuzzle,
