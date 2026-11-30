@@ -17,7 +17,8 @@
 // Nothing decides that a wall falls or where it breaks: pushes, blows and blasts load the locks, and the overloaded ones let go.
 // bond: the pull a square metre of mortar joint holds, Pa. Lime mortar weathered almost to sand; sound mortar holds two to ten times this. My number.
 // kgm3: mortar's density. The rest are a common clay brick's sizes and weight.
-const MORTAR = { bond: 0.05e6, joint: 0.01, kgm3: 1800 };
+// shatter: the burst pressure, kPa, at which a wall in one piece is taken as its bricks (wallBlast). The same pressure that takes a limb off the dead; my number.
+const MORTAR = { bond: 0.05e6, joint: 0.01, kgm3: 1800, shatter: 2500 };
 const WALLM = { n: 11, courses: 24, behind: 0.75, apart: 0.6, tilt: 0.12 }; // eleven bricks long (2.47 m), twenty-four courses (1.8 m); the dead stood behind it: how far back, and how far to each side of its middle; tilt: leaning this far (radians) its weight is past its edge and it is going over
 const SHOVE = { h: 1.35, steps: 90, reach: 1.1, lo: 0.8, hi: 1.0, noise: 6, hands: 0.2, follow: 0.35 }; // his shoulder's height, how long he leans into it (1.5 s), how near he must stand, how far his arms follow it
 const WBLOW = { J: 2, gap: 6, most: 60 }; // the work masonry does on a part is gathered while it keeps arriving, and worked out as one wound once none has come for gap of the zombies' steps (25 ms) or most of them have passed (a quarter of a second); less than J joules is no wound
@@ -63,7 +64,12 @@ function wallBuild(g, ent, cx, cz, o) {
     az = o.az || 0,
     q0 = yawQ(-az, ax),
     kg = D.kgm * (D.len + D.J) * D.courses,
-    b = w.addBox(cx, D.h / 2, cz, D.len / 2, D.h / 2, D.hz, kg, { kind: K.CRATE, friction: D.B.mu, restitution: 0.05 }),
+    b = w.addBox(cx, D.h / 2, cz, D.len / 2, D.h / 2, D.hz, kg, {
+      kind: K.CRATE,
+      friction: D.B.mu,
+      restitution: 0.05,
+      shun: ZGRP,
+    }),
     W = {
       id: (s.walls || (s.walls = [])).length,
       x: cx,
@@ -79,6 +85,7 @@ function wallBuild(g, ent, cx, cz, o) {
       base: [],
       bs: [],
       n0: 0,
+      tied: o.tied ? 1 : 0,
     },
     e = ent({
       t: 'wslab',
@@ -107,6 +114,36 @@ function wallBuild(g, ent, cx, cz, o) {
     }
   s.walls.push(W);
   return W;
+}
+// THE SHED'S CORNERS AND ROOF. Where one wall meets the next the two are mortared together up the height of the corner: six mortar locks a corner, each holding what
+// its sixth of that upright joint holds (the wall's thickness wide). The roof is bare rafters, 100 x 50 mm softwood, each its own body lying across the two side
+// walls: the sheeting has gone, so what stands inside can be seen. A wall that breaks up loses its corners with it.
+const ZGRP = 851; // the group the dead's parts carry in the yard's world (zombie-setup.js). Masonry leaves meeting them to the zombies' own world, where each pushes the other with its real weight: in the yard's world their parts are fixed things, and a wall leaning on one would be held up, or shoved aside, by a thing nothing can move
+const SHEDM = { locks: 6, raft: { hx: 1.75, hy: 0.025, hz: 0.05, kgm3: 500 } };
+function shedBuild(g, ent, Sh, Ws) {
+  const w = g.w;
+  for (const [ia, ib, x, z] of Sh.ties) {
+    const A = Ws[Sh.w0 + ia],
+      B = Ws[Sh.w0 + ib],
+      hold = MORTAR.bond * 2 * BRICK.hz * (A.h / SHEDM.locks);
+    A.tied = B.tied = 1;
+    for (let k = 0; k < SHEDM.locks; k++)
+      w.joint(A.slab, B.slab, x, ((k + 0.5) * A.h) / SHEDM.locks, z, hold, undefined, 4); // its face looks along the first wall's own z
+  }
+  const R = SHEDM.raft,
+    q = yawQ(-Sh.along[1], Sh.along[0]),
+    top = Ws[Sh.w0 + 1].h;
+  for (const [x, z] of Sh.rafters) {
+    const b = w.addBox(x, top + R.hy, z, R.hx, R.hy, R.hz, 8 * R.hx * R.hy * R.hz * R.kgm3, {
+        kind: K.CRATE,
+        friction: 0.5,
+        restitution: 0.05,
+      }),
+      e = ent({ t: 'rafter', b, st: ST.OK });
+    w.I[b * NI + IO.OW] = e.id;
+    w.setPose(b, x, top + R.hy, z, q[0], q[1], q[2], q[3]);
+    w.I[b * NI + IO.FL] |= FL.F_SLEEP;
+  }
 }
 // THE WALL BECOMES ITS BRICKS: each brick is made where it was laid and mortared to its neighbours there, then given the place, turn and speed it has as part of the slab.
 function wallBricks(g, W, pv) {
@@ -164,6 +201,7 @@ function wallBricks(g, W, pv) {
           kind: K.CRATE,
           friction: B.mu,
           restitution: 0.05,
+          shun: ZGRP,
         }),
         e = { t: 'wallb', b, st: ST.OK, wall: W.id, id: s.ents.length };
       w.setPose(b, at[0], y, at[1], q0[0], q0[1], q0[2], q0[3]);
@@ -277,7 +315,7 @@ function wallStep(g) {
 // slab where each patch is, so a burst at the wall's foot shoves the foot and one at its end turns it. Whether the wall goes over is then the mortar's answer
 // and its weight's. It stays one body: a wall that goes over breaks up where it lands (wallStep). Nothing between the burst and a patch is looked for.
 // Returns the slabs it pushed, so the burst does not push them a second time as plain bodies.
-function wallBlast(g, x, y, z, imp, far) {
+function wallBlast(g, x, y, z, imp, far, kpa) {
   const s = g.s,
     w = g.w,
     F = w.F,
@@ -293,6 +331,30 @@ function wallBlast(g, x, y, z, imp, far) {
       n = [F[r + 2], F[r + 5], F[r + 8]], // the way its face looks
       side = (x - F[q + O.PX]) * n[0] + (y - F[q + O.PY]) * n[1] + (z - F[q + O.PZ]) * n[2] < 0 ? -1 : 1; // which face the burst is on
     if (Math.hypot(x - F[q + O.PX], y - F[q + O.PY], z - F[q + O.PZ]) > far + hx) continue;
+    {
+      // how near the burst is to the face. Where its pressure there passes MORTAR.shatter the wall cannot take it as one body: the push differs too much from one
+      // brick to the next, so it meets the burst as its bricks, each pushed for itself, and its mortar holds or does not.
+      const lx = (x - F[q + O.PX]) * F[r] + (y - F[q + O.PY]) * F[r + 3] + (z - F[q + O.PZ]) * F[r + 6],
+        ly = (x - F[q + O.PX]) * F[r + 1] + (y - F[q + O.PY]) * F[r + 4] + (z - F[q + O.PZ]) * F[r + 7],
+        lz = (x - F[q + O.PX]) * n[0] + (y - F[q + O.PY]) * n[1] + (z - F[q + O.PZ]) * n[2],
+        near = Math.hypot(
+          Math.max(0, Math.abs(lx) - hx),
+          Math.max(0, Math.abs(ly) - hy),
+          Math.max(0, Math.abs(lz) - hz),
+        );
+      if (kpa && kpa(near) >= MORTAR.shatter) {
+        const j0 = w.nj;
+        wallBricks(g, W);
+        /* and the mortar of every brick that itself lies where the pressure passes that mark is gone: those bricks are loose from the first instant */
+        const gone = new Set();
+        for (const b of W.bs)
+          if (kpa(Math.hypot(F[b * S + O.PX] - x, F[b * S + O.PY] - y, F[b * S + O.PZ] - z)) >= MORTAR.shatter)
+            gone.add(b);
+        for (let j = j0; j < w.nj; j++)
+          if (gone.has(w.JI[j * C.JNI + C.JA]) || gone.has(w.JI[j * C.JNI + C.JB])) w.JI[j * C.JNI + C.JALIVE] = 0;
+        continue;
+      }
+    }
     out.push(W.slab);
     const nx = Math.round((2 * hx) / P),
       ny = Math.round((2 * hy) / P),
@@ -591,4 +653,89 @@ function shoveInfo(g) {
     noise: 30,
     why: prone ? 'Not while prone' : g.s.shove ? 'Pushing' : '',
   };
+}
+
+// THE DEMOLITION CHARGE. A bare charge with no casing: no fragments, only its burst. He kneels at a wall that is tied into a building, sets it against the foot of the
+// wall on his side and lights its fuse; how long the setting takes is his Mechanics. It lies there as a real body until the fuse runs out, then bursts where it
+// lies (hits-noise-blasts.js, grenBlast with big). What the burst does to the wall, the walls tied to it, the rafters, the dead and him is the burst's push and
+// pressure at each one's distance; nothing is decided here.
+// big: how many grenades' filling it holds. fuse: game steps (ten seconds). secs: seconds to set at Mechanics 0 and at 100. My numbers.
+const CHARGE = { big: 8, fuse: 600, secs: [8, 3], kg: 2, hx: 0.12, hy: 0.06, hz: 0.07 };
+function chargeSecs(o) {
+  return CHARGE.secs[0] + ((CHARGE.secs[1] - CHARGE.secs[0]) * ((o.sk || {}).mech | 0)) / 100;
+}
+function chargeInfo(g) {
+  const s = g.s,
+    o = op(g),
+    n = s.kit && s.kit.tools ? s.kit.tools.charge | 0 : 0;
+  if (!n) return null;
+  const N = wallNear(g);
+  if (!N || !N.W.tied) return null;
+  const prone = o.stance === STANCE.PRONE;
+  return {
+    eid: g.w.I[(N.W.slab >= 0 ? N.W.slab : N.W.bs[0]) * NI + IO.OW],
+    cmd: prone ? null : ['E'],
+    name: 'Brick wall',
+    act: 'SET CHARGE',
+    tool: 'Demolition charge · ' + n + ' left',
+    skill: 'Mechanics ' + o.sk.mech,
+    note:
+      Math.round(chargeSecs(o) * 10) / 10 + ' s to set · ' + Math.round(CHARGE.fuse / 60) + ' s fuse · get well clear',
+    noise: 70,
+    why: prone ? 'Not while prone' : '',
+  };
+}
+function applyCharge(g) {
+  const s = g.s,
+    o = op(g);
+  if (!busyOk(g) || !(s.kit.tools.charge > 0) || o.stance === STANCE.PRONE) return false;
+  const N = wallNear(g);
+  if (!N || !N.W.tied) return false;
+  busyStart(g, {
+    k: 'charge',
+    n: Math.round(chargeSecs(o) * 60),
+    txt: 'Setting the charge',
+    wall: N.W.id,
+    side: N.side,
+    along: Math.round(N.along * 100) / 100,
+  });
+  return true;
+}
+function chargeSet(g, j) {
+  const s = g.s,
+    w = g.w,
+    W = s.walls[j.wall];
+  if (!(s.kit.tools.charge > 0)) return radio(g, 'YOU', 'Lost the charge.');
+  if (--s.kit.tools.charge <= 0) delete s.kit.tools.charge;
+  const at = wallAt(W, j.along, -j.side * (BRICK.hz + CHARGE.hz + 0.02)),
+    q = yawQ(-W.az, W.ax),
+    b = w.addBox(at[0], CHARGE.hy, at[1], CHARGE.hx, CHARGE.hy, CHARGE.hz, CHARGE.kg, {
+      kind: K.CRATE,
+      friction: 0.7,
+      restitution: 0,
+    }),
+    e = { t: 'dcharge', b, st: ST.OK, fuse: CHARGE.fuse, id: s.ents.length };
+  w.setPose(b, at[0], CHARGE.hy, at[1], q[0], q[1], q[2], q[3]);
+  s.ents.push(e);
+  w.I[b * NI + IO.OW] = e.id;
+  (s.charges || (s.charges = [])).push(e.id);
+  radio(g, 'YOU', 'Charge set at the foot of the wall. ' + Math.round(CHARGE.fuse / 60) + ' seconds.');
+}
+function chargeStep(g) {
+  const s = g.s,
+    w = g.w;
+  for (let i = s.charges.length - 1; i >= 0; i--) {
+    const e = s.ents[s.charges[i]];
+    if (--e.fuse > 0) continue;
+    s.charges.splice(i, 1);
+    const x = px(g, e.b),
+      y = py(g, e.b),
+      z = pz(g, e.b),
+      o = op(g);
+    e.st = ST.GONE;
+    w.remove(e.b);
+    removeFromOrder(w, e.b);
+    grenBlast(g, x, y, z, o ? o.id : -1, CHARGE.big);
+  }
+  if (!s.charges.length) s.charges = null;
 }

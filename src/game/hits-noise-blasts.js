@@ -250,7 +250,12 @@ const GREN = { crr: 0.3, fuse: 225, arm: 78, n: 1200, i1: 60, fall: 1.6, far: 8,
 // (version 78) GREN.n 1200 fragments (was 300; my number). Only the fragments whose straight line passes near a moving body within GREN.reach m (a zombie's part,
 // Rook, a loose prop) are made as real rounds and flown; the rest would only strike the ground or a wall, where nothing is drawn for them, so they are counted
 // and dropped. At most GREN.cap are made per blast, so the blast frame costs what 300 did.
-function grenBlast(g, x, y, z, by) {
+// big: left out for a grenade. For a bare charge it is how many times a grenade's filling it holds: no fragments fly, and everything the burst does by distance
+// (its push, its pressure, how far it reaches) is the grenade's at that distance divided by the cube root of big, the push then multiplied by that root.
+function grenBlast(g, x, y, z, by, big) {
+  const cb = big ? Math.cbrt(big) : 1,
+    far = GREN.far * cb,
+    tnt0 = BW.tnt;
   const s = g.s,
     w = g.w,
     F = w.F,
@@ -284,7 +289,7 @@ function grenBlast(g, x, y, z, by) {
      first GREN.cap in the order drawn were made, so with twelve zombies in the yard the fragments bound for far ones used up the places and a zombie 1 m from the burst
      got 21 of the 80 or so on their way to it. */
   const rays = [];
-  for (let i = 0; i < GREN.n; i++) {
+  for (let i = 0; i < (big ? 0 : GREN.n); i++) {
     const u = 2 * rng.f() - 1,
       a = 2 * Math.PI * rng.f(),
       r = Math.sqrt(1 - u * u),
@@ -334,9 +339,9 @@ function grenBlast(g, x, y, z, by) {
     else s.ents.push(e);
     w.I[b * NI + IO.OW] = e.id;
   }
-  const imp = (d) => GREN.i1 * Math.pow(Math.max(0.3, d), -GREN.fall); // pascal seconds at distance d
+  const imp = (d) => cb * GREN.i1 * Math.pow(Math.max(0.3, d / cb), -GREN.fall); // pascal seconds at distance d
   const slabs = s.walls
-    ? wallBlast(g, x, y, z, imp, GREN.far)
+    ? wallBlast(g, x, y, z, imp, far, (d) => blastKPa(d / cb))
     : null; /* a wall in one piece takes the burst over its whole face, patch by patch (masonry.js) */
   for (let b = 0; b < w.n; b++) {
     const fl = I[b * NI + IO.FL];
@@ -347,7 +352,7 @@ function grenBlast(g, x, y, z, by) {
       dy = F[o + O.PY] - y,
       dz = F[o + O.PZ] - z,
       d = Math.hypot(dx, dy, dz) || 0.01;
-    if (d > GREN.far) continue;
+    if (d > far) continue;
     const hb = w.raycastSolid(x, y + 0.05, z, dx / d, dy / d, dz / d, d, b);
     if (hb >= 0 && I[hb * NI + IO.FL] & FL.F_STATIC) continue; // a wall between: it takes nothing (no wrap-round counted)
     const A = 4 * Math.max(F[o + O.HX] * F[o + O.HY], F[o + O.HY] * F[o + O.HZ], F[o + O.HX] * F[o + O.HZ]) * 0.6,
@@ -360,7 +365,7 @@ function grenBlast(g, x, y, z, by) {
     zWake(g);
     if (zm.frozen && zm.eid != null && s.ents[zm.eid] && s.ents[zm.eid].st === ST.DOWN) {
       const dm = Math.hypot(zm.hull.pos.x * MS - x, zm.hull.pos.z * MS - z);
-      if (dm < GREN.far) zFreeze(g, s.ents[zm.eid], false);
+      if (dm < far) zFreeze(g, s.ents[zm.eid], false);
     } /* (version 77) a dead body at rest is woken by the blast that reaches it */
     const X = x / MS,
       Y = y / MS,
@@ -372,7 +377,7 @@ function grenBlast(g, x, y, z, by) {
         dz = b.pos.z - Z,
         dm = Math.hypot(dx, dy, dz) || 0.01,
         d = dm * MS;
-      if (d > GREN.far) continue;
+      if (d > far) continue;
       const A = 4 * Math.max(b.hx * b.hy, b.hy * b.hz, b.hx * b.hz) * MS * MS * 0.6,
         J = imp(d) * A,
         dv = J / (b.mass * kg) / MS;
@@ -382,9 +387,11 @@ function grenBlast(g, x, y, z, by) {
     }
     mscale(0);
   }
+  BW.tnt = tnt0 * (big || 1);
   blastTear(g, x, y, z);
   blastWave(g, x, y, z, rng);
-  noise(g, x, z, 45, 'blast');
+  BW.tnt = tnt0;
+  noise(g, x, z, big ? 70 : 45, 'blast');
   vehFlash(g, x, z); // (version 81) its flash lights spilled fuel within reach
 }
 // THE BLAST WAVE ON HIM (version 83). The peak pressure of the wave at d metres from W kg of TNT is Brode's formula for a burst in open air, with the charge counted

@@ -19,6 +19,7 @@ Object.assign(TOOL, {
   hammer: { n: 'Hammer', dur: 30, unit: 'jobs left' },
   pliers: { n: 'Pliers', dur: 30, unit: 'jobs left' },
   spray: { n: 'Clotting spray', dur: 3, unit: 'sprays left' },
+  charge: { n: 'Demolition charge', dur: 1, least: 1, unit: 'left' }, // masonry.js
 });
 const BOOKN = {
   shop: 'Workshop manual',
@@ -40,6 +41,7 @@ const PLACE = {
     rows: [
       ['tool', 'hammer', 5],
       ['tool', 'pliers', 3],
+      ['tool', 'charge', 1],
       ['mat', 'nails', 5, 8, 16],
       ['mat', 'tape', 3, 1, 2],
       ['mat', 'wire', 4, 1, 3],
@@ -199,7 +201,7 @@ function lootThing(row, rk) {
   const [kind, id, , lo, hi] = row,
     n = lo == null ? 1 : lo + rk.int(hi - lo + 1);
   return kind === 'tool'
-    ? { k: 'tool', t: id, u: Math.max(3, Math.round(TOOL[id].dur * (0.4 + 0.6 * rk.f()))), n: 1 }
+    ? { k: 'tool', t: id, u: Math.max(TOOL[id].least || 3, Math.round(TOOL[id].dur * (0.4 + 0.6 * rk.f()))), n: 1 }
     : kind === 'mat'
       ? { k: 'mat', m: id, n }
       : kind === 'book'
@@ -311,7 +313,15 @@ function yardExtras(g, ent, seed) {
     rk = new RNG((seed ^ 0x10075) >>> 0);
   const occ = [];
   for (const e of s.ents) {
-    if (e.b == null || e.t === 'op' || e.t === 'wallb' || e.t === 'wslab' || e.t === 'glass' || e.t === 'cartop')
+    if (
+      e.b == null ||
+      e.t === 'op' ||
+      e.t === 'wallb' ||
+      e.t === 'wslab' ||
+      e.t === 'rafter' ||
+      e.t === 'glass' ||
+      e.t === 'cartop'
+    )
       continue;
     w.inertia(e.b);
     const q = e.b * S,
@@ -360,6 +370,7 @@ function yardExtras(g, ent, seed) {
   s.kit.books = {};
   s.kit.traps = {};
   s.kit.tools.spray = TOOL.spray.dur; // he comes into the yard with one can
+  s.kit.tools.charge = 1; // and one demolition charge (masonry.js); a workbench may hold another
   s.know = { rcp: { bandage: 1, grip: 1, spikes: 1, firebottle: 1, cord: 1 }, read: {}, dead: 0 };
 }
 
@@ -687,6 +698,7 @@ function busyStep(g) {
   else if (j.k === 'read') readDone(g, j.id);
   else if (j.k === 'study') studyDone(g, j.c);
   else if (j.k === 'set') trapSet(g, j);
+  else if (j.k === 'charge') chargeSet(g, j);
   else if (j.k === 'pick') pickDone(g, j.c);
   else if (j.k === 'cut') rigCutDone(g, j.c); // a rig's rope (rigs.js)
 }
@@ -1440,6 +1452,8 @@ function useInfo(g) {
       why: !has ? 'Needs a crowbar' : prone ? 'Not while prone' : '',
     };
   }
+  const ch = chargeInfo(g);
+  if (ch) return ch;
   const sh = shoveInfo(g);
   if (sh) return sh;
   const gl = opNear(g, ['cache'], 1.8, (e) => e.st === ST.OK && glazed(g, e));

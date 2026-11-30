@@ -17,17 +17,29 @@ const YGEN = {
   zApart: 4,
   zClear: 1.2,
 };
-// the ruin (masonry.js): half its plot's side, its three standing walls about its middle before it is turned (where, which way each runs, bricks long, courses high: a ruin's walls stand to different heights), and where the two dead inside stand. My numbers.
-const RUIN = {
-  half: 2.1,
+// THE SHED (masonry.js): a whole brick shed about its middle before it is turned. Five walls: the back, two sides butted against the back wall's inner face, and two short front walls
+// either side of the doorway. ties: the corners where one wall is mortared to the next (the two walls, and where). rafters: where the roof timbers lie across the side walls.
+// dead: where the two inside stand (well apart and clear of the walls: as they find their feet they shift up to half a metre). half: half the side of its plot. Sizes are my numbers.
+const ZPACE = 0.64;
+const SHED = {
+  half: 2.6,
   walls: [
-    { x: 0, z: 1.25, ax: 1, az: 0, n: 11, courses: 24 },
-    { x: -1.4, z: 0.1, ax: 0, az: 1, n: 9, courses: 22 },
-    { x: 1.4, z: 0.1, ax: 0, az: 1, n: 9, courses: 18 },
+    { x: 0, z: 1.3, ax: 1, az: 0, n: 15, courses: 24 },
+    { x: -1.63125, z: 0.00625, ax: 0, az: 1, n: 11, courses: 24 },
+    { x: 1.63125, z: 0.00625, ax: 0, az: 1, n: 11, courses: 24 },
+    { x: -1.125, z: -1.175, ax: 1, az: 0, n: 4, courses: 24 },
+    { x: 1.125, z: -1.175, ax: 1, az: 0, n: 4, courses: 24 },
   ],
+  ties: [
+    [0, 1, -1.63125, 1.24375],
+    [0, 2, 1.63125, 1.24375],
+    [1, 3, -1.575, -1.175],
+    [2, 4, 1.575, -1.175],
+  ],
+  rafters: [-1, -0.5, 0, 0.5, 1],
   dead: [
-    [-0.5, 0.45],
-    [0.5, -0.1],
+    [-0.75, 0],
+    [0.75, 0],
   ],
 };
 const YCOL = {
@@ -60,6 +72,14 @@ function yardLayout(M, rng, R) {
       if (x + hx + gap > o[0] && x - hx - gap < o[2] && z + hz + gap > o[1] && z - hz - gap < o[3]) return false;
     return true;
   };
+  /* one of the dead that is to end up standing at a given spot: as it finds its feet it takes a pace of about ZPACE m the way it faces (measured: 0.59 to 0.70 over twelve),
+     so it is set down that far back */
+  const stood = (x, z, yaw) =>
+    L.z.push([
+      Math.round((x - ZPACE * Math.sin(yaw)) * 100) / 100,
+      Math.round((z - ZPACE * Math.cos(yaw)) * 100) / 100,
+      yaw,
+    ]);
   const take = (x, z, hx, hz) => occ.push([x - hx, z - hz, x + hx, z + hz]);
   const spot = (hx, hz, gap, sc, fx, fz) => {
     for (let k = 0; k < 300; k++) {
@@ -118,11 +138,7 @@ function yardLayout(M, rng, R) {
       L.bw = [p[0], p[1] - 1.1];
       occ[occ.length - 1] = [p[0] - 1.3, L.bw[1] - 0.15, p[0] + 1.3, L.bw[1] + 0.15];
       for (const sg of [-1, 1])
-        L.z.push([
-          Math.round((p[0] + sg * WALLM.apart) * 100) / 100,
-          Math.round((L.bw[1] + WALLM.behind) * 100) / 100,
-          Math.round(rng.range(-0.6, 0.6) * 1000) / 1000,
-        ]);
+        stood(p[0] + sg * WALLM.apart, L.bw[1] + WALLM.behind, Math.round(rng.range(-0.6, 0.6) * 1000) / 1000);
     } else L.bw = null;
     L.walls = L.bw
       ? [
@@ -138,21 +154,29 @@ function yardLayout(M, rng, R) {
         ]
       : [];
   }
-  /* THE RUIN: what is left of a brick shed. Its back wall and two side walls still stand, each on its own (the corners have gone, so nothing ties one to the next), the front and the roof long
-     fallen. It opens one of the four ways by the seed. Two of the dead stand inside. Any of the three can be shoved over, inward from outside or outward from inside. */
+  /* THE SHED: a whole brick shed, its walls mortared to each other at the corners, bare rafters across the top, a doorway in the front. It faces one of the four ways by the seed.
+     Two of the dead stand inside. */
   {
-    const p = spot(RUIN.half, RUIN.half, 0.8, 9);
-    L.ruin = null;
+    const p = spot(SHED.half, SHED.half, 0.8, 9);
+    L.shed = null;
     if (p) {
-      const k = rng.int(4),
+      const k = G._shedK != null ? (rng.int(4), G._shedK) : rng.int(4), // G._shedK: tools/charge-test.cjs turns the shed a chosen way
         turn = (x, z) => (k === 0 ? [x, z] : k === 1 ? [-z, x] : k === 2 ? [-x, -z] : [z, -x]), // a quarter turn at a time
         at = (x, z) => {
           const t = turn(x, z);
-          return [Math.round((p[0] + t[0]) * 100) / 100, Math.round((p[1] + t[1]) * 100) / 100];
+          return [Math.round((p[0] + t[0]) * 1e5) / 1e5, Math.round((p[1] + t[1]) * 1e5) / 1e5];
         };
       occ.pop();
-      L.ruin = { x: p[0], z: p[1], k };
-      for (const q of RUIN.walls) {
+      L.shed = {
+        x: p[0],
+        z: p[1],
+        k,
+        w0: L.walls.length,
+        ties: SHED.ties.map((t) => [t[0], t[1]].concat(at(t[2], t[3]))),
+        rafters: SHED.rafters.map((z) => at(0, z)),
+        along: turn(1, 0),
+      };
+      for (const q of SHED.walls) {
         const c = at(q.x, q.z),
           a = turn(q.ax, q.az),
           hl = (q.n * (2 * BRICK.hx + MORTAR.joint)) / 2,
@@ -165,13 +189,14 @@ function yardLayout(M, rng, R) {
           az: a[1],
           n: q.n,
           courses: q.courses,
-          keep: [p[0] - RUIN.half - 1, p[1] - RUIN.half - 1, p[0] + RUIN.half + 1, p[1] + RUIN.half + 1],
+          tied: 1,
+          keep: [p[0] - SHED.half - 1, p[1] - SHED.half - 1, p[0] + SHED.half + 1, p[1] + SHED.half + 1],
         });
         occ.push([c[0] - hx, c[1] - hz, c[0] + hx, c[1] + hz]);
       }
-      for (const q of RUIN.dead) {
+      for (const q of SHED.dead) {
         const c = at(q[0], q[1]);
-        L.z.push([c[0], c[1], Math.round(rng.range(-Math.PI, Math.PI) * 1000) / 1000]);
+        stood(c[0], c[1], Math.round(rng.range(-Math.PI, Math.PI) * 1000) / 1000);
       }
     }
   }

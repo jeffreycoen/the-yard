@@ -34,6 +34,8 @@ function cmd(g, c) {
     if (!applySpray(g)) return false;
   } else if (c[0] === 'V') {
     if (!applyShove(g)) return false;
+  } else if (c[0] === 'E') {
+    if (!applyCharge(g)) return false;
   } else if (c[0] === 'U') {
     if (!applyTrapLift(g)) return false;
   } else if (c[0] === 'X') {
@@ -299,7 +301,8 @@ G.game = {
   _trapSet: trapSet,
   MORTAR,
   WALLM,
-  RUIN,
+  SHED,
+  CHARGE,
   wallOf,
   wallAt,
   SHOVE,

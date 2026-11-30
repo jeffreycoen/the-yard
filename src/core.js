@@ -300,6 +300,7 @@
     F[o + MASS] = mass;
     I[oi + SH] = shape;
     I[oi + GR] = opt.group || 0;
+    I[oi + I7] = opt.shun || 0;
     I[oi + KD] = opt.kind || 0;
     I[oi + OW] = opt.owner === undefined ? -1 : opt.owner;
     I[oi + HIT] = -1;
@@ -1255,6 +1256,11 @@
           continue;
         const ga = I[a * NI + GR];
         if (ga !== 0 && ga === I[b * NI + GR]) continue;
+        if (
+          (I[a * NI + I7] !== 0 && I[a * NI + I7] === I[b * NI + GR]) ||
+          (I[b * NI + I7] !== 0 && I[b * NI + I7] === ga)
+        )
+          continue; // a body may name one group it leaves to another solver (opt.shun): masonry and the dead's parts, which meet in the zombies' world
         pairs++;
         const lo = a < b ? a : b,
           hi = a < b ? b : a;

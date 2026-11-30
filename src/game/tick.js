@@ -18,7 +18,8 @@ function tick(g) {
     J.apply(J.val);
     mscale(0);
   } // its answer is due: used now, or, if not yet worked out, time waits for it
-  if (s.yard) rigStep(g); /* ropes shot or parted, and how each loose load is moving, before the dead are stepped (rigs.js) */
+  if (s.yard)
+    rigStep(g); /* ropes shot or parted, and how each loose load is moving, before the dead are stepped (rigs.js) */
   zTick(g);
   if (s.yard) {
     airStep(g);
@@ -44,6 +45,7 @@ function tick(g) {
   if (s.shove) shoveStep(g);
   if (s.walls) wallTell(g);
   if (s.walls) wallStep(g);
+  if (s.charges) chargeStep(g);
   if (s.walk) walkStep(g);
   else if (s.live && r.slice) stickStep(g);
   if (s.yard) gunStep(g);
