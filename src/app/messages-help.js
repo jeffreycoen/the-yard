@@ -82,13 +82,13 @@ function yardHelp() {
     '<p><b>The goal.</b> Your jeep is almost out of petrol. Find ' +
     Gm.JEEP.need +
     ' litres in the yard, pour it into the tank, and drive out through the gate in the north wall.</p>' +
-    '<p><b>The dead.</b> Each one looks ahead of itself, shown as a cone on the ground. A calm one only sees a few steps. Once it has noticed you it sees much further. Crouching or lying down makes you harder to see. They hear gunshots, breaking glass and running, and they can smell you when the wind blows from you to them. You only see the ones you have spotted yourself.</p>' +
+    '<p><b>The dead.</b> Each one looks ahead of itself, shown as a cone on the ground. A calm one only sees a few steps. Once it has noticed you it sees much further. Crouching or lying down makes you harder to see. They hear gunshots, breaking glass and running, and they can smell you when the wind blows from you to them. You only see the ones you have spotted yourself. More wander in from the road as time goes on.</p>' +
     '<p><b>Fighting them.</b> Where you hit matters. A shot to the brain kills at once. Enough hits to the body kill too. A broken leg puts one on the ground, but it will crawl after you. A bite or scratch can infect you. Medicine cures the infection if you take it in time.</p>' +
     '<p><b>Staying alive.</b> The bar at the top is your life. Wounds bleed. Clotting spray seals them fast, a bandage binds the worst one, and medicine patches you up. The red button by the sticks does whichever is needed next.</p>' +
     '<p><b>Searching.</b> Things you can search are outlined in purple when you are close. They turn grey once emptied. Press USE to search. Weapons, food and medicine take a pack slot each. Materials, ammunition and things to throw weigh nothing. Carry more than three things in your pack and you slow down.</p>' +
     '<p><b>Making things.</b> Tap MAKE under your card on the left. Books and notes you find teach new things to make. Cutting open a dead one teaches you how close the others are to dropping.</p>' +
     '<p><b>Traps.</b> Set them from the MAKE screen. They go on the ground just ahead of you. A tripwire knocks the dead over, spikes and jaws catch their feet, and poured petrol burns when fire reaches it. Stand by one of your traps and press USE to pick it back up.</p>' +
-    '<p><b>Heavy loads.</b> Some loads hang from ropes around the yard. Cut the rope with a knife or hatchet, or shoot it, and whatever is under it gets crushed. Brick walls can be shoved over or blown down with a charge.</p>' +
+    '<p><b>Walls.</b> A loose brick wall can be shoved over, and a demolition charge brings one down. Whatever is under it when it falls gets crushed.</p>' +
     '<p><b>Looking around.</b> Drag the ground to look around. Pinch to zoom, twist to turn the view. The buttons on the right do the same.</p>' +
     (Gm.canMode(A.g)
       ? '<label class="chk"><input type="checkbox" id="pc"' +
