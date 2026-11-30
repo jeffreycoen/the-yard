@@ -314,7 +314,7 @@
     },
     rook: {
       suit: [0.33, 0.39, 0.27],
-      suit2: [0.25, 0.29, 0.21],
+      suit2: [0.3, 0.26, 0.2],
       rig: [0.4, 0.36, 0.23],
       gear: [0.13, 0.13, 0.1],
       boots: [0.1, 0.09, 0.07],
@@ -322,8 +322,10 @@
       skin: [0.8, 0.64, 0.52],
       hood: [0.36, 0.4, 0.27],
       glow: [1.0, 0.85, 0.3],
+      pack: [0.44, 0.37, 0.24],
+      roll: [0.2, 0.27, 0.33],
       m: MAT.CAMO,
-      m2: MAT.CAMO,
+      m2: MAT.CLOTH,
     },
     guard: {
       suit: [0.47, 0.51, 0.37],
@@ -454,7 +456,11 @@
         st === 'varga' ? L.fur : L.gloves,
         st === 'varga' ? MAT.CLOTH : MAT.GEAR,
       );
-    p2(0, -0.268, 0.006, 0.044 * k, 0.05, 0.05 * k, SOFT, L.gloves, st === 'dead' ? MAT.SKIN : MAT.GEAR);
+    const hm = st === 'dead' ? MAT.SKIN : MAT.GEAR;
+    p2(0, -0.268, 0.006, 0.044 * k, 0.05, 0.05 * k, SOFT, L.gloves, hm);
+    p2(0, -0.318, 0.022, 0.04 * k, 0.026, 0.034 * k, SOFT, L.gloves, hm, 0.5); // fingers, curled
+    p2(-side * 0.04 * k, -0.275, 0.03, 0.014, 0.03, 0.016, ELL, L.gloves, hm, 0.4); // thumb
+    if (st === 'rook') p2(0, -0.215, 0, 0.058 * k, 0.014, 0.062 * k, CYL, L.gear, MAT.GEAR); // cuff
   }
   // the trunk from the hip line (the current frame) up to the neck; u stretches it for taller figures
   function torso(L, k, u, st, pose) {
@@ -492,8 +498,54 @@
       p2(0, 0.37 * u, 0.1, 0.17, 0.12, 0.04, SOFT, L.rig, L.m);
       for (const sx of [-0.1, 0.1]) p2(sx, 0.26 * u, 0.13, 0.05, 0.06, 0.028, SOFT, L.rig, L.m);
       p2(0, 0.535 * u, 0.01, 0.13, 0.05, 0.135, ELL, L.hood, L.m); // scarf
-      p2(0, 0.25 * u, -0.14, 0.2, 0.3, 0.035, SOFT, L.hood, L.m, 0.1); // cape
-      p2(0.0, by, -0.13, 0.08, 0.05, 0.04, SOFT, L.gear, MAT.GEAR);
+      p2(0, 0.06, 0, 0.19 * k, 0.07, 0.13 * k, SOFT, L.suit, L.m); // the jacket's hem over his trousers
+      p2(0, 0.3 * u, 0.128, 0.006, 0.19, 0.004, BOXS, L.gear, MAT.GEAR); // its zip
+      // HIS PACK (drawn only, inside his own box): a canvas rucksack with a lid, a side pocket each side, a rolled blanket strapped on top, and its two straps over his shoulders
+      p2(0, 0.32 * u, -0.155, 0.15, 0.17, 0.062, SOFT, L.pack, MAT.CLOTH);
+      p2(
+        0,
+        0.46 * u,
+        -0.158,
+        0.155,
+        0.045,
+        0.068,
+        SOFT,
+        [L.pack[0] * 0.8, L.pack[1] * 0.8, L.pack[2] * 0.8],
+        MAT.CLOTH,
+      ); // lid
+      p2(
+        0,
+        0.23 * u,
+        -0.222,
+        0.09,
+        0.07,
+        0.02,
+        SOFT,
+        [L.pack[0] * 0.86, L.pack[1] * 0.86, L.pack[2] * 0.86],
+        MAT.CLOTH,
+      ); // back pocket
+      for (const sx of [-1, 1]) {
+        p2(
+          sx * 0.16,
+          0.26 * u,
+          -0.15,
+          0.03,
+          0.085,
+          0.045,
+          SOFT,
+          [L.pack[0] * 0.86, L.pack[1] * 0.86, L.pack[2] * 0.86],
+          MAT.CLOTH,
+        ); // side pocket
+        p2(sx * 0.07, 0.46 * u, -0.228, 0.012, 0.05, 0.004, BOXS, L.gear, MAT.GEAR); // lid strap and buckle
+        p2(sx * 0.07, 0.42 * u, -0.232, 0.016, 0.012, 0.004, BOXS, STEEL, MAT.METAL);
+        p2(sx * 0.115, 0.4 * u, 0.128, 0.022, 0.13, 0.008, SOFT, L.gear, MAT.GEAR, -0.05); // shoulder strap down his chest
+        p2(sx * 0.115, 0.535 * u, 0.0, 0.024, 0.012, 0.13, SOFT, L.gear, MAT.GEAR); // and over the shoulder
+        p2(sx * 0.1, 0.545 * u, -0.158, 0.012, 0.062, 0.012, BOXS, L.gear, MAT.GEAR); // the roll's ties
+      }
+      p2(0, 0.545 * u, -0.158, 0.2, 0.05, 0.05, ELL, L.roll, MAT.CLOTH); // rolled blanket
+      p2(0, 0.24 * u, 0.126, 0.14, 0.012, 0.006, BOXS, L.gear, MAT.GEAR); // chest strap
+      p2(-0.15, by - 0.05, -0.04, 0.035, 0.07, 0.035, CYL, [0.2, 0.26, 0.2], MAT.METAL); // water bottle on his belt
+      p2(-0.15, by + 0.03, -0.04, 0.016, 0.018, 0.016, CYL, L.gear, MAT.GEAR);
     } else if (st === 'guard') {
       p2(0, -0.02, 0, 0.196 * k, 0.07, 0.132 * k, SOFT, L.suit, L.m); // the skirt of the parka
       p2(0, 0.535 * u, 0.0, 0.135 * k, 0.05, 0.13 * k, ELL, L.fur, MAT.CLOTH); // fur collar
@@ -548,9 +600,14 @@
       p2(0, -0.065, 0.012, 0.105, 0.065, 0.108, SOFT, L.hood, L.m); // scarf over the mouth
       p2(0, 0.065, 0, 0.158, 0.008, 0.158, CYL, L.hood, L.m);
       p2(0, 0.105, 0, 0.112, 0.045, 0.116, CYL + 0.12, L.hood, L.m, Math.PI); // brimmed hat
-      p2(-0.04, 0.012, 0.1, 0.014, 0.01, 0.008, ELL, EYE, MAT.GEAR);
-      p2(0.042, 0.012, 0.115, 0.026, 0.026, 0.03, CYL, L.gear, MAT.GEAR, HPI);
-      p2(0.042, 0.012, 0.147, 0.02, 0.02, 0.004, ELL, lit ? L.glow : L.gear, lit ? MAT.EMIS : MAT.GEAR); // eyepiece
+      p2(0, -0.012, 0.108, 0.017, 0.03, 0.02, ELL, L.skin, MAT.SKIN); // nose, above the scarf
+      for (const sx of [-0.04, 0.04]) {
+        p2(sx, 0.02, 0.098, 0.018, 0.012, 0.008, ELL, [0.9, 0.88, 0.82], MAT.GEAR); // eyes
+        p2(sx, 0.02, 0.105, 0.008, 0.009, 0.004, ELL, EYE, MAT.GEAR);
+        p2(sx, 0.042, 0.097, 0.024, 0.007, 0.009, SOFT, [0.22, 0.16, 0.11], MAT.CLOTH); // brows
+        p2(sx * 2.62, 0, 0, 0.012, 0.03, 0.02, ELL, L.skin, MAT.SKIN); // ears
+      }
+      p2(0, 0.01, -0.06, 0.1, 0.07, 0.07, ELL, [0.2, 0.15, 0.1], MAT.CLOTH); // hair under the hat at the back
     } else if (st === 'heavy') {
       p2(0, 0.012, 0, 0.134, 0.142, 0.14, ELL, L.hat, MAT.METAL);
       p2(0, 0.012, 0.118, 0.092, 0.03, 0.022, SOFT, lit ? L.glow : L.gear, lit ? MAT.EMIS : MAT.GEAR); // visor slit
