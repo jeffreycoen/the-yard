@@ -996,12 +996,64 @@
       L[1] = z;
     } else LASTP.set(key, [x, z]);
     const TR = CSC.tracks || (CSC.tracks = []);
-    TR.push([x, z, cs, sn, hl, hw, CT]);
+    TR.push([x, z, cs, sn, hl, hw, CT, hw > 0.1 ? 1 : 0]);
     if (TR.length > 260) TR.shift();
   }
   function blob(x, z, y, r) {
     if (!CSC || ghost) return;
     (CSC.blobs || (CSC.blobs = [])).push([x, z, r, Math.max(0.12, Math.min(1, 1.25 - y))]);
+  }
+  // WOUNDS THAT SHOW (drawn only): where a round really went into or came out of one of the dead, a dark wet hole is kept on that very body part, at that very spot,
+  // with a run of blood below it. The spot is stored in the part's own frame, so it stays put as the part moves. The newest 6 on each part are kept.
+  function wound(SC, g, p, big) {
+    const F = g.w.F,
+      I = g.w.I;
+    let best = -1,
+      bd = 0.12,
+      bl = null;
+    for (const e of Gm.zEnts(g))
+      for (const b of e.parts || []) {
+        if (!(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
+        const o = b * S,
+          dx = p[0] - F[o],
+          dy = p[1] - F[o + 1],
+          dz = p[2] - F[o + 2];
+        if (dx * dx + dy * dy + dz * dz > 0.36) continue;
+        const qw = F[o + 3],
+          qx = -F[o + 4],
+          qy = -F[o + 5],
+          qz = -F[o + 6],
+          cx = qy * dz - qz * dy + qw * dx,
+          cy = qz * dx - qx * dz + qw * dy,
+          cz = qx * dy - qy * dx + qw * dz,
+          lx = dx + 2 * (qy * cz - qz * cy),
+          ly = dy + 2 * (qz * cx - qx * cz),
+          lz = dz + 2 * (qx * cy - qy * cx),
+          hx = F[o + O.HX],
+          hy = F[o + O.HY],
+          hz = F[o + O.HZ],
+          d = Math.hypot(
+            Math.max(Math.abs(lx) - hx, 0),
+            Math.max(Math.abs(ly) - hy, 0),
+            Math.max(Math.abs(lz) - hz, 0),
+          );
+        if (d < bd) {
+          bd = d;
+          best = b;
+          bl = [
+            Math.max(-hx, Math.min(hx, lx)) * 0.92,
+            Math.max(-hy, Math.min(hy, ly)) * 0.96,
+            Math.max(-hz, Math.min(hz, lz)) * 0.92,
+            big ? 0.046 : 0.03,
+          ];
+        }
+      }
+    if (best < 0) return;
+    const M = SC.wounds || (SC.wounds = new Map());
+    let L = M.get(best);
+    if (!L) M.set(best, (L = []));
+    L.push(bl);
+    if (L.length > 6) L.shift();
   }
   function drawBody(g, w, b, t, opt) {
     const F = w.F,
@@ -1154,12 +1206,39 @@
           TH = [0.62, 0.57, 0.42];
         tint = dead ? 0.6 : 1;
         if (!ghost) {
+          const WL = CSC && CSC.wounds && CSC.wounds.get(b);
+          if (WL)
+            for (const q of WL) {
+              part(
+                q[0] * 0.88,
+                q[1],
+                q[2] * 0.88,
+                q[3] * 1.5,
+                q[3] * 1.5,
+                q[3] * 1.5,
+                ELL,
+                [0.12, 0.25, 0.04],
+                MAT.GEAR,
+              );
+              part(q[0], q[1], q[2], q[3] * 0.75, q[3] * 0.75, q[3] * 0.75, ELL, [0.03, 0.06, 0.02], MAT.GEAR);
+              part(
+                q[0] * 0.9,
+                q[1] - q[3] * 1.5,
+                q[2] * 0.9,
+                q[3] * 0.55,
+                q[3] * 1.6,
+                q[3] * 0.55,
+                ELL,
+                [0.1, 0.21, 0.03],
+                MAT.GEAR,
+              );
+            }
           if (i === 6 || i === 12) {
-            if (by < hy + 0.05 && CP && (CF[o] - CP[o]) ** 2 + (CF[o + 2] - CP[o + 2]) ** 2 < 0.00002)
+            if (by < hy + 0.09 && CP && (CF[o] - CP[o]) ** 2 + (CF[o + 2] - CP[o + 2]) ** 2 < 0.00002)
               track(b, bx, bz, 0.22, 0.135, 0.055);
           } else if (i === 0 || i === 13) {
             blob(bx, bz, by - hy * 0.5, i === 0 ? 0.3 : 0.34);
-            if (i === 13 && by < 0.42) track(b, bx, bz, 0.2, 0.3, 0.22);
+            if (i === 13 && by < 0.42) track(b, bx, bz, 0.3, 0.3, 0.2);
           }
         }
         if (i === 0) {
@@ -1548,7 +1627,7 @@
           cb = 0.08 + cb * 0.08;
         } /* (version 81) burnt out: its paint gone to soot */
       }
-      if (e.t === 'car' || e.t === 'cartop') mat = MAT.METAL;
+      if (e.t === 'car' || e.t === 'cartop') mat = MAT.PAINT;
     } /* containers and vehicles: their own paint (version 65) */
     let k = 1;
     if (kind === K.DART || kind === K.SHOT || kind === K.ESHOT) k = 2.2;
@@ -1630,8 +1709,25 @@
       wy = -hy + wr - 0.02;
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) {
-        const fl = (e.flat | 0) & (1 << ((sx > 0 ? 0 : 2) + (sz > 0 ? 0 : 1))); /* (version 81) a holed tyre sits flat on its rim: drawn only, the vehicle is one box and does not sink */
-        part(sx * wx, fl ? -hy + wr * 0.62 : wy, sz * (hz - 0.08), fl ? wr * 1.08 : wr, fl ? 0.12 : 0.1, fl ? wr * 0.62 : wr, CYL, tyre, MAT.METAL, HPI);
+        const fl =
+          (e.flat | 0) &
+          (1 <<
+            ((sx > 0 ? 0 : 2) +
+              (sz > 0
+                ? 0
+                : 1))); /* (version 81) a holed tyre sits flat on its rim: drawn only, the vehicle is one box and does not sink */
+        part(
+          sx * wx,
+          fl ? -hy + wr * 0.62 : wy,
+          sz * (hz - 0.08),
+          fl ? wr * 1.08 : wr,
+          fl ? 0.12 : 0.1,
+          fl ? wr * 0.62 : wr,
+          CYL,
+          tyre,
+          MAT.METAL,
+          HPI,
+        );
       }
     part(hx + 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
     part(-hx - 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
@@ -1745,6 +1841,33 @@
       }
       L.push([l[0], 1.6, l[1], 6.5, 0.2, 0.85, 0.45]);
     }
+    if (g.s.yard) {
+      // THE YARD'S WALL LAMPS (drawn only; nothing in the game sees or hides by them): two old sodium lamps on the inner face of each long wall, each a small
+      // bracket and bulb fixed to the real wall, throwing a warm pool on the snow. Only the lamps near the view are lit each frame.
+      const F = g.w.F,
+        I = g.w.I;
+      for (let b = 0; b < g.w.n; b++) {
+        if (I[b * NI + IO.KD] !== K.WALL || !(I[b * NI + IO.FL] & FL.F_STATIC)) continue;
+        const o = b * S,
+          hx = F[o + O.HX],
+          hy = F[o + O.HY],
+          hz = F[o + O.HZ],
+          alongX = hx > hz,
+          len = alongX ? hx : hz;
+        if (len < 8) continue;
+        const top = F[o + 1] + hy;
+        for (const k of [-0.5, 0.5]) {
+          const ix = alongX ? 0 : -Math.sign(F[o]) || 1,
+            iz = alongX ? -Math.sign(F[o + 2]) || 1 : 0,
+            th = alongX ? hz : hx,
+            x = F[o] + (alongX ? k * len : ix * (th + 0.09)),
+            z = F[o + 2] + (alongX ? iz * (th + 0.09) : k * len);
+          box(x, top - 0.16, z, alongX ? 0.11 : 0.09, 0.05, alongX ? 0.09 : 0.11, [0.13, 0.14, 0.16], MAT.METAL);
+          box(x + ix * 0.02, top - 0.25, z + iz * 0.02, 0.07, 0.045, 0.07, [1, 0.74, 0.38], MAT.EMIS, 1, 1);
+          L.push([x + ix * 1.6, top + 0.3, z + iz * 1.6, 10.5, 2.3, 1.25, 0.5]);
+        }
+      }
+    }
     return { decor: D, lamps: L, scorch: [], seed: g.s.seed };
   }
 
@@ -1791,10 +1914,59 @@
         px = x + Math.cos(a) * d,
         pz = z + Math.sin(a) * d,
         hot = Math.random();
-      spawn(px, 0.08, pz, (Math.random() - 0.5) * 0.4, 1.2 + Math.random() * (1.4 + r), (Math.random() - 0.5) * 0.4, 0.45 + Math.random() * 0.5, 0.22 + r * 0.16 + Math.random() * 0.2, 1, 0.45 + hot * 0.4, 0.08 + hot * 0.15, 0.85, true, 1.2, 0.5);
+      spawn(
+        px,
+        0.08,
+        pz,
+        (Math.random() - 0.5) * 0.4,
+        1.2 + Math.random() * (1.4 + r),
+        (Math.random() - 0.5) * 0.4,
+        0.45 + Math.random() * 0.5,
+        0.22 + r * 0.16 + Math.random() * 0.2,
+        1,
+        0.45 + hot * 0.4,
+        0.08 + hot * 0.15,
+        0.85,
+        true,
+        1.2,
+        0.5,
+      );
       if (Math.random() < 0.25)
-        spawn(px, 0.9 + r, pz, (Math.random() - 0.5) * 0.5, 1.4 + Math.random(), (Math.random() - 0.5) * 0.5, 1.6 + Math.random() * 1.2, 0.5 + r * 0.3, 0.1, 0.1, 0.11, 0.5, false, 0.5, 1.4);
-      if (Math.random() < 0.06) spawn(px, 0.3, pz, (Math.random() - 0.5) * 2, 2 + Math.random() * 3, (Math.random() - 0.5) * 2, 0.6, 0.04, 1, 0.8, 0.3, 1, true, -6, 0);
+        spawn(
+          px,
+          0.9 + r,
+          pz,
+          (Math.random() - 0.5) * 0.5,
+          1.4 + Math.random(),
+          (Math.random() - 0.5) * 0.5,
+          1.6 + Math.random() * 1.2,
+          0.5 + r * 0.3,
+          0.1,
+          0.1,
+          0.11,
+          0.5,
+          false,
+          0.5,
+          1.4,
+        );
+      if (Math.random() < 0.06)
+        spawn(
+          px,
+          0.3,
+          pz,
+          (Math.random() - 0.5) * 2,
+          2 + Math.random() * 3,
+          (Math.random() - 0.5) * 2,
+          0.6,
+          0.04,
+          1,
+          0.8,
+          0.3,
+          1,
+          true,
+          -6,
+          0,
+        );
     }
   }
   function fxSpark(x, y, z, n, r, g, b) {
@@ -2183,8 +2355,15 @@
       const l = LQ[i];
       R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
     }
-    for (let i = 0; i < lamps.length && R.nLights < MAXL; i++) {
-      const l = lamps[i][0];
+    const fl = Math.hypot(cam.back[0], cam.back[2]) || 1,
+      vd = cam.halfH / cam.back[1];
+    for (let i = 0; i < lamps.length && R.nLights < MAXL && !(opt && opt.noLamps); i++) {
+      const l = lamps[i][0],
+        dx = l[0] - cam.tx,
+        dz = l[2] - cam.tz;
+      if (Math.abs(dx * cam.right[0] + dz * cam.right[2]) > cam.halfW + l[3] * 0.9) continue;
+      if (Math.abs(dx * cam.back[0] + dz * cam.back[2]) / fl > vd + l[3] * 0.9)
+        continue; /* a lamp whose light cannot reach the view is left unlit, so it costs nothing */
       R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
     }
   }
@@ -2217,6 +2396,7 @@
     addLight,
     fxBlast,
     fxBlood,
+    wound,
     fxMuzzle,
     spawn,
     flashes,

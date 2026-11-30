@@ -328,6 +328,11 @@ try {
   A.jets = false;
 }
 try {
+  A.lampsOff = localStorage.getItem('yard.lamps') === '0';
+} catch (e) {
+  A.lampsOff = false;
+}
+try {
   A.fog = localStorage.getItem('yard.fog') === '1';
 } catch (e) {
   A.fog = false;

@@ -103,6 +103,8 @@ function fxDrain(g) {
     const p = f.p,
       d = f.d,
       E = 0.5 * (f.m || 0.003) * (f.v || 0) * (f.v || 0);
+    if (f.k === 'zin' || f.k === 'zout')
+      SCN.wound(A.sc, g, p, f.k === 'zout'); /* the hole stays on the body where the round went in or came out */
     if (f.k === 'zin') {
       SCN.fxBlood(
         p[0],

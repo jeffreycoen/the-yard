@@ -25,6 +25,7 @@
     GEAR: 17,
     SKIN: 18,
     CAMO: 19,
+    PAINT: 20,
   };
   const VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 nrm;
@@ -171,6 +172,22 @@ void main(){
     base = mix(base, vec3(0.04, 0.04, 0.05), slot);
     if (n.y > 0.75) base = mix(base, SNOW, 0.25 * vnoise(fc * 4.0 + 2.0));
     edgeK = 0.7;
+  } else if (m == 20) { // a vehicle's paint: snow lying on the roof, road dirt on the lower third, run-off streaks, panel seams, frost creeping down from the top edge
+    if (n.y > 0.75) {
+      float sn = texture(uNz, vW.xz * 0.21).r + 0.3 * (1.0 - max(abs(vLoc.x), abs(vLoc.z)));
+      base = mix(base * 0.9, SNOW * (0.86 + 0.14 * sn), smoothstep(0.38, 0.56, sn));
+    } else {
+      float u = abs(vLN.x) > 0.5 ? lm.z : lm.x, hgt = vLoc.y * 0.5 + 0.5;
+      float gr = vnoise(vec2(u * 2.5, vLoc.y * 1.5)), st = vnoise(vec2(u * 9.0, 0.3));
+      base *= 0.84 + 0.16 * hgt;
+      base *= 1.0 - 0.12 * st * smoothstep(1.0, 0.3, hgt);
+      base = mix(base, vec3(0.17, 0.18, 0.2), smoothstep(0.36, 0.0, hgt) * (0.35 + 0.45 * gr));
+      float seam = smoothstep(0.014, 0.004, abs(fract(u / 1.15 + 0.5) - 0.5) * 1.15);
+      base = mix(base, base * 0.55, seam * step(0.1, hgt));
+      base = mix(base, SNOW, smoothstep(0.92, 1.0, hgt + 0.06 * gr) * 0.6);
+      spec = 0.35;
+    }
+    edgeK = 0.6;
   } else if (m == 15) {
     base = mix(vec3(0.82, 0.16, 0.12), vec3(0.9, 0.9, 0.92), step(0.0, lm.y)); spec = 0.2;
   }
@@ -196,7 +213,7 @@ void main(){
   lit += glow;
   vec3 col = base * lit + spec * (dif * vec3(0.6, 0.7, 0.9) + glow * 0.5);
   if (m == 10 || m == 17 || m == 18 || m == 19) { // figures: a cool edge light from the sky, so a body reads round and stands off the snow
-    float rim = 1.0 - max(dot(n, uEye), 0.0); rim *= rim * rim;
+    float rim = 1.0 - max(dot(n, uEye), 0.0); col += base * vec3(0.21, 0.25, 0.34) * (1.0 - rim) * (1.0 - 0.6 * dif); rim *= rim * rim; // and a faint light from where he is watched from, so the side turned from the moon keeps its shape
     col += base * vec3(0.55, 0.70, 1.0) * rim * (0.35 + 0.65 * clamp(n.y + 0.6, 0.0, 1.0)) * 0.9;
   }
   if (edgeK > 0.0) {
