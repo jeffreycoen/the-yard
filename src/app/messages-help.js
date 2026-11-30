@@ -53,9 +53,10 @@ function showBrief() {
   if (!A.g.s.yard) return showHelp();
   const live = Gm.LIVE.ap / 60,
     m = modal(
-      '<h1>SILENT THAW</h1><p>You are alone in a yard full of the dead. Most of them have not noticed you yet. Find petrol for your jeep, take what you can use, and drive out through the gate in the north wall.</p>' +
-        '<p><b>Left stick</b> moves you. Push it a little to walk, all the way to run. <b>Right stick</b> moves the aiming mark on the ground. Tap one of the dead to keep your aim on it. <b>ATTACK</b> fires or swings, and keeps going while you hold it. On a computer, WASD moves you, the mouse aims and a click attacks.</p>' +
-        '<p>Short tips will show as you play, once each.</p>' +
+      '<h1>SILENT THAW</h1><p><b>The mission.</b> Your jeep has run dry at a gas station full of the dead. Find ' +
+        Gm.JEEP.need +
+        ' litres of petrol, pour it into the tank, and drive out through the gate in the north wall. The jerry cans are marked in red on the map.</p>' +
+        '<p><b>How it plays.</b> Everything happens in real time. The left stick moves you and the right stick aims; ATTACK fires. USE searches, opens and climbs into whatever is next to you. The dead see in a cone in front of them and hear every shot, so crouch, hide, or pick your fights. Treat your wounds before you bleed out, make what you need from what you find, and do not stay long: more of them wander in.</p>' +
         '<p class="sub">Everything else, and the switches: Menu, How to play.</p><button class="big" id="go">Begin</button><button class="opt" id="hp">How to play</button>',
     );
   m.querySelector('#go').onclick = () => {
@@ -93,7 +94,6 @@ function yardHelp() {
         (A.g.s.peace ? ' checked' : '') +
         '> <b>Peaceful mode.</b> The dead still notice you, but never attack.</label>'
       : '<p class="sub">Peaceful mode is ' + (A.g.s.peace ? 'on' : 'off') + '. It can only be changed at the start.</p>') +
-    '<button class="opt" id="tipsre">Show the tips again</button>' +
     '<button class="big" id="go">' +
     (A.g.s.log.length ? 'Done' : 'Begin') +
     '</button>'
@@ -150,13 +150,6 @@ function showHelp() {
       (A.g.s.log.length ? 'Done' : 'Begin') +
       '</button>',
   );
-  const tr = m.querySelector('#tipsre');
-  if (tr)
-    tr.onclick = () => {
-      tipsReset();
-      tr.textContent = 'Tips will show again';
-      tr.disabled = true;
-    };
   m.querySelector('#go').onclick = () => {
     const pc = m.querySelector('#pc');
     hideModal();
