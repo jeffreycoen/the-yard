@@ -545,7 +545,7 @@
     loc(b, 3);
     JF[o + 6] = breakF;
     JF[o + 10] = this.stepCount;
-    JF[o + 11] = typeof angLock === 'number' ? angLock : angLock ? 1 : 0; // 0: a point lock. 1: with a spin lock. 2, 3, 4: a mortar joint whose face looks along body a's own x, y or z (see MORTAR JOINTS)
+    JF[o + 11] = typeof angLock === 'number' ? angLock : angLock ? 1 : 0; // 0: a point lock. 1: with a spin lock. 2, 3, 4: a mortar joint whose face looks along body a's own x, y or z, toward body b (see MORTAR JOINTS); 5, 6, 7: the same along -x, -y or -z
     const oj = j * JNI;
     this.JI[oj + JA] = a;
     this.JI[oj + JB] = b;
@@ -1535,10 +1535,11 @@
         // a mortar joint is pulled apart or sheared, never crushed: the push across its face counts only when it pulls, and a joint pressed together
         // resists sliding by that press times the friction of brick on mortar as well as by its bond
         const ra = JI[oj + JA] * S + R0,
-          ax = JF[o7 + 11] - 2,
-          nx = F[ra + ax],
-          ny = F[ra + 3 + ax],
-          nz = F[ra + 6 + ax],
+          ax = (JF[o7 + 11] - 2) % 3,
+          sg = JF[o7 + 11] >= 5 ? -1 : 1, // (version 98) 5, 6, 7: the face looks the other way along that axis
+          nx = sg * F[ra + ax],
+          ny = sg * F[ra + 3 + ax],
+          nz = sg * F[ra + 6 + ax],
           pn = JF[o7 + 7] * nx + JF[o7 + 8] * ny + JF[o7 + 9] * nz, // along the face's line from a to b: more than nothing presses the two together
           sx = JF[o7 + 7] - pn * nx,
           sy = JF[o7 + 8] - pn * ny,

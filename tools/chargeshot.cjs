@@ -36,8 +36,11 @@ const path = require('path');
         for (const z of Gm.zEnts(g)) if (Math.hypot(w.F[z.b * S] - Sh.x, w.F[z.b * S + 2] - Sh.z) > 2.6) z.st = 5; // the others are out of play for the picture
         let c = Gm.wallAt(Wl, 0, -d * out);
         if (Math.abs(c[0]) > 18 || Math.abs(c[1]) > 18) c = Gm.wallAt(Wl, d, -1 * out);
+        const gx = o.gun ? w.F[o.gun.b * S] - w.F[o.b * S] : 0,
+          gz = o.gun ? w.F[o.gun.b * S + 2] - w.F[o.b * S + 2] : 0;
         w.setPos(o.b, c[0], w.F[o.b * S + 1], c[1]);
         w.setVel(o.b, 0, 0, 0);
+        if (o.gun) (w.setPos(o.gun.b, c[0] + gx, w.F[o.gun.b * S + 1], c[1] + gz), w.setVel(o.gun.b, 0, 0, 0)); // his pistol goes with him
         return { k: Sh.k, kg: Wl.kg };
       },
       [wl, d],
@@ -60,6 +63,9 @@ const path = require('path');
     await p.waitForFunction((t) => (G.app.A.g.s.steps | 0) >= t, s0 + n, { timeout: 900000 });
     await p.screenshot({ path: out + '/' + nm + '-shed-' + i + '.png' });
   }
+  await place(-2.5); // then he walks up to look at what is left, standing where the shed was
+  await p.waitForTimeout(3000);
+  await p.screenshot({ path: out + '/' + nm + '-shed-6-close.png' });
   console.log(
     '[' + nm + '] after',
     JSON.stringify(

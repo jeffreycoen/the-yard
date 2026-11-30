@@ -127,8 +127,14 @@ function shedBuild(g, ent, Sh, Ws) {
       B = Ws[Sh.w0 + ib],
       hold = MORTAR.bond * 2 * BRICK.hz * (A.h / SHEDM.locks);
     A.tied = B.tied = 1;
+    /* its face looks along the first wall's own z, toward the second wall. (version 98) Before, it looked along +z whichever side the second wall lay on, and at three
+       of the four corners that was away from it: the joint took a pull for a press, so those corners could not be pulled apart, only sheared, and held the more
+       the harder they were pulled. */
+    const F = w.F,
+      ra = A.slab * S + O.R0,
+      toB = F[ra + 2] * (F[B.slab * S] - F[A.slab * S]) + F[ra + 8] * (F[B.slab * S + 2] - F[A.slab * S + 2]);
     for (let k = 0; k < SHEDM.locks; k++)
-      w.joint(A.slab, B.slab, x, ((k + 0.5) * A.h) / SHEDM.locks, z, hold, undefined, 4); // its face looks along the first wall's own z
+      w.joint(A.slab, B.slab, x, ((k + 0.5) * A.h) / SHEDM.locks, z, hold, undefined, toB >= 0 ? 4 : 7);
   }
   const R = SHEDM.raft,
     q = yawQ(-Sh.along[1], Sh.along[0]),
@@ -660,7 +666,12 @@ function shoveInfo(g) {
 // lies (hits-noise-blasts.js, grenBlast with big). What the burst does to the wall, the walls tied to it, the rafters, the dead and him is the burst's push and
 // pressure at each one's distance; nothing is decided here.
 // big: how many grenades' filling it holds. fuse: game steps (ten seconds). secs: seconds to set at Mechanics 0 and at 100. My numbers.
-const CHARGE = { big: 8, fuse: 600, secs: [8, 3], kg: 2, hx: 0.12, hy: 0.06, hz: 0.07 };
+// (version 98) big 8 to 50, so the burst takes down the whole shed and not one side of it. Fifty grenades' filling is about 12 kg of TNT, near enough a
+// military satchel charge of sixteen 1.25 lb blocks (figures from memory, not checked against a source); kg and size follow it (about 1600 kg a cubic metre).
+// Measured with tools/charge-test.cjs over seeds 7 11 23 42 101 202 (notes.md, version 98): set at the back wall or either front wall, all five walls fall
+// every time; at a side wall, the short front wall on the far side is left standing. Its wave tears his lungs within about 4 m, rings his ears to about 7 m,
+// and from 9 m he is unharmed. clear: the distance the USE card tells him.
+const CHARGE = { big: 50, fuse: 600, secs: [8, 3], kg: 10, hx: 0.15, hy: 0.075, hz: 0.075, clear: 9 };
 function chargeSecs(o) {
   return CHARGE.secs[0] + ((CHARGE.secs[1] - CHARGE.secs[0]) * ((o.sk || {}).mech | 0)) / 100;
 }
@@ -680,7 +691,12 @@ function chargeInfo(g) {
     tool: 'Demolition charge · ' + n + ' left',
     skill: 'Mechanics ' + o.sk.mech,
     note:
-      Math.round(chargeSecs(o) * 10) / 10 + ' s to set · ' + Math.round(CHARGE.fuse / 60) + ' s fuse · get well clear',
+      Math.round(chargeSecs(o) * 10) / 10 +
+      ' s to set · ' +
+      Math.round(CHARGE.fuse / 60) +
+      ' s fuse · get ' +
+      CHARGE.clear +
+      ' m clear',
     noise: 70,
     why: prone ? 'Not while prone' : '',
   };
