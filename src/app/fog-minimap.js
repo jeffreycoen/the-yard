@@ -247,6 +247,7 @@ function statsText() {
 }
 G.app = {
   showHelp,
+  tagEnt,
   showBrief,
   refreshHUD,
   retScreen,

@@ -43,7 +43,8 @@ function setupStick(sid, slot) {
   const el = $(sid),
     kn = el.firstChild;
   let id = null,
-    R = null; /* (version 84) the stick's place on the page is read once as the finger lands, not on every move of the finger: each reading made the page lay itself out again */
+    R =
+      null; /* (version 84) the stick's place on the page is read once as the finger lands, not on every move of the finger: each reading made the page lay itself out again */
   const at = (e) => {
     if (!R) R = el.getBoundingClientRect();
     const cx = R.left + R.width / 2,
@@ -171,6 +172,7 @@ function retStep(g, dt) {
     const m = c.unproject(A.mouseAim[0], A.mouseAim[1], 0);
     A.ret = [m[0] - ox, m[2] - oz];
   }
+  const r0 = [A.ret[0], A.ret[1]]; /* (version 97) where the stick or mouse put it, before it is kept on the screen */
   const l = Math.hypot(A.ret[0], A.ret[1]);
   if (l > RET.r) {
     A.ret[0] *= RET.r / l;
@@ -190,10 +192,11 @@ function retStep(g, dt) {
     } else if (A.tagHold) {
       const tx = w.F[tg.b * S] - ox,
         tz = w.F[tg.b * S + 2] - oz;
-      if (Math.hypot(A.ret[0] - tx, A.ret[1] - tz) > RET.snap) A.tagHold = false;
+      if (Math.hypot(r0[0] - tx, r0[1] - tz) > RET.snap) A.tagHold = false;
       else A.ret = [tx, tz];
     }
-  } /* a tag holds the aim on it while Rook moves, until the stick or mouse pulls it more than 4 m away */
+  } /* a tag holds the aim on it while Rook moves, until the stick or mouse pulls it more than 4 m away. (version 97) Measured from where the stick put
+       the reticle, not where it was pulled in to stay on the screen: a tagged zombie near the top of the screen or past 25 m used to lose its tag at once */
   A.lock =
     A.tagHold && A.tag != null
       ? A.tag

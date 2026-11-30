@@ -103,11 +103,16 @@ function twinSlice0(g, sv) {
     A.slow ||
     (A.fq && A.fq.length) ||
     performance.now() - (A.readyT || -1e9) < 1200 ||
-    (A.lastPT === 'mouse' && !sv);
+    (A.lastPT === 'mouse' && !sv) ||
+    (A.tagHold &&
+      A.lock != null); /* (version 97) a tagged zombie: he keeps facing it while the left stick moves him any way */
   /* he faces the aim only while readying to fire (or on desktop, standing with the mouse); otherwise he faces where he walks */ const c =
     [
       'w',
-      fast ? 2 : Gm.LIVE.slice /* (version 83) always 2 steps, a thirtieth of a second, so the sticks and buttons are read at least every other step; it was 6, cut to 2 only when the page fell behind */,
+      fast
+        ? 2
+        : Gm.LIVE
+            .slice /* (version 83) always 2 steps, a thirtieth of a second, so the sticks and buttons are read at least every other step; it was 6, cut to 2 only when the page fell behind */,
       sv ? sv[0] : 0,
       sv ? sv[1] : 0,
       dir && rdy ? Math.round(dir[0] * 100) : 0,

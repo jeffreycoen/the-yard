@@ -300,6 +300,15 @@ function stickStep(g) {
   const sl = hillSlope(g, o); // (version 94) the slope under his feet, where he stands on the hill (hills.js); null on level ground
   let tx = st ? st[0] * rr * vm : 0,
     tz = st ? st[1] * rr * vm : 0;
+  if (st && s.aimd && s.yard) {
+    // (version 97) facing one way and going another (a tagged zombie, or the aim stick held), he is slower: full pace forward, 0.8 of it sideways, 0.6 going
+    // backwards (my numbers; people walk backwards at well under their forward pace)
+    const al = Math.hypot(s.aimd[0], s.aimd[1]) || 1,
+      c = (st[0] * s.aimd[0] + st[1] * s.aimd[1]) / al / (Math.hypot(st[0], st[1]) || 1),
+      k = 0.8 + 0.2 * c;
+    tx *= k;
+    tz *= k;
+  }
   const vx = F[b + O.VX],
     vz = F[b + O.VZ];
   let a = Math.min(
