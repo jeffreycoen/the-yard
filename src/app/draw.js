@@ -374,8 +374,9 @@ function draw(alpha, t, dt) {
   if (s.yard && Gm.zSight && !A.replay)
     for (const e of Gm.zEnts(g)) {
       if (e.st === ST.DOWN || (A.zHidS && A.zHidS.has(e.id))) continue;
-      const V = Gm.zSight(g, e, o),
-        col =
+      const V = Gm.zSight(g, e, o);
+      if (V.blind) continue; /* (version 99) down or just up: blind, no cone */
+      const col =
           e.zst === 'hunting'
             ? [1, 0.2, 0.12, 0.34]
             : e.zst === 'searching'

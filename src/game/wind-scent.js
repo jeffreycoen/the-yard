@@ -81,17 +81,21 @@ function scentAt(g, x, z) {
 // (version 97) how far it sees: ZSEE.calm while unaware, ZSEE.alert once it has noticed him (hunting or searching); less for a low stance (STN_SEE). Jeff's numbers,
 // 3 m and 9 m. It was 10 m either way, which with the dark and twelve of them meant he was seen from off the screen. The cone drawn on the ground (draw.js) is
 // worked out by zSight, the same function the zombie uses, so what is drawn is what sees him.
-const ZSEE = { cone: (120 * Math.PI) / 180, near: 1.2, calm: 3, alert: 9 }; // the same cone and near ring as his own sight (OSEE)
+const ZSEE = { cone: (120 * Math.PI) / 180, near: 1.2, calm: 3, alert: 9, blind: 1.5 };
+// (version 99) a zombie on the ground, crawling or getting up sees nothing, and for ZSEE.blind seconds after it is back on its feet (Jeff: "blind them temporarily
+// when they fall maybe?"; the 1.5 s is my number). Its body tumbles while it is down, so the way it faced swung about and its cone with it. It still hears and smells. // the same cone and near ring as his own sight (OSEE)
 function zSight(g, e, o) {
-  const zm = zOf(g, e);
+  const zm = zOf(g, e),
+    blind = e.downT != null && (g.s.steps | 0) - e.downT < ZSEE.blind * 60;
   return {
     x: zm ? zm.hull.pos.x * 0.25 : px(g, e.b),
     z: zm ? zm.hull.pos.z * 0.25 : pz(g, e.b),
     yaw: zm ? C.fm.atan2(zm.hull.R[6], zm.hull.R[8]) : 0,
-    R: (e.noticed ? ZSEE.alert : ZSEE.calm) * STN_SEE[(o && o.stance) | 0],
+    R: blind ? 0 : (e.noticed ? ZSEE.alert : ZSEE.calm) * STN_SEE[(o && o.stance) | 0],
     half: ZSEE.cone / 2,
-    near: ZSEE.near,
-    cone: !!zm,
+    near: blind ? 0 : ZSEE.near,
+    cone: !!zm && !blind,
+    blind,
   };
 }
 function zSense(g, e, o) {

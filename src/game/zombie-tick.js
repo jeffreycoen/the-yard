@@ -59,6 +59,11 @@ function zTick(g) {
   mscale(1);
   for (const e of Z) if (e.riseLeft) zRiseStep(g, e); /* (version 74) one stood up by rule settles a part at a time */
   for (const e of Z) {
+    const m = zOf(g, e);
+    if (m && (e.riseLeft || (m._zwA && m._zwA.rise) || (!m.zwA && (Mx.mechFallen(m) || m._crawl))))
+      e.downT = s.steps | 0;
+  } /* (version 99) the last step it was on the ground or getting up: it is blind until ZSEE.blind seconds after (wind-scent.js zSight) */
+  for (const e of Z) {
     if (e.riseLeft) continue;
     const m = zOf(g, e);
     if (m.zwA) zwStep(g, e, m);
@@ -72,6 +77,7 @@ function zTick(g) {
       const d = Math.hypot(g.w.F[o.b * S] / MS - m.hull.pos.x, g.w.F[o.b * S + 2] / MS - m.hull.pos.z) * MS,
         far = d > (m.solveIT ? ZD.farD - 0.5 : ZD.farD);
       m.solveIT = far ? ZD.farIT : 0;
+      if (ZD.downIT && Mx.mechFallen(m)) m.solveIT = Math.min(m.solveIT || 20, ZD.downIT);
     }
   } /* (version 71) far from him its body is solved with fewer passes: cheaper, a little softer in the joints; within ZD.farD metres it gets the full 20 */
   const all = { links: [] };
