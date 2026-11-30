@@ -18,7 +18,8 @@ function tick(g) {
     J.apply(J.val);
     mscale(0);
   } // its answer is due: used now, or, if not yet worked out, time waits for it
-  if (s.yard) rigStep(g); /* ropes shot or parted, and how each loose load is moving, before the dead are stepped (rigs.js) */
+  if (s.yard)
+    rigStep(g); /* ropes shot or parted, and how each loose load is moving, before the dead are stepped (rigs.js) */
   zTick(g);
   if (s.yard) {
     airStep(g);
@@ -286,7 +287,8 @@ function tick(g) {
       removeFromOrder(w, e.b);
     } // a fragment that strikes the ground or a wall stays in it
     else if (e.t === 'proj' && e.st === ST.OK && e.wid && !s.old) {
-      if (++e.life > 150) {
+      if (++e.life > 150 || (e.wid === 'frag' && F[e.b * S + O.PY] < -0.3)) {
+        /* (version 92) a fragment that has gone down through the ground is gone: they were still falling, 11 m under the yard, seconds after a burst */
         if (s.zw && RND[e.wid] && !e.zdone && e.wid !== 'frag' && e.by === op(g).id)
           radio(g, 'MOTH', 'Missed: the ' + RND[e.wid].n + ' never touched it.');
         e.st = ST.GONE;

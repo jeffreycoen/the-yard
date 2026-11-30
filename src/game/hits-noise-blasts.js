@@ -246,23 +246,49 @@ function noise(g, x, z, r, why) {
 // 0.4 kg ball and goes off GREN.fuse steps after it leaves his hand. Two things then happen, both physical: GREN.n fragments fly out in every direction as real rounds,
 // each worked out through flesh and bone like any other round; and the blast wave pushes on everything near by its specific impulse (pascal seconds) times the area it
 // shows, falling off with distance. The charge, fragment count, impulse at 1 m and its fall-off are my numbers, not measured (a real grenade throws far more fragments).
-const GREN = { crr: 0.3, fuse: 225, arm: 78, n: 1200, i1: 60, fall: 1.6, far: 8, err: 0.08, reach: 20, cap: 300, brick: 1 };
+const GREN = { crr: 0.3, fuse: 225, arm: 78, n: 1200, i1: 60, fall: 1.6, far: 8, err: 0.08, reach: 20, cap: 300 };
 // (version 78) GREN.n 1200 fragments (was 300; my number). Only the fragments whose straight line passes near a moving body within GREN.reach m (a zombie's part,
 // Rook, a loose prop) are made as real rounds and flown; the rest would only strike the ground or a wall, where nothing is drawn for them, so they are counted
 // and dropped. At most GREN.cap are made per blast, so the blast frame costs what 300 did.
+// where a line from (x, y, z) along (ux, uy, uz) first meets a zombie's part (its box, 2 cm larger all round for the step it moves while the fragment flies), in
+// metres along the line; 1e9 if it does not. The part is in the yard's machine scale (0.25), its turn matrix column by column.
+function fragBox(lb, x, y, z, ux, uy, uz) {
+  const R = lb.R,
+    cx = x - lb.pos.x * 0.25,
+    cy = y - lb.pos.y * 0.25,
+    cz = z - lb.pos.z * 0.25,
+    H = [lb.hx * 0.25 + 0.02, lb.hy * 0.25 + 0.02, lb.hz * 0.25 + 0.02];
+  let t0 = 0,
+    t1 = 1e9;
+  for (let k = 0; k < 3; k++) {
+    const o = cx * R[3 * k] + cy * R[3 * k + 1] + cz * R[3 * k + 2],
+      d = ux * R[3 * k] + uy * R[3 * k + 1] + uz * R[3 * k + 2];
+    if (Math.abs(d) < 1e-9) {
+      if (Math.abs(o) > H[k]) return 1e9;
+      continue;
+    }
+    let a = (-H[k] - o) / d,
+      b = (H[k] - o) / d;
+    if (a > b) [a, b] = [b, a];
+    if (a > t0) t0 = a;
+    if (b < t1) t1 = b;
+    if (t0 > t1) return 1e9;
+  }
+  return t0;
+}
 function grenBlast(g, x, y, z, by) {
   const s = g.s,
     w = g.w,
     F = w.F,
     I = w.I;
   s.blasts = (s.blasts || 0) + 1;
-  if (s.walls) wallBlast(g, x, y, z, GREN.brick); /* a wall in one piece that the burst is this near meets it as its bricks (masonry.js): nearer than this the push differs enough from brick to brick to break mortar. Further off the push is even across it and the wall takes it as one body. */
   if (!s.fx) s.fx = [];
   if (s.fx.length < 16) s.fx.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, 3]);
   const rng = new RNG(s.rngFx);
   s.rngFx = (rng.u32() ^ 0x6a09) >>> 0;
   const R = RND.frag;
-  const near = [];
+  const near = [],
+    what = [];
   for (let b = 0; b < w.n; b++) {
     const fl = I[b * NI + IO.FL];
     if (!(fl & FL.F_ACTIVE) || fl & FL.F_STATIC || I[b * NI + IO.KD] === K.SHOT) continue;
@@ -271,7 +297,7 @@ function grenBlast(g, x, y, z, by) {
       cy = F[o + O.PY] - y,
       cz = F[o + O.PZ] - z,
       rr = 1.2 * Math.hypot(F[o + O.HX], F[o + O.HY], F[o + O.HZ]) + 0.05;
-    if (cx * cx + cy * cy + cz * cz < (GREN.reach + rr) ** 2) near.push(cx, cy, cz, rr);
+    if (cx * cx + cy * cy + cz * cz < (GREN.reach + rr) ** 2) (near.push(cx, cy, cz, rr), what.push(b));
   }
   for (const zm of s.zw ? s.zw.mechs : [])
     for (const lb of zm.links) {
@@ -279,11 +305,14 @@ function grenBlast(g, x, y, z, by) {
         cy = lb.pos.y * 0.25 - y,
         cz = lb.pos.z * 0.25 - z,
         rr = 1.2 * 0.25 * Math.hypot(lb.hx, lb.hy, lb.hz) + 0.05;
-      if (cx * cx + cy * cy + cz * cz < (GREN.reach + rr) ** 2) near.push(cx, cy, cz, rr);
-    } /* what a fragment could strike: every moving body near enough, and every part of every zombie (0.25: the yard's machine scale), as a sphere round it */
+      if (cx * cx + cy * cy + cz * cz < (GREN.reach + rr) ** 2) (near.push(cx, cy, cz, rr), what.push(lb));
+    } /* what a fragment could strike: every moving body near enough, and every part of every zombie (0.25: the yard's machine scale), first as a sphere round it */
   /* (version 85) every fragment's line is drawn first, with how far along it the nearest thing it could strike lies; then the GREN.cap nearest are made. Before, the
      first GREN.cap in the order drawn were made, so with twelve zombies in the yard the fragments bound for far ones used up the places and a zombie 1 m from the burst
-     got 21 of the 80 or so on their way to it. */
+     got 21 of the 80 or so on their way to it.
+     (version 92) and a line counts only if it meets the thing itself, not the sphere round it. A burst inside the sphere round something big (a car, the wall, a
+     container, whose spheres reach metres past them) had every line "bound" for that thing a few centimetres out, those filled the GREN.cap places, and a zombie 2 m
+     from the burst got 4 fragments of the 14 on their way to it, or none. */
   const rays = [];
   for (let i = 0; i < GREN.n; i++) {
     const u = 2 * rng.f() - 1,
@@ -292,16 +321,25 @@ function grenBlast(g, x, y, z, by) {
       ux = r * Math.cos(a),
       uy = u,
       uz = r * Math.sin(a);
-    let best = 1e9;
+    let best = 1e9,
+      flesh = 1;
     for (let k = 0; k < near.length; k += 4) {
-      const t = near[k] * ux + near[k + 1] * uy + near[k + 2] * uz;
-      if (t <= 0 || t >= best) continue;
-      const q = near[k] * near[k] + near[k + 1] * near[k + 1] + near[k + 2] * near[k + 2] - t * t;
-      if (q < near[k + 3] * near[k + 3]) best = t;
+      const t = near[k] * ux + near[k + 1] * uy + near[k + 2] * uz,
+        q = near[k] * near[k] + near[k + 1] * near[k + 1] + near[k + 2] * near[k + 2] - t * t,
+        r2 = near[k + 3] * near[k + 3];
+      if (q >= r2 || (t <= 0 && q + t * t >= r2) || t - near[k + 3] >= best) continue;
+      const wt = what[k >> 2],
+        d = typeof wt === 'number' ? w.rayBody(wt, x, y, z, ux, uy, uz, GREN.reach) : fragBox(wt, x, y, z, ux, uy, uz);
+      if (d >= 0 && d < best) {
+        best = d;
+        flesh = typeof wt !== 'number' || (entOfBody(g, wt) || {}).t === 'op' ? 0 : 1;
+      }
     }
-    if (best < 1e9) rays.push([best, i, ux, uy, uz]);
+    if (best < 1e9) rays.push([best, i, ux, uy, uz, flesh]);
   }
-  rays.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  /* (version 92) the ones that first meet a zombie or him are made before the ones that first meet a thing, so a burst beside a car or the wall, which truly takes
+     hundreds of them, does not use up the places of the few on their way to a zombie 4 m off */
+  rays.sort((p, q) => p[5] - q[5] || p[0] - q[0] || p[1] - q[1]);
   rays.length = Math.min(rays.length, GREN.cap);
   rays.sort((p, q) => p[1] - q[1]);
   for (const [, , ux, uy, uz] of rays) {
@@ -336,9 +374,13 @@ function grenBlast(g, x, y, z, by) {
     w.I[b * NI + IO.OW] = e.id;
   }
   const imp = (d) => GREN.i1 * Math.pow(Math.max(0.3, d), -GREN.fall); // pascal seconds at distance d
+  const slabs = s.walls
+    ? wallBlast(g, x, y, z, imp, GREN.far)
+    : null; /* a wall in one piece takes the burst over its whole face, patch by patch (masonry.js) */
   for (let b = 0; b < w.n; b++) {
     const fl = I[b * NI + IO.FL];
     if (!(fl & FL.F_ACTIVE) || fl & FL.F_STATIC || I[b * NI + IO.KD] === K.SHOT) continue;
+    if (slabs && slabs.indexOf(b) >= 0) continue;
     const o = b * S,
       dx = F[o + O.PX] - x,
       dy = F[o + O.PY] - y,
@@ -473,7 +515,6 @@ function explode(g, x, y, z, r, kv, cause) {
     F = w.F,
     I = w.I;
   s.blasts = (s.blasts || 0) + 1;
-  if (s.walls) wallBlast(g, x, y, z, r); /* a wall in one piece meets the blast as its bricks (masonry.js) */
   if (!s.fx) s.fx = [];
   if (s.fx.length < 16) s.fx.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, r]);
   const rng = new RNG(s.rngFx);

@@ -17,6 +17,19 @@ const YGEN = {
   zApart: 4,
   zClear: 1.2,
 };
+// the ruin (masonry.js): half its plot's side, its three standing walls about its middle before it is turned (where, which way each runs, bricks long, courses high: a ruin's walls stand to different heights), and where the two dead inside stand. My numbers.
+const RUIN = {
+  half: 2.1,
+  walls: [
+    { x: 0, z: 1.25, ax: 1, az: 0, n: 11, courses: 24 },
+    { x: -1.4, z: 0.1, ax: 0, az: 1, n: 9, courses: 22 },
+    { x: 1.4, z: 0.1, ax: 0, az: 1, n: 9, courses: 18 },
+  ],
+  dead: [
+    [-0.5, 0.45],
+    [0.5, -0.1],
+  ],
+};
 const YCOL = {
   cont: [
     [0.62, 0.22, 0.16],
@@ -105,8 +118,62 @@ function yardLayout(M, rng, R) {
       L.bw = [p[0], p[1] - 1.1];
       occ[occ.length - 1] = [p[0] - 1.3, L.bw[1] - 0.15, p[0] + 1.3, L.bw[1] + 0.15];
       for (const sg of [-1, 1])
-        L.z.push([Math.round((p[0] + sg * WALLM.apart) * 100) / 100, Math.round((L.bw[1] + WALLM.behind) * 100) / 100, Math.round(rng.range(-0.6, 0.6) * 1000) / 1000]);
+        L.z.push([
+          Math.round((p[0] + sg * WALLM.apart) * 100) / 100,
+          Math.round((L.bw[1] + WALLM.behind) * 100) / 100,
+          Math.round(rng.range(-0.6, 0.6) * 1000) / 1000,
+        ]);
     } else L.bw = null;
+    L.walls = L.bw
+      ? [
+          {
+            x: L.bw[0],
+            z: L.bw[1],
+            ax: 1,
+            az: 0,
+            n: WALLM.n,
+            courses: WALLM.courses,
+            keep: [L.bw[0] - 1.5, L.bw[1] - 0.4, L.bw[0] + 1.5, L.bw[1] + 2.2],
+          },
+        ]
+      : [];
+  }
+  /* THE RUIN: what is left of a brick shed. Its back wall and two side walls still stand, each on its own (the corners have gone, so nothing ties one to the next), the front and the roof long
+     fallen. It opens one of the four ways by the seed. Two of the dead stand inside. Any of the three can be shoved over, inward from outside or outward from inside. */
+  {
+    const p = spot(RUIN.half, RUIN.half, 0.8, 9);
+    L.ruin = null;
+    if (p) {
+      const k = rng.int(4),
+        turn = (x, z) => (k === 0 ? [x, z] : k === 1 ? [-z, x] : k === 2 ? [-x, -z] : [z, -x]), // a quarter turn at a time
+        at = (x, z) => {
+          const t = turn(x, z);
+          return [Math.round((p[0] + t[0]) * 100) / 100, Math.round((p[1] + t[1]) * 100) / 100];
+        };
+      occ.pop();
+      L.ruin = { x: p[0], z: p[1], k };
+      for (const q of RUIN.walls) {
+        const c = at(q.x, q.z),
+          a = turn(q.ax, q.az),
+          hl = (q.n * (2 * BRICK.hx + MORTAR.joint)) / 2,
+          hx = Math.abs(a[0]) * hl + 0.15,
+          hz = Math.abs(a[1]) * hl + 0.15;
+        L.walls.push({
+          x: c[0],
+          z: c[1],
+          ax: a[0],
+          az: a[1],
+          n: q.n,
+          courses: q.courses,
+          keep: [p[0] - RUIN.half - 1, p[1] - RUIN.half - 1, p[0] + RUIN.half + 1, p[1] + RUIN.half + 1],
+        });
+        occ.push([c[0] - hx, c[1] - hz, c[0] + hx, c[1] + hz]);
+      }
+      for (const q of RUIN.dead) {
+        const c = at(q[0], q[1]);
+        L.z.push([c[0], c[1], Math.round(rng.range(-Math.PI, Math.PI) * 1000) / 1000]);
+      }
+    }
   }
   /* the route map: everything placed, with half a metre to spare */ for (const o of occ.slice(1))
     for (let zz = Math.floor(o[1] - 0.5); zz <= o[3] + 0.5; zz++)

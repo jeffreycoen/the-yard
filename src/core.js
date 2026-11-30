@@ -135,7 +135,9 @@
     BETA = 0.5,
     MAXPV = 4,
     MORTAR_MU = 0.6, // brick on mortar (a design choice, not measured)
-    MORTAR_BETA = 0.8; // the share of a mortar joint's drift taken out each step
+    MORTAR_BETA = 0.8, // the share of a mortar joint's drift taken out each step
+    MORTAR_GAP = 0.002; // m: a mortar joint whose faces have come this far apart has cracked through (mortar gives way at a strain of a few parts in ten thousand; 2 mm is far past that, and wide enough that the solver's own slack, a third of a millimetre, never reaches it). My number.
+  // // the share of a mortar joint's drift taken out each step
   const SLEEP_V2 = 0.06,
     SLEEP_W2 = 0.09,
     SLEEP_STEPS = 33,
@@ -272,7 +274,6 @@
     opt = opt || {};
     if (opt.slot === undefined && this.n >= this.cap) throw new Error('body capacity');
     const i = opt.slot !== undefined ? opt.slot : this.n++, // (the yard, version 84) opt.slot: the place of a body that was removed, taken again for a new one
-
       F = this.F,
       o = i * S,
       I = this.I,
@@ -1490,7 +1491,8 @@
       for (let c = 0; c < nc; c++) solveContact(this, c);
     }
     for (let it = 0; it < POS_IT; it++) {
-      for (let j = 0; j < nj; j++) if (JF[j * JS + 11] >= 2 && JI[j * JNI + JALIVE] && JK[j * 16 + 15] === 1) mortarPseudo(this, j);
+      for (let j = 0; j < nj; j++)
+        if (JF[j * JS + 11] >= 2 && JI[j * JNI + JALIVE] && JK[j * 16 + 15] === 1) mortarPseudo(this, j);
       for (let c = 0; c < nc; c++) solvePseudo(this, c);
     }
     // 6b. store warm impulses
@@ -1539,6 +1541,39 @@
         if (pn > 0) sh = sh > MORTAR_MU * pn ? sh - MORTAR_MU * pn : 0;
         const tn = pn < 0 ? -pn : 0;
         f = Math.sqrt(tn * tn + sh * sh) / dt;
+        // and mortar does not stretch: once the two faces it joined stand further apart than MORTAR_GAP it has cracked through, whatever push the solver is
+        // finding there. (Without this a joint jammed open in a heap of rubble keeps hauling at its two bricks for good, and the heap never lies still.)
+        const pa = JI[oj + JA] * S,
+          pb = JI[oj + JB] * S,
+          rb = pb + R0,
+          gx =
+            F[pb + PX] +
+            F[rb] * JF[o7 + 3] +
+            F[rb + 1] * JF[o7 + 4] +
+            F[rb + 2] * JF[o7 + 5] -
+            F[pa + PX] -
+            F[ra] * JF[o7] -
+            F[ra + 1] * JF[o7 + 1] -
+            F[ra + 2] * JF[o7 + 2],
+          gy =
+            F[pb + PY] +
+            F[rb + 3] * JF[o7 + 3] +
+            F[rb + 4] * JF[o7 + 4] +
+            F[rb + 5] * JF[o7 + 5] -
+            F[pa + PY] -
+            F[ra + 3] * JF[o7] -
+            F[ra + 4] * JF[o7 + 1] -
+            F[ra + 5] * JF[o7 + 2],
+          gz =
+            F[pb + PZ] +
+            F[rb + 6] * JF[o7 + 3] +
+            F[rb + 7] * JF[o7 + 4] +
+            F[rb + 8] * JF[o7 + 5] -
+            F[pa + PZ] -
+            F[ra + 6] * JF[o7] -
+            F[ra + 7] * JF[o7 + 1] -
+            F[ra + 8] * JF[o7 + 2];
+        if (gx * gx + gy * gy + gz * gz > MORTAR_GAP * MORTAR_GAP) f = Infinity;
       } else f = Math.sqrt(JF[o7 + 7] * JF[o7 + 7] + JF[o7 + 8] * JF[o7 + 8] + JF[o7 + 9] * JF[o7 + 9]) / dt;
       if (f > JF[o7 + 6]) this.breakSet(JI[oj + JSET]);
     }

@@ -165,7 +165,8 @@ function previewClone(g) {
     PREV = { w: new World(g.w.cap, g.w.jcap), pw: new World(g.w.cap, g.w.jcap), cap: g.w.cap };
   PREV.w.copyFrom(g.w);
   const lg = g.s.log;
-  g.s.log = []; /* (version 84) the record of inputs is not copied: the look-ahead never reads it, and it grows all game long */
+  g.s.log =
+    []; /* (version 84) the record of inputs is not copied: the look-ahead never reads it, and it grows all game long */
   let cs;
   try {
     cs = cloneState(g.s);
@@ -204,8 +205,11 @@ function preview(g, verb, qx, qz, part) {
       ? 120
       : 20000; /* a thrown grenade is previewed to where it comes to rest, not through its blast: three hundred fragments run four times a second slowed the game to a crawl while one was in hand (version 65 fix) */
   const quick =
-    g.s.yard && g.s.live === 2 && (verb === VERB.DART || verb === VERB.HEAVY || verb === VERB.RIFLE || verb === VERB.W1 || verb === VERB.W2);
-  let doneAt = -1; /* (version 80) in the yard a shot's preview stops a few steps after its round has done its work, not at the end of the whole action (162 steps for a rifle shot, 10 to 50 ms four times a second) */
+    g.s.yard &&
+    g.s.live === 2 &&
+    (verb === VERB.DART || verb === VERB.HEAVY || verb === VERB.RIFLE || verb === VERB.W1 || verb === VERB.W2);
+  let doneAt =
+    -1; /* (version 80) in the yard a shot's preview stops a few steps after its round has done its work, not at the end of the whole action (162 steps for a rifle shot, 10 to 50 ms four times a second) */
   while (c.s.res && n < nMax) {
     if (quick && pathDone && (doneAt < 0 ? (doneAt = n) : n - doneAt >= 4)) break;
     const r = c.s.res;
@@ -295,6 +299,9 @@ G.game = {
   _trapSet: trapSet,
   MORTAR,
   WALLM,
+  RUIN,
+  wallOf,
+  wallAt,
   SHOVE,
   wallNear,
   wallStanding,
