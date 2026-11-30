@@ -13,6 +13,7 @@ const BLOW = {
   pipe: { n: 'pipe', ty: 'blunt', m: 1.4, v: 13, d: 0.033, cl: 0.08 },
   brick: { n: 'brick', ty: 'blunt', m: 2.5, d: 0.065, cl: 0.1 },
   bottle: { n: 'bottle', ty: 'blunt', m: 0.35, d: 0.07, cl: 0.06 },
+  wbrick: { n: 'falling masonry', ty: 'blunt', m: 2.8, d: 0.075, cl: 0.1 }, // a piece of wall: the energy of each blow is given with it (masonry.js wallTouch)
 };
 const CUTB = { s: 60e6, tc: 0.002 }; // bone meeting an edge: its shear strength, Pa, over the edge's own thickness, m (past that the bone splits ahead of the wedge)
 const BLUNT = { e: 0.2, squash: 0.4, crush: 60, skull: 50, brain: 15, rib: 25 }; // e: how much a blow bounces; squash: the share of the flesh's depth a blow can crush; crush: joules that take half a part's muscle; skull, brain, rib: joules to break the skull, then destroy the brain past it, and to break a rib
@@ -153,16 +154,18 @@ function zBlow(g, e, cr, pe, x, y, z, vel) {
       m2 = cr.mech ? b.mass * MS3 : b.mass / 64;
     const mu = (B.m * m2) / (B.m + m2),
       J = (1 + BLUNT.e) * mu * sp,
-      lost = 0.5 * mu * sp * sp * (1 - BLUNT.e * BLUNT.e); // a collision of what strikes with the part it strikes
-    zPush(
-      cr,
-      b,
-      ox + d[0] * H.t0,
-      oy + d[1] * H.t0,
-      oz + d[2] * H.t0,
-      [(d[0] * J) / B.m, (d[1] * J) / B.m, (d[2] * J) / B.m],
-      B.m,
-    );
+      lost = pe.E != null ? pe.E : 0.5 * mu * sp * sp * (1 - BLUNT.e * BLUNT.e); // a collision of what strikes with the part it strikes (falling masonry brings the work the solver found it did)
+    if (!pe.noPush)
+      zPush(
+        cr,
+        b,
+        ox + d[0] * H.t0,
+        oy + d[1] * H.t0,
+        oz + d[2] * H.t0,
+        [(d[0] * J) / B.m, (d[1] * J) / B.m, (d[2] * J) / B.m],
+        B.m,
+      );
+    if (pe.k === 'fall') cr.dmgJ = (cr.dmgJ || 0) + lost * (ZDIE.full[seg] ? 1 : ZDIE.limb); /* what falling masonry leaves in it counts toward death from its wounds, as a round's energy does */
     let tf = 0;
     for (let t = H.t0; t < H.t1; t += 0.001) {
       const c = [H.p[0] + H.q[0] * (t + 0.0005), H.p[1] + H.q[1] * (t + 0.0005), H.p[2] + H.q[2] * (t + 0.0005)];
@@ -417,7 +420,14 @@ function zBlow(g, e, cr, pe, x, y, z, vel) {
     e.plan = null;
     e.cause = 'head';
   }
+  if (pe.k === 'fall' && e.st !== ST.DOWN && (cr.dmgJ || 0) >= ZDIE.J) {
+    e.st = ST.DOWN;
+    e.act = null;
+    e.plan = null;
+    e.cause = 'wounds';
+  }
   cr.hp = zHealth(cr);
+  if (pe.quiet) return;
   radio(
     g,
     'MOTH',

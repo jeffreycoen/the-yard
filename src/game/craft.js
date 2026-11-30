@@ -305,7 +305,7 @@ function yardExtras(g, ent, seed) {
     rk = new RNG((seed ^ 0x10075) >>> 0);
   const occ = [];
   for (const e of s.ents) {
-    if (e.b == null || e.t === 'op' || e.t === 'wallb' || e.t === 'glass' || e.t === 'cartop') continue;
+    if (e.b == null || e.t === 'op' || e.t === 'wallb' || e.t === 'wslab' || e.t === 'glass' || e.t === 'cartop') continue;
     w.inertia(e.b);
     const q = e.b * S,
       r = q + O.R0,
@@ -315,7 +315,7 @@ function yardExtras(g, ent, seed) {
     occ.push([F[q + O.PX] - ax, F[q + O.PZ] - az, F[q + O.PX] + ax, F[q + O.PZ] + az]);
   }
   for (const z of L.z) occ.push([z[0] - 1, z[1] - 1, z[0] + 1, z[1] + 1]);
-  occ.push([L.bw[0] - 1, L.bw[1] - 0.4, L.bw[0] + 1, L.bw[1] + 0.4]);
+  if (L.bw) occ.push([L.bw[0] - 1.5, L.bw[1] - 0.4, L.bw[0] + 1.5, L.bw[1] + 2.2]); /* the brick wall and the ground it falls on */
   occ.push([M.start[0] - 1.5, M.start[1] - 1.5, M.start[0] + 1.5, M.start[1] + 1.5]);
   const spot = (hx, hz, gap) => {
     for (let k = 0; k < 400; k++) {
@@ -1252,6 +1252,26 @@ function usables(g) {
     } else if (e.t === 'trap' && (e.st === ST.OK || (e.sprung && e.st === ST.DOWN)))
       out.push({ id: e.id, name: TRAP[e.k].n + (e.sprung ? ', shut' : ''), bodies: e.parts || [e.b] });
   }
+  for (const W of s.walls || []) {
+    // a brick wall with enough still standing to put his hands on: outlined by its two bottom corners and the ends of its highest standing course
+    if (!wallUp(g, W)) continue;
+    if (W.slab >= 0) {
+      out.push({ id: g.w.I[W.slab * NI + IO.OW], name: 'Brick wall', bodies: [W.slab] });
+      continue;
+    }
+    const up = wallStanding(g, W),
+      F = g.w.F;
+    let top = up[0];
+    for (const b of up) if (F[b * S + O.PY] > F[top * S + O.PY]) top = b;
+    let l = top,
+      r = top;
+    for (const b of up)
+      if (Math.abs(F[b * S + O.PY] - F[top * S + O.PY]) < 0.01) {
+        if (F[b * S + O.PX] < F[l * S + O.PX]) l = b;
+        if (F[b * S + O.PX] > F[r * S + O.PX]) r = b;
+      }
+    out.push({ id: g.w.I[W.bs[0] * NI + IO.OW], name: 'Brick wall', bodies: [W.bs[0], W.bs[WALLM.n - 1], l, r].filter((b) => g.w.I[b * NI + IO.FL] & FL.F_ACTIVE) });
+  }
   return out;
 }
 function useInfo(g) {
@@ -1323,6 +1343,8 @@ function useInfo(g) {
       why: !has ? 'Needs a crowbar' : prone ? 'Not while prone' : '',
     };
   }
+  const sh = shoveInfo(g);
+  if (sh) return sh;
   const gl = opNear(g, ['cache'], 1.8, (e) => e.st === ST.OK && glazed(g, e));
   if (gl)
     return {

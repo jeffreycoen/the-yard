@@ -3,8 +3,8 @@
 function buildMap(seed, yard) {
   const rng = new RNG(seed ^ 0x5eed1234);
   const w = new World(
-    yard ? 2400 : 720,
-    352,
+    yard ? 2800 : 720,
+    yard ? 2400 : 352,
   ); /* the yard: room for three grenades of 300 fragments each, and the preview of a fourth (version 65 fix; 720 ran out and the throw preview failed every frame) */
   const M = {
     seed,

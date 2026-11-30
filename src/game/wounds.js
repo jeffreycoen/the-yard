@@ -179,6 +179,7 @@ function zStruck(g, e, sb, imp, x, y, z, ob) {
   if (mech.zwA) zwOff(g, e, mech, 'hit');
   if (mech.frozen) zAlert(g, e, 'hit');
   const pe = ob != null && ob >= 0 ? entOfBody(g, ob) : null;
+  if (pe && (pe.t === 'wallb' || pe.t === 'wslab')) return; /* a brick of the mortared wall: its push is the solver's contact and its wound is worked out as a blunt blow (masonry.js wallTouch) */
   if (pe && pe.wid && BLOW[pe.wid] && (pe.k === 'swing' || pe.t === 'decoy' || pe.k === 'brick')) {
     if (!pe.zdone) {
       const cr = zCr(mech);

@@ -97,7 +97,17 @@ function yardLayout(M, rng, R) {
   }
   L.shelf = spot(0.45, 0.2, 0.8, 3) || [R - 3, 0];
   L.food = spot(0.9, 0.45, 0.8, 3) || [-R + 3, 0];
-  L.bw = spot(0.8, 0.15, 0.8, 3) || [0, 0];
+  /* the brick wall runs east to west with clear ground a wall's height deep on its north side, where it falls when shoved from the side he comes from. The place is found for
+     the wall and that ground together; only the wall itself is then kept as standing in the way. Two of the dead stand on that ground, just behind the wall. */
+  {
+    const p = spot(1.5, 1.5, 0.8, 9);
+    if (p) {
+      L.bw = [p[0], p[1] - 1.1];
+      occ[occ.length - 1] = [p[0] - 1.3, L.bw[1] - 0.15, p[0] + 1.3, L.bw[1] + 0.15];
+      for (const sg of [-1, 1])
+        L.z.push([Math.round((p[0] + sg * WALLM.apart) * 100) / 100, Math.round((L.bw[1] + WALLM.behind) * 100) / 100, Math.round(rng.range(-0.6, 0.6) * 1000) / 1000]);
+    } else L.bw = null;
+  }
   /* the route map: everything placed, with half a metre to spare */ for (const o of occ.slice(1))
     for (let zz = Math.floor(o[1] - 0.5); zz <= o[3] + 0.5; zz++)
       for (let xx = Math.floor(o[0] - 0.5); xx <= o[2] + 0.5; xx++) {

@@ -90,33 +90,8 @@ function yardItems(g, ent) {
     ent({ t: 'cache', b, st: ST.OK, loot: 'food', n: 2 });
     shelf(fx, 0.925, fz, 0.9, 0.2, 0.45, LIFT.shelf);
   }
-  // A DRY-STACKED BRICK WALL: loose bricks with no mortar, laid in running bond, one brick thick. Each brick is its own body, held only by its weight
-  // and the friction between bricks, so anything that pushes hard enough (Rook, the zombie, a round, a thrown brick) moves them and the wall falls as it falls.
-  {
-    const B = BRICK,
-      n = 7,
-      x0 = L.bw[0] - n * B.hx,
-      gap = 0.0004;
-    for (let c = 0; c < WALLB.courses; c++) {
-      const odd = c & 1,
-        y = B.hy + c * (2 * B.hy + gap);
-      for (let i = 0; i < n + odd; i++) {
-        let xa = x0 + i * 2 * B.hx - (odd ? B.hx : 0),
-          xb = xa + 2 * B.hx;
-        xa = Math.max(xa, x0);
-        xb = Math.min(xb, x0 + n * 2 * B.hx);
-        const hx = (xb - xa) / 2 - gap / 2;
-        if (hx < 0.02) continue; // the ends of the odd courses are half bricks
-        const b = w.addBox((xa + xb) / 2, y, L.bw[1], hx, B.hy, B.hz, (B.kg * hx) / B.hx, {
-          kind: K.CRATE,
-          friction: B.mu,
-          restitution: 0.05,
-        });
-        const e = ent({ t: 'wallb', b, st: ST.OK });
-        w.I[b * NI + IO.OW] = e.id;
-      }
-    }
-  }
+  // THE BRICK WALL (masonry.js): mortared, head high, asleep until something disturbs it. Two of the dead stand behind it (yard-layout.js).
+  if (L.bw) wallBuild(g, ent, L.bw[0], L.bw[1]);
   // CONTAINERS AND VEHICLES (version 65): solid bodies with real mass that stop sight, rounds and bodies, so some of the dead start out of his view.
   // A 20-foot steel container is 6.06 x 2.44 x 2.59 m and 2,200 kg empty; a car 4.5 x 1.8 x 1.45 m, 1,400 kg; a van 5.0 x 2.0 x 2.1 m, 2,000 kg (published sizes and typical weights). They rest on the ground by their weight and friction (the cars as if braked: 0.8, a guess); where they stand is my choice.
   for (const c of L.cov) {

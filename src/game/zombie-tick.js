@@ -92,6 +92,7 @@ function zTick(g) {
     zTouch(g, zw);
     zwTouch(g, zw);
     trapTouch(g, zw, (zw.dt * MS) / MRS);
+    wallTouch(g, zw);
     for (const m of zw.mechs) mechSync(g, m);
   }
   for (const [m, f, L] of rising) {

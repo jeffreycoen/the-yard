@@ -1689,12 +1689,30 @@
       part(0, 0, 0, hx, hy, hz, 0, [0.62, 0.82, 0.9], MAT.EMIS);
       return;
     }
+    if (kind === K.CRATE && e && e.t === 'wslab') {
+      // the wall in one piece: every brick drawn where it lies in the slab, each a little different, over one block of mortar set back from the face
+      part(0, 0, 0, hx, hy, hz * 0.93, BOXS, [0.62, 0.58, 0.52], MAT.GEAR, 0);
+      const len = 2 * hx;
+      for (let c = 0; c < e.courses; c++) {
+        const odd = c & 1,
+          y = -hy + e.J + e.bhy + c * e.uy;
+        for (let i = 0; i < e.n + odd; i++) {
+          let xa = i * e.ux - (odd ? e.ux / 2 : 0),
+            xb = xa + e.ux - e.J;
+          if (xa < 0) xa = 0;
+          if (xb > len) xb = len;
+          const v = (((b * 31 + c * 37 + i) * 2654435761) >>> 0) / 4294967296;
+          part(-hx + (xa + xb) / 2, y, 0, (xb - xa) / 2, e.bhy, hz, SOFT, [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04], MAT.GEAR);
+        }
+      }
+      return;
+    }
     if (kind === K.CRATE && e && e.t === 'wallb') {
       const v = ((b * 2654435761) >>> 0) / 4294967296;
       part(0, 0, 0, hx, hy, hz, SOFT, [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04], MAT.GEAR);
-      part(0, hy * 0.6, 0, hx * 0.98, hy * 0.42, hz * 0.98, BOXS, [0.62, 0.58, 0.52], MAT.GEAR, 0);
+      part(0, 0, 0, hx + 0.004, hy + 0.004, hz * 0.9, BOXS, [0.62, 0.58, 0.52], MAT.GEAR, 0);
       return;
-    } // a brick, each a little different; a crust of old mortar on top
+    } // a brick, each a little different, with the mortar that clings to it: a pale rim set back from its faces
     if (kind === K.CRATE && e && e.t === 'trap') {
       // traps he has set: a spiked board, a rattle on its stake, a wire between two stakes
       const WOOD = [0.5, 0.36, 0.2],

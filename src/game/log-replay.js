@@ -32,6 +32,8 @@ function cmd(g, c) {
     if (!applyTrap(g, c[1])) return false;
   } else if (c[0] === 'H') {
     if (!applySpray(g)) return false;
+  } else if (c[0] === 'V') {
+    if (!applyShove(g)) return false;
   } else if (c[0] === 'U') {
     if (!applyTrapLift(g)) return false;
   } else if (c[0] === 'l') {
@@ -289,6 +291,15 @@ G.game = {
   hasBlade,
   scavChance,
   _trapSet: trapSet,
+  MORTAR,
+  WALLM,
+  SHOVE,
+  wallNear,
+  wallStanding,
+  wallBricks,
+  wallUp,
+  _explode: explode,
+  _grenBlast: grenBlast,
   ZDIE,
   zAlert,
   zwFK,

@@ -133,7 +133,9 @@
     POS_IT = 6,
     SLOP = 0.004,
     BETA = 0.5,
-    MAXPV = 4;
+    MAXPV = 4,
+    MORTAR_MU = 0.6, // brick on mortar (a design choice, not measured)
+    MORTAR_BETA = 0.8; // the share of a mortar joint's drift taken out each step
   const SLEEP_V2 = 0.06,
     SLEEP_W2 = 0.09,
     SLEEP_STEPS = 33,
@@ -541,7 +543,7 @@
     loc(b, 3);
     JF[o + 6] = breakF;
     JF[o + 10] = this.stepCount;
-    JF[o + 11] = angLock ? 1 : 0;
+    JF[o + 11] = typeof angLock === 'number' ? angLock : angLock ? 1 : 0; // 0: a point lock. 1: with a spin lock. 2, 3, 4: a mortar joint whose face looks along body a's own x, y or z (see MORTAR JOINTS)
     const oj = j * JNI;
     this.JI[oj + JA] = a;
     this.JI[oj + JB] = b;
@@ -1485,7 +1487,10 @@
       for (let j = 0; j < nh; j++) if (HK[j * HKS + 22] === 1) solveHinge(this, j);
       for (let c = 0; c < nc; c++) solveContact(this, c);
     }
-    for (let it = 0; it < POS_IT; it++) for (let c = 0; c < nc; c++) solvePseudo(this, c);
+    for (let it = 0; it < POS_IT; it++) {
+      for (let j = 0; j < nj; j++) if (JF[j * JS + 11] >= 2 && JI[j * JNI + JALIVE] && JK[j * 16 + 15] === 1) mortarPseudo(this, j);
+      for (let c = 0; c < nc; c++) solvePseudo(this, c);
+    }
     // 6b. store warm impulses
     if (this.nprev > 0) WT.fill(-1);
     for (let c = 0; c < nc; c++) {
@@ -1515,7 +1520,24 @@
       if (!JI[oj + JALIVE] || JK[j * 16 + 15] !== 1) continue;
       const o7 = j * JS;
       if (this.stepCount - JF[o7 + 10] < 30) continue; // half-second grace
-      const f = Math.sqrt(JF[o7 + 7] * JF[o7 + 7] + JF[o7 + 8] * JF[o7 + 8] + JF[o7 + 9] * JF[o7 + 9]) / dt;
+      let f;
+      if (JF[o7 + 11] >= 2) {
+        // a mortar joint is pulled apart or sheared, never crushed: the push across its face counts only when it pulls, and a joint pressed together
+        // resists sliding by that press times the friction of brick on mortar as well as by its bond
+        const ra = JI[oj + JA] * S + R0,
+          ax = JF[o7 + 11] - 2,
+          nx = F[ra + ax],
+          ny = F[ra + 3 + ax],
+          nz = F[ra + 6 + ax],
+          pn = JF[o7 + 7] * nx + JF[o7 + 8] * ny + JF[o7 + 9] * nz, // along the face's line from a to b: more than nothing presses the two together
+          sx = JF[o7 + 7] - pn * nx,
+          sy = JF[o7 + 8] - pn * ny,
+          sz = JF[o7 + 9] - pn * nz;
+        let sh = Math.sqrt(sx * sx + sy * sy + sz * sz);
+        if (pn > 0) sh = sh > MORTAR_MU * pn ? sh - MORTAR_MU * pn : 0;
+        const tn = pn < 0 ? -pn : 0;
+        f = Math.sqrt(tn * tn + sh * sh) / dt;
+      } else f = Math.sqrt(JF[o7 + 7] * JF[o7 + 7] + JF[o7 + 8] * JF[o7 + 8] + JF[o7 + 9] * JF[o7 + 9]) / dt;
       if (f > JF[o7 + 6]) this.breakSet(JI[oj + JSET]);
     }
     // 7b. hinge load, end-stop record, tearing
@@ -1769,6 +1791,50 @@
       if (ob >= 0) applyImp(F, ob, rbx, rby, rbz, nx * dj, ny * dj, nz * dj, 1, VX, WX);
     }
   }
+  // MORTAR JOINTS, the drift: what little the two sides of a lock have crept apart is taken out here, by moving only body b (the brick above, or to the right),
+  // through the same position-only pass the contacts use. The locks are made from the ground up, so each course is set back on the one below it in turn. Without
+  // this a wall kept awake leans a hair further each step and, being twenty-four courses of small levers, buckles under its own weight within a few seconds.
+  function mortarPseudo(w, j) {
+    const F = w.F,
+      JK = w.JK,
+      k = j * 16;
+    if (!JK[k + 7]) return;
+    const a = w.JI[j * JNI + JA],
+      b = w.JI[j * JNI + JB],
+      oa = a * S,
+      ob = b * S,
+      aS = JK[k + 6];
+    const rax = JK[k],
+      ray = JK[k + 1],
+      raz = JK[k + 2],
+      rbx = JK[k + 3],
+      rby = JK[k + 4],
+      rbz = JK[k + 5];
+    for (let ax = 0; ax < 3; ax++) {
+      const nx = ax === 0 ? 1 : 0,
+        ny = ax === 1 ? 1 : 0,
+        nz = ax === 2 ? 1 : 0;
+      const c = F[ob + PX + ax] + JK[k + 3 + ax] - F[oa + PX + ax] - JK[k + ax];
+      let v =
+        ax === 0
+          ? F[ob + PVX] + F[ob + PWY] * rbz - F[ob + PWZ] * rby
+          : ax === 1
+            ? F[ob + PVY] + F[ob + PWZ] * rbx - F[ob + PWX] * rbz
+            : F[ob + PVZ] + F[ob + PWX] * rby - F[ob + PWY] * rbx;
+      if (aS)
+        v -=
+          ax === 0
+            ? F[oa + PVX] + F[oa + PWY] * raz - F[oa + PWZ] * ray
+            : ax === 1
+              ? F[oa + PVY] + F[oa + PWZ] * rax - F[oa + PWX] * raz
+              : F[oa + PVZ] + F[oa + PWX] * ray - F[oa + PWY] * rax;
+      let bias = (MORTAR_BETA * c) / DT;
+      if (bias > MAXPV) bias = MAXPV;
+      else if (bias < -MAXPV) bias = -MAXPV;
+      const P = -(v + bias) / kEff(F, -1, ob, rax, ray, raz, rbx, rby, rbz, nx, ny, nz);
+      applyImp(F, ob, rbx, rby, rbz, nx * P, ny * P, nz * P, 1, PVX, PWX);
+    }
+  }
   function solvePseudo(w, c) {
     const F = w.F,
       CF = w.CF,
@@ -1839,9 +1905,18 @@
     JK[k + 5] = F[rb + 6] * lbx + F[rb + 7] * lby + F[rb + 8] * lbz;
     JK[k + 6] = I[a * NI + FL] & (F_STATIC | F_SLEEP) ? 0 : 1;
     JK[k + 7] = I[b * NI + FL] & (F_STATIC | F_SLEEP) ? 0 : 1;
-    JF[o + 7] = 0;
-    JF[o + 8] = 0;
-    JF[o + 9] = 0;
+    if (JF[o + 11] >= 2) {
+      // MORTAR JOINTS: the push it carried last step is put on again before the solve (it is kept through sleep), so a tall wall that wakes is already holding
+      // its own weight: without this the solver's ten passes cannot pass the weight down twenty-four courses and the top falls free for a tenth of a second
+      const aS = JK[k + 6],
+        bS = JK[k + 7];
+      if (aS) applyImp(F, oa, JK[k], JK[k + 1], JK[k + 2], JF[o + 7], JF[o + 8], JF[o + 9], -1, VX, WX);
+      if (bS) applyImp(F, ob, JK[k + 3], JK[k + 4], JK[k + 5], JF[o + 7], JF[o + 8], JF[o + 9], 1, VX, WX);
+    } else {
+      JF[o + 7] = 0;
+      JF[o + 8] = 0;
+      JF[o + 9] = 0;
+    }
     JK[k + 15] = 1;
   }
   function solveJoint(w, j) {
@@ -1873,7 +1948,8 @@
       const vRel = relVel(F, aS ? oa : -1, bS ? ob : -1, rax, ray, raz, rbx, rby, rbz, nx, ny, nz);
       const kk = kEff(F, aS ? oa : -1, bS ? ob : -1, rax, ray, raz, rbx, rby, rbz, nx, ny, nz);
       const cAx = ax === 0 ? cx0 : ax === 1 ? cy0 : cz0;
-      const cSl = cAx > 0.006 ? cAx - 0.006 : cAx < -0.006 ? cAx + 0.006 : 0;
+      const dz = JF[o + 11] >= 2 ? 0.0003 : 0.006; // mortar has no slack: two locks 34 mm apart with 6 mm of play each would let every course fold on the one below
+      const cSl = cAx > dz ? cAx - dz : cAx < -dz ? cAx + dz : 0;
       let bias = (0.12 / DT) * cSl;
       if (bias > 1.5) bias = 1.5;
       else if (bias < -1.5) bias = -1.5;
@@ -1882,7 +1958,7 @@
       if (aS) applyImp(F, oa, rax, ray, raz, nx * P, ny * P, nz * P, -1, VX, WX);
       if (bS) applyImp(F, ob, rbx, rby, rbz, nx * P, ny * P, nz * P, 1, VX, WX);
     }
-    if (JF[o + 11]) {
+    if (JF[o + 11] === 1) {
       for (let i = 0; i < 3; i++) {
         const di = i === 0 ? A00 : i === 1 ? A11 : A22;
         const ia = aS ? F[oa + di] : 0,

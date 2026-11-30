@@ -147,6 +147,7 @@ function mechContacts(g, cw, mech) {
         n: { x: CF[o + C.C_NX] * sg, y: CF[o + C.C_NX + 1] * sg, z: CF[o + C.C_NX + 2] * sg },
         depth: CF[o + C.C_D] / MS,
         fid: c,
+        rv: pb ? [pb.v.x - la.v.x, pb.v.y - la.v.y, pb.v.z - la.v.z] : null /* how the thing was moving against the part before the solve, for masonry.js */,
         pn: 0,
         pt1: 0,
         pt2: 0,
