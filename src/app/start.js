@@ -2,7 +2,17 @@
 
 // ---------------- setup ----------------
 function boot() {
-  if (/[?&]sounds=1/.test(location.search)) return soundBoard(); // the soundboard page instead of the game
+  if (/[?&]sounds=1/.test(location.search)) {
+    loadCard(null);
+    return soundBoard(); // the soundboard page instead of the game
+  }
+  try {
+    boot1();
+  } catch (e) {
+    loadFail('The game failed to start: ' + (e && e.message), false);
+  }
+}
+function boot1() {
   const cv = $('cv');
   A.cv = cv;
   try {
@@ -10,6 +20,7 @@ function boot() {
   } catch (e) {
     $('fatal').textContent = 'This device cannot run the game: ' + e.message;
     $('fatal').style.display = 'block';
+    loadCard(null);
     return;
   }
   A.cam = new G.cam.Camera();
@@ -46,7 +57,9 @@ function defaultZoom() {
   return A.cam.h > A.cam.w ? 12.5 : 10.5;
 }
 function startGame(seed, log, brief) {
-  A.g = Gm.newGame(seed, { yard: 1 });
+  const g = Gm.newGame(seed, { yard: 1 });
+  A.restore = null; /* a restore still under way is given up */
+  A.g = null; /* nothing is drawn, stepped or saved until the game is ready */
   A.focus = null;
   A.fq = [];
   A.slow = false;
@@ -55,16 +68,53 @@ function startGame(seed, log, brief) {
   A.fire = 0;
   A.play = false;
   A.pend = [];
-  A.pauseN = A.g.s.pauseN | 0;
+  A.pauseN = g.s.pauseN | 0;
   A.prev = null;
-  chainClear();
   A.run = null;
-  clearAim();
   A.replay = null;
-  for (const c of log) {
-    if (!Gm.cmd(A.g, c)) break;
-    Gm.runToRest(A.g);
-  }
+  if (!log.length) return startReady(g, brief);
+  // RESTORING A SAVED GAME: the save is the seed and every input given, so the game is played again from the start, which takes as long as the
+  // physics took the first time. It runs in short pieces so the page keeps drawing the loading card and its bar, and a failure is shown on it.
+  const R = (A.restore = { g, log, i: 0, brief });
+  loadCard('Restoring your game…', 0);
+  const piece = () => {
+    if (A.restore !== R) return;
+    const end = performance.now() + 40;
+    try {
+      while (R.i < log.length && performance.now() < end) {
+        if (!Gm.cmd(g, log[R.i])) {
+          R.i = log.length;
+          break;
+        }
+        Gm.runToRest(g);
+        R.i++;
+      }
+    } catch (e) {
+      A.restore = null;
+      return loadFail(
+        'The saved game could not be restored on this build. It stopped at input ' +
+          R.i +
+          ' of ' +
+          log.length +
+          ': ' +
+          (e && e.message),
+        true,
+      );
+    }
+    if (R.i < log.length) {
+      loadCard('Restoring your game…', R.i / log.length);
+      setTimeout(piece, 0);
+    } else {
+      A.restore = null;
+      startReady(g, R.brief);
+    }
+  };
+  setTimeout(piece, 0);
+}
+function startReady(g, brief) {
+  A.g = g;
+  chainClear();
+  clearAim();
   A.g.fx = [];
   /* from here on the game reports its hits for drawing */ A.sc = SCN.build(A.g);
   A.entSeen = A.g.s.ents.length;
@@ -94,6 +144,58 @@ function startGame(seed, log, brief) {
   else hideModal();
   refreshHUD();
   save();
+  loadCard(null);
+}
+// THE LOADING CARD (shell.html #load): covers the page until the game is ready. loadCard(text, share) shows the text and a bar filled to share
+// (0 to 1); loadCard(null) hides it. loadFail(text, saved) shows what went wrong, with a button to start a new game; with saved, the save that
+// failed is kept aside under silentthaw.save.failed, not lost, and Try again replays it once more. Giving up a restore keeps the save aside the same way.
+function loadCard(text, share) {
+  const el = $('load');
+  if (!el) return;
+  if (text === null) {
+    el.style.display = 'none';
+    el.dataset.k = '';
+    return;
+  }
+  el.style.display = 'flex';
+  const pc = Math.round((share || 0) * 100) + '%';
+  if (el.dataset.k !== 'bar') {
+    /* built once, then only the bar moves, so a tap on the button is never lost to a rebuild */
+    el.dataset.k = 'bar';
+    el.querySelector('.card').innerHTML =
+      '<h1>THE YARD</h1><p id="loadmsg"></p><div class="bar"><i id="loadbar"></i></div><p id="loadpc"></p><button id="loadnew">Start a new game instead</button>';
+    $('loadnew').onclick = () => loadNew(true);
+  }
+  $('loadmsg').textContent = text;
+  $('loadbar').style.width = pc;
+  $('loadpc').textContent = pc;
+}
+function loadFail(text, saved) {
+  const el = $('load');
+  if (!el) return;
+  el.style.display = 'flex';
+  el.dataset.k = 'fail';
+  el.querySelector('.card').innerHTML =
+    '<h1>THE YARD</h1><p id="loadmsg" class="err"></p>' +
+    (saved ? '<button id="loadagain">Try again</button>' : '') +
+    '<button id="loadnew">Start a new game</button>';
+  $('loadmsg').textContent = text;
+  $('loadnew').onclick = () => loadNew(saved);
+  if (saved) $('loadagain').onclick = () => location.reload();
+}
+function loadNew(keepAside) {
+  try {
+    const sv = localStorage.getItem('silentthaw.save');
+    if (keepAside && sv) localStorage.setItem('silentthaw.save.failed', sv);
+    localStorage.removeItem('silentthaw.save');
+  } catch (e) {
+    /* no storage */
+  }
+  try {
+    startGame(freshSeed(), [], true);
+  } catch (e) {
+    loadFail('The game failed to start: ' + (e && e.message), false);
+  }
 }
 // HITS MADE VISIBLE: a round into one of the dead throws green blood from where it went in (a splash back toward the shooter) and, if it came out, a
 // spray on along its line from the exit; the drops fly and land as SCN.fxBlood works out. A round into the ground kicks up dust and leaves a hole; into
