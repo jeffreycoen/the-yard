@@ -36,6 +36,8 @@ function cmd(g, c) {
     if (!applyShove(g)) return false;
   } else if (c[0] === 'U') {
     if (!applyTrapLift(g)) return false;
+  } else if (c[0] === 'X') {
+    if (!applyRigCut(g)) return false;
   } else if (c[0] === 'l') {
     if (!applyLive(g, c[1])) return false;
   } else if (c[0] === 'w') {
@@ -291,6 +293,7 @@ G.game = {
   hasBlade,
   scavChance,
   _trapSet: trapSet,
+<<<<<<< HEAD
   MORTAR,
   WALLM,
   SHOVE,
@@ -300,6 +303,13 @@ G.game = {
   wallUp,
   _explode: explode,
   _grenBlast: grenBlast,
+=======
+  RIGC,
+  rigRope,
+  rigNear,
+  rigList,
+  _rigLoose: rigLoose,
+>>>>>>> origin/main
   ZDIE,
   zAlert,
   zwFK,

@@ -35,6 +35,30 @@
     T[1] = ly + 2 * (bqz * cx - bqx * cz);
     T[2] = lz + 2 * (bqx * cy - bqy * cx);
   }
+  // a straight round bar between two points of the world, r thick (ropes and chains)
+  function segW(x0, y0, z0, x1, y1, z1, r, col, mat) {
+    const dx = x1 - x0,
+      dy = y1 - y0,
+      dz = z1 - z0,
+      l = Math.hypot(dx, dy, dz);
+    if (l < 1e-6) return;
+    // the turn that takes the bar's own length (its y) onto the line
+    let qx = dz / l,
+      qy = 0,
+      qz = -dx / l,
+      qw = 1 + dy / l;
+    const n = Math.hypot(qx, qz, qw);
+    if (n < 1e-6) {
+      qx = 1;
+      qz = 0;
+      qw = 0;
+    } else {
+      qx /= n;
+      qz /= n;
+      qw /= n;
+    }
+    RR.push((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, qx, qy, qz, qw, r, l / 2, r, 3, col[0] * tint * tr, col[1] * tint * tg, col[2] * tint * tb, mat, 1);
+  }
   // a part in the body's local frame; ax = extra rotation about local x
   function part(lx, ly, lz, sx, sy, sz, shape, col, mat, ax) {
     rot(lx, ly, lz);
@@ -1755,6 +1779,67 @@
         part(0, 0, 0, hx * 1.3, hy, hz * 1.3, 2, WOOD, MAT.GEAR);
         part(0, hy + 0.02, 0, hx * 1.8, 0.03, hz * 1.8, 2, RAG, MAT.GEAR);
       }
+      return;
+    }
+    if (kind === K.CRATE && e && e.t === 'rig') {
+      // a rig left in the yard (game/rigs.js): steel frame, what hangs from it, and the rope that holds it, drawn 4 cm thick where the real one is 14 mm
+      const STEEL = [0.3, 0.33, 0.38],
+        RUST = [0.42, 0.27, 0.18],
+        ROPE = [0.86, 0.72, 0.4],
+        CHAIN = [0.16, 0.17, 0.19],
+        held = e.st === ST.OK,
+        P = e.P,
+        C = e.C;
+      if (b === e.load) {
+        if (e.lk === 'bricks') {
+          part(0, -hy + 0.07, 0, hx, 0.07, hz, 0, [0.5, 0.36, 0.2], MAT.GEAR); // the pallet
+          part(0, 0.07, 0, hx * 0.94, hy - 0.07, hz * 0.94, 0, [0.56, 0.24, 0.16], MAT.GEAR);
+          for (const k of [-0.5, 0, 0.5]) part(0, 0.07 + (hy - 0.07) * k, 0, hx * 0.95, 0.012, hz * 0.95, 0, [0.36, 0.15, 0.1], MAT.GEAR); // courses
+          for (const k of [-0.55, 0.55]) part(hx * k, 0.02, 0, 0.025, hy + 0.012, hz + 0.012, 0, [0.1, 0.1, 0.11], MAT.METAL); // straps
+        } else if (e.lk === 'drum') {
+          part(0, 0, 0, hx, hy, hz, 3, [0.2, 0.32, 0.42], MAT.METAL);
+          for (const k of [-0.4, 0.4]) part(0, hy * k, 0, hx * 1.04, 0.02, hz * 1.04, 3, [0.14, 0.22, 0.3], MAT.METAL);
+          part(0, hy - 0.01, 0, hx * 0.9, 0.02, hz * 0.9, 3, [0.62, 0.62, 0.6], MAT.GEAR); // the concrete it is filled with
+        } else {
+          part(0, 0, 0, hx, hy, hz, 0, [0.6, 0.6, 0.58], MAT.GEAR);
+          part(0, -hy * 0.2, 0, hx * 1.005, hy * 0.04, hz * 1.005, 0, [0.48, 0.48, 0.47], MAT.GEAR); // a pour line
+        }
+        part(0, hy + 0.04, 0, 0.05, 0.05, 0.02, 0, CHAIN, MAT.METAL); // the lifting eye
+        rot(0, hy + 0.06, 0);
+        const tx = bx + T[0],
+          ty = by + T[1],
+          tz = bz + T[2];
+        if (e.k === 'swing') {
+          segW(tx, ty, tz, e.A[0], e.A[1], e.A[2], 0.03, CHAIN, MAT.METAL); // its chain
+          if (held) {
+            const dx = P[0] - bx,
+              dy = P[1] - by,
+              dz = P[2] - bz,
+              dl = Math.hypot(dx, dy, dz) || 1,
+              k = Math.min(1, (hx * 1.1) / dl);
+            segW(bx + dx * k, by + dy * k, bz + dz * k, P[0], P[1], P[2], 0.02, ROPE, MAT.GEAR);
+          }
+        } else if (held) segW(tx, ty, tz, P[0], P[1], P[2], 0.02, ROPE, MAT.GEAR);
+        return;
+      }
+      if (b === e.b) {
+        part(0, 0, 0, hx, hy * 0.4, hz * 2.2, 0, CHAIN, MAT.METAL); // the cleat
+        if (held) {
+          part(0, 0, 0, hx * 1.5, hy * 0.9, hz * 1.5, 2, ROPE, MAT.GEAR); // the rope made fast round it
+          part(0, -hy - 0.1, 0, 0.012, 0.1, 0.012, 0, [0.85, 0.16, 0.12], MAT.GEAR); // a red rag on the tail, so the place to cut is easy to find
+          if (e.k === 'hoist') {
+            segW(P[0], P[1], P[2], C[0], P[1], C[2], 0.02, ROPE, MAT.GEAR);
+            segW(C[0], P[1], C[2], C[0], C[1], C[2], 0.02, ROPE, MAT.GEAR);
+            segW(P[0], P[1] - 0.06, P[2], P[0], P[1] + 0.02, P[2], 0.07, CHAIN, MAT.METAL); // the block on the beam
+          } else {
+            segW(P[0], P[1], P[2], C[0], C[1], C[2], 0.02, ROPE, MAT.GEAR);
+            segW(P[0], P[1] - 0.04, P[2], P[0], P[1] + 0.04, P[2], 0.05, CHAIN, MAT.METAL); // the ring
+          }
+        }
+        return;
+      }
+      part(0, 0, 0, hx, hy, hz, 0, b === e.beam ? RUST : STEEL, MAT.METAL);
+      if (b !== e.beam) part(0, -hy + 0.015, 0, hx * 2.6, 0.015, hz * 2.6, 0, CHAIN, MAT.METAL); // a post's foot plate
       return;
     }
     if (kind === K.CRATE && e && e.t === 'shelf') {

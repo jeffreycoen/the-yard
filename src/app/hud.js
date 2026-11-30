@@ -436,6 +436,8 @@ function refreshAct() {
     $('tuse').innerHTML =
       ui && ui.cmd && ui.cmd[0] === 'H'
         ? 'SPRAY'
+        : ui && ui.cmd && ui.cmd[0] === 'X' && uv == null
+        ? 'CUT' /* a rig's rope (game/rigs.js) */
         : uv === VERB.BAND
         ? 'BANDAGE'
         : uv === VERB.MED

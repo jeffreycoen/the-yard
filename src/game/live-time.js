@@ -125,6 +125,14 @@ function applyWait(g, n, sx, sz, ax, az, fv, fq0, fq1, fp, fy, fr, hx, hz) {
           tg = aimEnt(g, F0[o.b * S + O.PX] + P.fq0 / Q, F0[o.b * S + O.PZ] + P.fq1 / Q, 1.0);
         if (tg) s.aimTb = partBody(g, tg, P.fp);
       }
+      if (!(P.fp >= 1 && P.fp <= 6)) {
+        const F0 = g.w.F,
+          rb = rigAim(g, F0[o.b * S + O.PX] + P.fq0 / Q, F0[o.b * S + O.PZ] + P.fq1 / Q);
+        if (rb >= 0) {
+          s.aimTb = rb;
+          s.aimFy = null;
+        } /* the aim set down on a rig's rope where it is made fast: the shot is laid on the rope there, not on the ground under it (rigs.js) */
+      }
     }
     if (!isG || gunOnLine(g, o) || (s.steps | 0) - P.t0 >= GUNB.wait) {
       s.pf = null;
