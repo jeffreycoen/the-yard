@@ -72,7 +72,7 @@ function mgOpen() {
     s = g.s,
     v = twinVerb(g),
     t = mgTarget(g);
-  if (!v || v === VERB.GREN || Gm.WPN[s.kit.ready[v - VERB.W1].id].c !== 'gun') {
+  if (!v || isThr(v) || Gm.WPN[s.kit.ready[v - VERB.W1].id].c !== 'gun') {
     showRadio('ROOK', !v ? 'Nothing in my hands.' : 'Focus is for guns.');
     return;
   }
@@ -226,7 +226,7 @@ function mgSway(g) {
     V = A.mg.view;
   if (!o || !o.gun || !V) return [0, 0];
   const v = twinVerb(g),
-    wp = v && v !== VERB.GREN ? g.s.kit.ready[v - VERB.W1] : null,
+    wp = v && !isThr(v) ? g.s.kit.ready[v - VERB.W1] : null,
     sp = wp ? Gm.spreadOf(g, o, wp.id) : 0;
   return [((((o.gun.e[0] * sp) / V.ex) * MG.cw) / 2) * -1, (((-o.gun.e[1] * sp) / V.ey) * MG.ch) / 2];
 } // where his hold has the line this moment, in the panel

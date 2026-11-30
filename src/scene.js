@@ -1699,29 +1699,44 @@
       // traps he has set: a spiked board, a rattle on its stake, a wire between two stakes
       const WOOD = [0.5, 0.36, 0.2],
         STEEL = [0.72, 0.75, 0.78];
+      const RAG = [0.85, 0.16, 0.12]; // a strip of red rag on each, so he can find them again
       if (e.k === 'spikes') {
         part(0, 0, 0, hx, hy, hz, 2, WOOD, MAT.GEAR);
-        for (let i = 0; i < 8; i++)
-          part(
-            hx * (-0.82 + (i * 1.64) / 7),
-            hy + 0.03,
-            hz * (i & 1 ? 0.4 : -0.4),
-            0.004,
-            0.03,
-            0.004,
-            2,
-            STEEL,
-            MAT.METAL,
-          );
+        part(0, hy + 0.001, 0, 0.004, 0.002, hz, 2, [0.25, 0.18, 0.1], MAT.GEAR); // the join between the two planks
+        for (let i = 0; i < 16; i++)
+          part(hx * (-0.86 + ((i >> 1) * 1.72) / 7), hy + 0.04, hz * (i & 1 ? 0.5 : -0.5) + ((i >> 1) & 1 ? 0.02 : -0.02), 0.006, 0.04, 0.006, 2, STEEL, MAT.METAL);
+        part(hx + 0.03, hy + 0.01, 0, 0.03, 0.006, 0.05, 2, RAG, MAT.GEAR);
+      } else if (e.k === 'jaw') {
+        const DARK = [0.3, 0.31, 0.33];
+        part(0, -hy * 0.6, 0, hx, hy * 0.35, hz * 0.35, 2, DARK, MAT.METAL); // the base bar and the leaf spring along it
+        part(hx * 0.75, -hy * 0.1, 0, hx * 0.3, hy * 0.25, hz * 0.3, 2, STEEL, MAT.METAL);
+        if (e.sprung) {
+          // shut: the two jaws stand together over the pan
+          part(0, hy * 1.6, 0, hx * 0.8, hy * 1.8, 0.012, 2, STEEL, MAT.METAL);
+          for (let i = 0; i < 7; i++) part(hx * (-0.66 + i * 0.22), hy * 3.6, 0, 0.012, 0.016, 0.016, 2, STEEL, MAT.METAL);
+        } else {
+          // open: a jaw lying out to each side, teeth up, the pan between
+          for (const sg of [-1, 1]) {
+            part(0, 0, sg * hz * 0.85, hx * 0.8, 0.012, 0.014, 2, STEEL, MAT.METAL);
+            for (let i = 0; i < 7; i++) part(hx * (-0.66 + i * 0.22), 0.03, sg * hz * 0.85, 0.01, 0.02, 0.01, 2, STEEL, MAT.METAL);
+          }
+          part(0, 0, 0, hx * 0.4, 0.008, hz * 0.4, 2, [0.55, 0.42, 0.2], MAT.METAL);
+        }
+        part(-hx - 0.03, 0, 0, 0.03, 0.006, 0.05, 2, RAG, MAT.GEAR);
       } else if (e.k === 'rattle') {
         part(0, 0, 0, hx, hy, hz, 2, WOOD, MAT.GEAR);
         part(0, hy - 0.04, 0, 0.16, 0.015, 0.015, 2, WOOD, MAT.GEAR);
         const sw = Math.sin(t * 0.006) * 0.02;
         part(-0.13 + sw, hy - 0.2, 0, 0.04, 0.055, 0.04, 2, STEEL, MAT.METAL);
         part(0.13 + sw, hy - 0.24, 0, 0.04, 0.055, 0.04, 2, [0.7, 0.3, 0.25], MAT.METAL);
-      } else if (b === e.b)
-        part(0, 0, 0, hx, 0.004, 0.004, 2, e.k === 'cordwire' ? [0.6, 0.48, 0.3] : STEEL, MAT.METAL);
-      else part(0, 0, 0, hx, hy, hz, 2, WOOD, MAT.GEAR);
+      } else if (b === e.b) {
+        // the line, drawn 2 cm thick where the real one is a few millimetres, with a rag knotted on every 60 cm
+        part(0, 0, 0, hx, 0.01, 0.01, 2, e.k === 'cordwire' ? [0.75, 0.6, 0.36] : [0.86, 0.89, 0.92], MAT.METAL);
+        for (let q = -hx + 0.3; q < hx - 0.1; q += 0.6) part(q, -0.035, 0, 0.012, 0.04, 0.02, 2, RAG, MAT.GEAR);
+      } else {
+        part(0, 0, 0, hx * 1.3, hy, hz * 1.3, 2, WOOD, MAT.GEAR);
+        part(0, hy + 0.02, 0, hx * 1.8, 0.03, hz * 1.8, 2, RAG, MAT.GEAR);
+      }
       return;
     }
     if (kind === K.CRATE && e && e.t === 'shelf') {
@@ -2599,6 +2614,8 @@
         const r = Math.sqrt((P.L * 0.001) / 0.002 / Math.PI);
         addLight(P.x, 0.9 + r * 0.5, P.z, 5 + r * 5, 1.3, 0.62 + 0.1 * Math.sin(t / 60 + P.x), 0.2, 3);
       } /* (version 81) a fuel fire lights the yard round it, flickering */
+    for (const e of g.s.ents)
+      if (e.lit && e.b != null) addLight(g.w.F[e.b * S], 1.0, g.w.F[e.b * S + 2], 5, 1.3, 0.62 + 0.1 * Math.sin(t / 50 + e.id), 0.2, 3); // a body alight
     const w = g.w,
       F = w.F,
       I = w.I;

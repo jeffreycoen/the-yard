@@ -27,10 +27,18 @@ function tick(g) {
   if (s.live && r.kind === 'player') livePause(g);
   mechTick(g);
   if (s.yard) glassCheck(g);
-  if (s.yard) vehStep(g);
+  if (s.yard) {
+    mscale(1); // the dead's own scale: the fire reads where their bodies are (it ran at the other machine's scale and placed them 1.8 times too far out)
+    vehStep(g);
+    mscale(0);
+  }
   if (s.pry) pryStep(g);
   if (s.busy) busyStep(g);
-  if (s.yard) trapStep(g);
+  if (s.yard) {
+    mscale(1);
+    trapStep(g);
+    mscale(0);
+  }
   if (s.lift) liftStep(g);
   if (s.walk) walkStep(g);
   else if (s.live && r.slice) stickStep(g);
@@ -305,7 +313,8 @@ function tick(g) {
           z = pz(g, e.b);
         w.remove(e.b);
         removeFromOrder(w, e.b);
-        burn(g, x, z);
+        if (s.yard) fireBottle(g, x, z);
+        else burn(g, x, z);
       }
     } else if (e.t === 'charge' && e.st === ST.OK) {
       e.life++;

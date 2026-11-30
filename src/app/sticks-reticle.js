@@ -245,7 +245,7 @@ function laserLine(g, t) {
   const o = Gm.op(g),
     v = twinVerb(g),
     dir = twinAimDir(g);
-  if (!o || !v || !dir || v === VERB.GREN) return null;
+  if (!o || !v || !dir || isThr(v)) return null;
   const wp = g.s.kit.ready[v - VERB.W1],
     W = Gm.WPN[wp.id];
   if (W.c !== 'gun') return null;

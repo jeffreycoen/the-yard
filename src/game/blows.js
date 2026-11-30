@@ -408,7 +408,9 @@ function zBlow(g, e, cr, pe, x, y, z, vel) {
     (B.ty === 'blade'
       ? pe.wid === 'knife'
         ? 'Knife thrust'
-        : 'Hatchet chop'
+        : pe.wid === 'hatchet'
+          ? 'Hatchet chop'
+          : B.n[0].toUpperCase() + B.n.slice(1)
       : pe.k === 'swing'
         ? 'Pipe swing'
         : B.n[0].toUpperCase() + B.n.slice(1)) +

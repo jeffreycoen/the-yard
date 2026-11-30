@@ -31,14 +31,17 @@ function twinAimQ(g, dir) {
 }
 function heldId(g) {
   const v = twinVerb(g),
-    wp = v && v !== VERB.GREN ? g.s.kit.ready[v - VERB.W1] : null;
+    wp = v && !isThr(v) ? g.s.kit.ready[v - VERB.W1] : null;
   return wp ? wp.id : null;
 } // the weapon in his hands
+function isThr(v) {
+  return v === VERB.GREN || v === VERB.PETROL;
+} // a thing in hand to throw, not a weapon
 function twinVerb(g) {
   const k = g.s.kit,
     i = A.wsel | 0;
-  if (i === 2) {
-    if (k.thr.gren > 0) return VERB.GREN;
+  if (i === 2 || i === 3) {
+    if (i === 2 ? k.thr.gren > 0 : k.thr.petrol > 0) return i === 2 ? VERB.GREN : VERB.PETROL;
     A.wsel = 0;
     return twinVerb(g);
   }
@@ -81,7 +84,7 @@ function aimSpot(g, dir) {
 }
 function twinSlice(g, sv) {
   const c = twinSlice0(g, sv),
-    slot = (A.wsel | 0) === 2 ? A.heldSent : A.wsel | 0;
+    slot = (A.wsel | 0) >= 2 ? A.heldSent : A.wsel | 0; /* a thing to throw selected: the gun in his hands stays */
   if (c && slot != null && slot !== A.heldSent && g.s.kit.ready[slot]) {
     while (c.length < 14) c.push(0);
     c[14] = slot + 1;

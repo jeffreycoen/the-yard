@@ -67,7 +67,7 @@ function draw(alpha, t, dt) {
   /* each zombie he cannot see is hidden on its own */ fogDraw(g);
   {
     const kv = twinVerb(g),
-      kw = kv && kv !== VERB.GREN ? s.kit.ready[kv - VERB.W1] : s.kit.ready[0];
+      kw = kv && !isThr(kv) ? s.kit.ready[kv - VERB.W1] : s.kit.ready[0];
     const og = Gm.op(g) && Gm.op(g).gun;
     SCN.setGun(kw ? kw.id : 'r22', Gm.gunProf(og && og.wid), og && og.wid);
   }
@@ -368,6 +368,15 @@ function draw(alpha, t, dt) {
       }
     }
   }
+  // bodies alight (a petrol bomb's splash): flames that go where the body goes
+  for (const e of s.ents)
+    if (e.lit && e.b != null) {
+      const zm = e.t === 'zdead' ? Gm.zOf(g, e) : null,
+        bx = zm ? zm.hull.pos.x / 4 : F[e.b * S],
+        bz = zm ? zm.hull.pos.z / 4 : F[e.b * S + 2];
+      top.disc(bx, bz, 0.5, 0.05, [1, 0.5, 0.1, 0.2 + 0.06 * Math.sin(t / 60)], 16);
+      SCN.fxFire(bx, bz, 0.3, Math.min(0.05, dt));
+    }
   for (const f of s.fires || []) {
     top.disc(f[0], f[1], f[2], 0.07, [1, 0.45, 0.1, 0.28], 36);
     top.ring(f[0], f[1], f[2], 0.08, [1, 0.6, 0.15, 0.95], 36, px(2));

@@ -34,7 +34,7 @@ Run these from the repository root.
 - `hits.cjs <seed> <weapon> <part> [range] [shots]`: how many rounds put the zombie down.
 - `downed.cjs <seed> <weapon> <part> [range] [secs]`: what a downed zombie does next (distance, grabs, bites).
 - `mkref.cjs [seed]`: records a new reference run into `src/ref.js`.
-- `trap-test.cjs <seed> <wire|cordwire|spikes|none> [range] [dist]`: a zombie walks at him through a trap.
+- `trap-test.cjs <seed> <wire|cordwire|spikes|jaw|none> [range] [dist]`: a zombie walks at him through a trap (`TIED=1`: a wire tied off at both ends).
 - `zbench.cjs`: the zombie movement bench.
 - `found/`: movement sets saved from earlier searches.
 - `old/`: every earlier one-off bench, lab and check script, kept for the record. They load the game through `src/join.cjs` like the others, but many were written for one moment and may no longer run.
