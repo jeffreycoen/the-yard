@@ -1028,3 +1028,9 @@ Fixed with it: a zombie routing round something walked to within 1 m of each cor
 Drawing: walls further than 9 m from the middle of the view are drawn a course at a time instead of brick by brick (scene.js WALL_NEAR). Three brick buildings drawn brick by brick are over 4,000 pieces, more than the renderer takes in a frame, and the road and pumps went undrawn when zoomed out. This applies to the old shed and wall too.
 
 Not done or not measured: frame rate on a phone; pumps, canopy and islands are not destructible and the islands are not a step; no shop glass; the kiosk's petrol can and the garage's are places to search, not yet anything special. Game steps cost about the same as before (0.7 to 0.9 ms calm, seed 7). Quick tests 34 of 35 (the long-standing seed 777 preview hash).
+
+## Version 105: the hung loads are gone
+
+Asked for: "i think we can remove the drop traps". No hung load is set out any more: no engine, pallet or block on a frame, no rope, cleat or far stake (rigsPlace in src/game/rigs.js sets out none). Nothing had been posted for them: each was built over one of the dead where it already stood, so the dead and the ground are exactly as the layout leaves them. The hill and its log pile stay. The code for hung and swinging loads stays in rigs.js unused; tools/rig-test.cjs and tools/rope-shot.cjs find no hung load now.
+
+Fixed with it: since version 104 none of the dead stood at the hill's foot, so the logs rolled over nobody. Two functions in hills.js were both named hillFoot (the one moving the dead to the foot, and the one keeping his feet on the slope) and the later one won. His is now hillFeet. Seeds 1 to 6: two of the dead at the foot again; seed 3: rope cut, two killed. Quick tests 34 of 35 (the long-standing seed 777 preview hash).

@@ -162,9 +162,9 @@ function rigsPlace(g, ent, seed) {
     order[i] = order[j];
     order[j] = t;
   }
-  // (version 92) the swinging drum is not set out for now: every rig is a hung load, the first always an engine. The drum's code stays (kind 'swing').
-  const kinds = ['hoist', 'hoist'];
-  if (rk.int(2)) kinds.push('hoist');
+  // (version 105) no hung loads are set out: he asked for the drop traps to go. Their code stays (kinds 'hoist' and 'swing'); the hill's log pile is hills.js. Nothing was posted for
+  // them: each was built over one of the dead where it already stood, so the dead and the ground are as the layout left them.
+  const kinds = [];
   let nth = 0;
   const made = [];
   const frame = (e, cx, cz, ux, uz, top) => {
