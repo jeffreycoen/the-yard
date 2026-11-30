@@ -131,6 +131,17 @@ for (let t = 0; t < secs * 4; t++) {
       B.up.toFixed(2),
       'hidden',
       !!s.hide,
+      'open',
+      Gm.hideOpen(g, e).toFixed(2),
+      'hands on it',
+      Object.values(m.hold || {})
+        .filter((h) => h && h.tb != null && e.parts.indexOf(h.tb) >= 0)
+        .map(
+          (h) =>
+            (h.tb === e.door ? 'door' : e.parts.indexOf(h.tb)) +
+            (h.f ? '(' + h.f.map((v) => -v.toFixed(0)).join(',') + ' N)' : ''),
+        )
+        .join('+') || 0,
       'floor y',
       F[e.parts[0] * S + 1].toFixed(2),
       'lid y',
@@ -140,7 +151,7 @@ for (let t = 0; t < secs * 4; t++) {
       'welds',
       (() => {
         let n = 0;
-        for (let j = 0; j < w.nj; j++) if (w.JI[j * G.core.JNI + 3] === e.wset && w.JI[j * G.core.JNI + 2]) n++;
+        for (const j of e.welds) if (w.JI[j * G.core.JNI + 2]) n++;
         return n;
       })(),
       'his blood',

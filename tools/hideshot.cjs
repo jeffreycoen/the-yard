@@ -1,5 +1,6 @@
 // browser: places to hide. args: outdir phone|desktop seed dsf
-// he is put before the door of a dumpster (HIDE card), gets in, and gets out; then before the wardrobe; then he puts the carried box on and walks with it.
+// he is put before the door of a dumpster (HIDE card), gets in, and gets out; then before the wardrobe, where he looks out through the door held open a crack;
+// then the cupboard in the kiosk, the same; then he puts the carried box on and walks with it.
 const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
@@ -25,7 +26,7 @@ const path = require('path');
     const s0 = await steps();
     await p.waitForFunction((t) => (G.app.A.g.s.steps | 0) >= t, s0 + n, { timeout: 900000 });
   };
-  const until = (fn) => p.waitForFunction(fn, null, { timeout: 900000, polling: 200 });
+  const until = (fn) => p.waitForFunction(fn, null, { timeout: 240000, polling: 200 });
   const toDoor = (kind) =>
     p.evaluate((kind) => {
       const g = G.app.A.g,
@@ -35,7 +36,8 @@ const path = require('path');
         o = Gm.op(g),
         F = w.F;
       for (const z of Gm.zEnts(g)) z.st = 5; // the dead are out of play for the pictures
-      const e = Gm.hideEnts(g).find((q) => q.k === kind && !q.folded);
+      const L = Gm.hideEnts(g).filter((q) => q.k === kind && !q.folded),
+        e = kind === 'cupboard' ? L[L.length - 1] : L[0]; // the garage's cupboard: the kiosk's may have one of the dead stood before its door
       if (!e) return null;
       const A = Gm.hideAt(g, e),
         T = Gm.HIDEK[kind],
@@ -45,12 +47,17 @@ const path = require('path');
         z = P0[1];
       w.setPos(o.b, x, F[o.b * S + 1], z);
       w.setVel(o.b, 0, 0, 0);
-      if (o.gun) w.setPos(o.gun.b, x + A.fx * 0.5, 1.2, z + A.fz * 0.5), w.setVel(o.gun.b, 0, 0, 0);
+      if (o.gun) (w.setPos(o.gun.b, x + A.fx * 0.5, 1.2, z + A.fz * 0.5), w.setVel(o.gun.b, 0, 0, 0));
       return [x, z];
     }, kind);
   const use = () => p.evaluate(() => JSON.stringify(G.game.useInfo(G.app.A.g)));
   const press = () =>
     p.evaluate(() => document.getElementById('tuse').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+  const out_ = async () => {
+    await press();
+    await until(() => !G.app.A.g.s.hide); // the door or lid swings open first
+    await wait(20);
+  };
   const shot = (n) => p.screenshot({ path: out + '/' + nm + '-hide-' + n + '.png' });
   console.log('[' + nm + '] dumpster at door', await toDoor('dumpster'));
   await wait(90);
@@ -61,8 +68,7 @@ const path = require('path');
   await wait(30);
   console.log('[' + nm + '] in', await use());
   await shot('2-in-dumpster');
-  await press();
-  await wait(30);
+  await out_();
   console.log('[' + nm + '] wardrobe at door', await toDoor('wardrobe'));
   await wait(90);
   await shot('3-wardrobe-card');
@@ -70,8 +76,23 @@ const path = require('path');
   await until(() => !!G.app.A.g.s.hide);
   await wait(30);
   await shot('4-in-wardrobe');
+  const look = () =>
+    p.evaluate(() => document.getElementById('tstn').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+  await look(); // LOOK OUT: the door held open a crack
+  await wait(60);
+  console.log('[' + nm + '] crack', await use());
+  await shot('4b-wardrobe-crack');
+  await out_();
+  console.log('[' + nm + '] cupboard in the garage at door', await toDoor('cupboard'));
+  await wait(90);
+  await shot('4c-cupboard-card');
   await press();
+  await until(() => !!G.app.A.g.s.hide);
   await wait(30);
+  await look();
+  await wait(60);
+  await shot('4d-cupboard-crack');
+  await out_();
   console.log('[' + nm + '] crate at door', await toDoor('crate'));
   await wait(60);
   await shot('5-crate-card');

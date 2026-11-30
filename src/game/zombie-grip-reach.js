@@ -10,10 +10,32 @@ function zHold(g, cw, m) {
     ob = o.b * S,
     hand = { 19: 'L', 20: 'R' };
   m.hold = m.hold || {};
+  const inP = zAtHide(g, e); // (version 112) the place he is shut in, if it knows he is in there: its hands take hold of that too (hide.js)
   for (const c of cw.contacts) {
     const b = c.b;
-    if (!b || b.ext !== o.b) continue;
+    if (!b) continue;
+    const onHim = b.ext === o.b,
+      tb = onHim ? o.b : inP && b.ext != null && inP.parts.indexOf(b.ext) >= 0 ? b.ext : -1;
+    if (tb < 0) continue;
     const li = m.links.indexOf(c.a);
+    if (!onHim) {
+      if (hand[li] && !m.hold[hand[li]] && !(s.steps < (m['free' + hand[li]] | 0))) {
+        const sd = hand[li],
+          j = zJ(m, sd + 'elbow'),
+          sh = zJ(m, sd + 'armSwing');
+        if (!j || j.torn || sh.torn) continue;
+        const str = Math.min(sh.hP != null ? sh.hP : 1, j.hP != null ? j.hP : 1, j.jHealth != null ? j.jHealth : 1);
+        if (str <= 0.05) continue;
+        const G0 = hideGripAt(g, inP, tb, c.p.x * MS, c.p.y * MS, c.p.z * MS);
+        if (!G0) continue; // a flat face: nothing to close its hand on
+        m.hold[sd] = { li, lp: zLocal(c.a, c.p), tb: G0.tb, pl: G0.pl, str, part: null };
+        if (!inP.heldSaid || s.steps - inP.heldSaid > 1200) {
+          inP.heldSaid = s.steps;
+          radio(g, 'YOU', 'One of them has hold of the ' + hidePartName(inP, G0.tb) + '!');
+        }
+      }
+      continue;
+    }
     if (hand[li] && !m.hold[hand[li]] && !(s.steps < (m['free' + hand[li]] | 0))) {
       const sd = hand[li],
         j = zJ(m, sd + 'elbow'),
@@ -49,6 +71,14 @@ function zHold(g, cw, m) {
   for (const sd in m.hold) {
     const h = m.hold[sd];
     if (!h) continue;
+    if (h.tb != null && h.tb !== o.b) {
+      // (version 112) a hand on a panel of the place he is in: the same grip, pulling hand and panel together (hide.js)
+      if (!inP || inP.parts.indexOf(h.tb) < 0 || !zHoldPanel(g, m, h, dts)) {
+        m.hold[sd] = null;
+        m['free' + sd] = s.steps + 30;
+      }
+      continue;
+    }
     const L = m.links[h.li],
       pw = zWorld(L, h.lp),
       px = pw.x * MS,
@@ -166,8 +196,22 @@ function zReach(g, e, m) {
       j.kd = 0.1 * j.kp;
       j.tauMax = ZC.sh * 0.5;
       j.target = -1.35 + (m.bow ? Math.max(0, m.bow.angle) : 0);
+      const hp = m.hold && m.hold[sd],
+        pe = hp && hp.tb != null && hp.tb !== o.b ? zAtHide(g, e) : null;
+      if (pe) {
+        // (version 112) its hand on the place he is in: it heaves a lid (or the box's top) up, and pulls a door or a wall back toward itself, with all
+        // the arm has (hide.js). The arm angles are my choice; what comes of them is the joints' strength against what holds the panel
+        const up = hp.tb === pe.door ? HIDEK[pe.k].hg === 'lid' : hp.tb === pe.parts[0] && pe.k === 'carton';
+        j.tauMax = ZC.sh;
+        j.target = up ? -2.4 : -0.5;
+        if (el && !el.torn) el.target = up ? -0.2 : -1.6;
+      } else {
+        // (version 112) knowing he is under a lid, it reaches over the top for it rather than at the front (my angle)
+        const pl = zAtHide(g, e);
+        if (pl && HIDEK[pl.k].hg === 'lid') j.target -= 0.45;
+        if (el && !el.torn) el.target = -0.35;
+      }
       j.ovr = j.target;
-      if (el && !el.torn) el.target = -0.35;
     } /* reaching level at him: the bow already carries the shoulder forward by its angle */ else if (j._kp0) {
       [j.kp, j.kd, j.tauMax] = j._kp0;
       j._kp0 = null;
@@ -277,7 +321,8 @@ function zLean(g, e, m) {
               (e.bowX || 0) - 2 / 60,
             ); /* its head has not met him: it bows on further, a little more each moment, until its teeth find something or it can bow no more */
       tg = fw > 0 ? Math.max(0, Math.min(ZB.max, want + e.bowX)) : 0;
-      const balTol = m.hold && Object.values(m.hold).some(Boolean) ? ZB.balH : ZB.bal; /* holding him it may lean on him further */
+      const balTol =
+        m.hold && Object.values(m.hold).some(Boolean) ? ZB.balH : ZB.bal; /* holding him it may lean on him further */
       if (balTol) {
         // (version 82) it bows only as far as its feet can carry: when its weight is further ahead of the middle of its feet than ZB.bal metres it eases the bow
         // back, and lets it out again as its weight comes back. Bowed to 1.5 rad with its arms out its weight ran 0.3 m and more ahead of its feet and it fell.
@@ -293,7 +338,10 @@ function zLean(g, e, m) {
           fR = m.links[12].pos,
           yw = zYaw(m),
           ahead = ((cx / M - (fL.x + fR.x) / 2) * Math.sin(yw) + (cz / M - (fL.z + fR.z) / 2) * Math.cos(yw)) * MS;
-        e.bowCap = ahead > balTol ? Math.max(0.15, (e.bowCap == null ? tg : e.bowCap) - ZB.ease / 60) : Math.min(ZB.max, (e.bowCap == null ? ZB.max : e.bowCap) + ZB.out / 60);
+        e.bowCap =
+          ahead > balTol
+            ? Math.max(0.15, (e.bowCap == null ? tg : e.bowCap) - ZB.ease / 60)
+            : Math.min(ZB.max, (e.bowCap == null ? ZB.max : e.bowCap) + ZB.out / 60);
         tg = Math.min(tg, e.bowCap);
       }
     } else e.bowX = 0;

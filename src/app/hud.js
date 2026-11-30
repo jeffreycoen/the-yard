@@ -465,7 +465,7 @@ function refreshAct() {
         ? s.hide.crack
           ? 'SHUT IT'
           : 'LOOK OUT'
-        : ['STAND', 'CROUCH', 'PRONE'][Gm.op(g).stance | 0]; /* (version 110) shut in a place to hide, this button holds the door or lid open a crack to see out */
+        : ['STAND', 'CROUCH', 'PRONE'][Gm.op(g).stance | 0]; /* (version 112) shut in a place to hide, this button holds the door or lid open a crack to see out */
     const ui = Gm.useInfo(g),
       hi = Gm.healInfo(g);
     $('tuse').disabled = !ui || ui.busy || (ui.verb == null && !ui.cmd);

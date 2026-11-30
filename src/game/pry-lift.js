@@ -103,7 +103,7 @@ function covering(g, e, w) {
       dx = F[q + O.PX] - F[o + O.PX],
       dz = F[q + O.PZ] - F[o + O.PZ],
       dy = F[q + O.PY] - top;
-    if (dx * dx + dz * dz < 0.8 * 0.8 && dy > -0.2 && dy < 0.6) return b;
+    if (dx * dx + dz * dz < 0.8 * 0.8 && dy > -0.2 && dy < 0.6 && w.AB[b * 6 + 1] > top - 0.15) return b; // (version 112) lying on it: its underside up at the top of it. A wall standing beside a can used to count, and the kiosk's petrol can read as a crate under a shelf
   }
   return -1;
 }
@@ -189,10 +189,7 @@ function liftStep(g) {
     nm = (o.name || 'Rook').toUpperCase();
   s.lift = null;
   noise(g, w.F[p.b * S + O.PX], w.F[p.b * S + O.PZ], LIFT.noise, 'lift');
-  radio(
-    g,
-    nm, off ? 'It went over. The crate is clear.' : 'It came back down. I could not shift it far enough.',
-  );
+  radio(g, nm, off ? 'It went over. The crate is clear.' : 'It came back down. I could not shift it far enough.');
 }
 function impAt(w, b, x, y, z, jx, jy, jz) {
   const o = b * S,
@@ -242,10 +239,7 @@ function pryStep(g) {
     nm = (o.name || 'Rook').toUpperCase();
   s.pry = null;
   noise(g, F[od + O.PX], F[od + O.PZ], open ? PRY.noiseOk : PRY.noiseNo, 'pry');
-  radio(
-    g,
-    nm, open ? 'The latch gave. The door is open.' : 'The latch held. It needs more force.',
-  );
+  radio(g, nm, open ? 'The latch gave. The door is open.' : 'The latch held. It needs more force.');
   if ((s.kit.tools.crowbar | 0) <= 0) {
     delete s.kit.tools.crowbar;
     radio(g, nm, 'The crowbar is bent past use.');
