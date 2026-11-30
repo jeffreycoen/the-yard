@@ -55,10 +55,7 @@ function showBrief() {
     m = modal(
       '<h1>SILENT THAW</h1><p>You are alone in a yard full of the dead. Most of them have not noticed you yet. Find petrol for your jeep, take what you can use, and drive out through the gate in the north wall.</p>' +
         '<p><b>Left stick</b> moves you. Push it a little to walk, all the way to run. <b>Right stick</b> moves the aiming mark on the ground. Tap one of the dead to keep your aim on it. <b>ATTACK</b> fires or swings, and keeps going while you hold it. On a computer, WASD moves you, the mouse aims and a click attacks.</p>' +
-        '<p><b>USE</b> acts on whatever is next to you: search a bag, force a locker, get into the jeep. The card above the left stick says what it will do. When you are hurt, a red button appears to treat you.</p>' +
-        '<p><b>FOCUS</b> slows time so you can pick where to shoot. <b>SWAP</b> changes weapon: the .45, the assault rifle, the silenced rifle, then grenades and petrol bombs. The silenced rifle is heard only about a dozen paces away. While you hold it, the view slides toward where you aim so far targets stay on screen. The button under it switches between standing, crouching and lying down.</p>' +
-        '<p><b>MAKE</b>, under your card on the left, turns what you find into bandages, traps and petrol bombs. Traps hurt you too, so watch your step.</p>' +
-        '<p><b>The jeep.</b> Walk up to it and press USE to pour in petrol or get in. Steer with the left stick. USE gets you out. The trunk at the back holds things.</p>' +
+        '<p>Short tips will show as you play, once each.</p>' +
         '<p class="sub">Everything else, and the switches: Menu, How to play.</p><button class="big" id="go">Begin</button><button class="opt" id="hp">How to play</button>',
     );
   m.querySelector('#go').onclick = () => {
@@ -85,6 +82,7 @@ function yardHelp() {
     '<p><b>The dead.</b> Each one looks ahead of itself, shown as a cone on the ground. A calm one only sees a few steps. Once it has noticed you it sees much further. Crouching or lying down makes you harder to see. They hear gunshots, breaking glass and running, and they can smell you when the wind blows from you to them. You only see the ones you have spotted yourself. More wander in from the road as time goes on.</p>' +
     '<p><b>Fighting them.</b> You carry a .45 pistol, an assault rifle and a silenced rifle; SWAP changes between them. The pistol and the assault rifle are heard across the yard. The silenced rifle is heard only about a dozen paces away and is the steadiest, but its slow, heavy rounds need a head shot to kill quickly. Where you hit matters. A shot to the brain kills at once. Enough hits to the body kill too. A broken leg puts one on the ground, but it will crawl after you. A bite or scratch can infect you. Medicine cures the infection if you take it in time.</p>' +
     '<p><b>Staying alive.</b> The bar at the top is your life. Wounds bleed. Clotting spray seals them fast, a bandage binds the worst one, and medicine patches you up. The red button by the sticks does whichever is needed next.</p>' +
+    '<p><b>Hiding.</b> Bins, dumpsters, wardrobes, cabinets and crates can be climbed into: press USE beside one. You also carry a folded box. With nothing else in reach, USE puts it over you. A box that keeps still is just a box; one that moves gets noticed.</p>' +
     '<p><b>Searching.</b> Things you can search are outlined in purple when you are close. They turn grey once emptied. Press USE to search. Weapons, food and medicine take a pack slot each. Materials, ammunition and things to throw weigh nothing. Carry more than three things in your pack and you slow down.</p>' +
     '<p><b>Making things.</b> Tap MAKE under your card on the left. Books and notes you find teach new things to make. Cutting open a dead one teaches you how close the others are to dropping.</p>' +
     '<p><b>Traps.</b> Set them from the MAKE screen. They go on the ground just ahead of you. A tripwire knocks the dead over, spikes and jaws catch their feet, and poured petrol burns when fire reaches it. Stand by one of your traps and press USE to pick it back up.</p>' +
@@ -95,6 +93,7 @@ function yardHelp() {
         (A.g.s.peace ? ' checked' : '') +
         '> <b>Peaceful mode.</b> The dead still notice you, but never attack.</label>'
       : '<p class="sub">Peaceful mode is ' + (A.g.s.peace ? 'on' : 'off') + '. It can only be changed at the start.</p>') +
+    '<button class="opt" id="tipsre">Show the tips again</button>' +
     '<button class="big" id="go">' +
     (A.g.s.log.length ? 'Done' : 'Begin') +
     '</button>'
@@ -151,6 +150,13 @@ function showHelp() {
       (A.g.s.log.length ? 'Done' : 'Begin') +
       '</button>',
   );
+  const tr = m.querySelector('#tipsre');
+  if (tr)
+    tr.onclick = () => {
+      tipsReset();
+      tr.textContent = 'Tips will show again';
+      tr.disabled = true;
+    };
   m.querySelector('#go').onclick = () => {
     const pc = m.querySelector('#pc');
     hideModal();
