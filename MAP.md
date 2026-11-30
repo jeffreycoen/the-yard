@@ -23,7 +23,7 @@ The two largest, `game.js` and `app.js`, are kept as folders of smaller files by
 
 ### Finding your way in `game/` and `app/`
 
-Each part's first line names its job, and the file names follow it: for example `game/zombie-crawl.js`, `game/rounds-in-flesh.js`, `game/wounds.js`, `game/weapons-aim.js`, `app/sticks-reticle.js`, `app/focus.js`, `app/hud.js`. Within a part, big sections open with a comment whose first words are in capitals (`THE ARMY CRAWL`, `WOUNDS ADD UP`, `THE CARRIED RETICLE`), so searching the folder for a heading finds it. The mortared brick wall, its shove, and what falling masonry does to a zombie are in `game/masonry.js` (the mortar joint itself is in `core.js`, MORTAR JOINTS). The loads left hanging in the yard, their ropes and what they do to the dead are in `game/rigs.js`. The hill, the log pile on it and Rook's footing on a slope are in `game/hills.js` (the ground's height itself is `hillAt` in `walker.js`). What places hold, recipes, reading, and traps are in `game/craft.js`; their screens and the USE card in `app/craft-ui.js`. Rounds through the zombie are `zRound`, blows are `zBlow`, and wound effects are `zMechMul` and `zAfter`.
+Each part's first line names its job, and the file names follow it: for example `game/zombie-crawl.js`, `game/rounds-in-flesh.js`, `game/wounds.js`, `game/weapons-aim.js`, `app/sticks-reticle.js`, `app/focus.js`, `app/hud.js`. Within a part, big sections open with a comment whose first words are in capitals (`THE ARMY CRAWL`, `WOUNDS ADD UP`, `THE CARRIED RETICLE`), so searching the folder for a heading finds it. The mortared brick walls, the shed, the shove, the demolition charge, and what falling masonry does to a zombie are in `game/masonry.js` (the mortar joint itself is in `core.js`, MORTAR JOINTS). The loads left hanging in the yard, their ropes and what they do to the dead are in `game/rigs.js`. The hill, the log pile on it and Rook's footing on a slope are in `game/hills.js` (the ground's height itself is `hillAt` in `walker.js`). What places hold, recipes, reading, and traps are in `game/craft.js`; their screens and the USE card in `app/craft-ui.js`. Rounds through the zombie are `zRound`, blows are `zBlow`, and wound effects are `zMechMul` and `zAfter`.
 
 ## Tools (`tools/`)
 
@@ -38,6 +38,7 @@ Run these from the repository root.
 - `rig-test.cjs <seed> [secs]`: lets each rig in the yard go and prints what the load did (energy handed over, wounds, who died, time per step).
 - `log-test.cjs <seed> [secs] [hold]`: the log pile on the hill: does it lie still while held, how fast the logs go when let go, and what they do to the dead at the foot.
 - `rope-shot.cjs <seed> [range] [shots] [slot]`: he shoots a rig's rope where it is made fast; prints what each round cut.
+- `charge-test.cjs <seed> [wall 0..4] [clear m]`: he sets the demolition charge at one of the shed's walls and it bursts; prints what came down, where the bricks lie and what became of the dead inside (`K=0..3` turns the shed, `BIG=n` another size of charge). `chargeshot.cjs <outdir> phone|desktop <seed>`: pictures of it in the page.
 - `trap-test.cjs <seed> <wire|cordwire|spikes|jaw|none> [range] [dist]`: a zombie walks at him through a trap (`TIED=1`: a wire tied off at both ends).
 - `zbench.cjs`: the zombie movement bench.
 - `found/`: movement sets saved from earlier searches.
