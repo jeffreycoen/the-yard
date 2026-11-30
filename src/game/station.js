@@ -1,4 +1,4 @@
-// game.js, part: the gas station's pumps and canopy (version 102). The parts are joined in the order src/sources.json lists and share one scope.
+// game.js, part: the gas station's pumps and canopy (version 104). The parts are joined in the order src/sources.json lists and share one scope.
 // THE PUMPS AND THE CANOPY. Where they stand is the layout's (yard-layout.js, L.sta). A fuel dispenser is about 0.7 x 1.8 x 0.5 m and is bolted to its island; the
 // canopy is a steel roof on four steel posts. For now all of them are fixed in place: nothing knocks them over or brings the roof down. The islands themselves are drawn
 // only (a kerb 12 cm high that nobody trips on). The roof is a real body four metres and more up: thrown things and blasts meet it; it is drawn see-through so the

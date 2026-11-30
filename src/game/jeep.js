@@ -1,0 +1,606 @@
+// game.js, part: the jeep he came in, its wheels, engine, fuel and trunk, the north gate and the first mission. The parts are joined in the order src/sources.json lists and share one scope.
+// =============================== THE JEEP =================================
+// Taken from coldsnap's jeep (its Willys: 1,100 kg, the hull 1.7 x 0.6 x 3.2 m, the hood, windscreen and seat as coldsnap draws them). Coldsnap drives its
+// jeep by setting the hull's speed and turn straight; here nothing is set by rule. The hull is one solid box and each wheel is a solid ball on its own axle
+// (a hinge). The engine turns the wheels through the hinges' motors, up to the torque the engine and gears give and never more than its power, and the
+// wheels move the jeep only through their grip on the ground. The front wheels are steered by turning their axles. Brakes are the same motors held at
+// standstill with the brakes' torque. Whatever the jeep meets, it meets as one body meets another: in the zombies' own world for their parts, both ways,
+// with its real weight (rigs.js, rigTouch, works out what each meeting did to them, as for a falling load).
+// Fuel: the engine burns petrol at idle and in proportion to the work it does. He starts with almost none. Petrol he finds is poured into the tank.
+// THE FIRST MISSION: put enough petrol in the tank for the run home and drive out through the gate in the north wall.
+// WHAT I LEFT SIMPLE, all my choice: no springs (coldsnap's jeep has them; here the axles are fixed to the hull and only the tyres' contact gives); a wheel is a
+// ball, so it is wider than a tyre and sticks out from the body; the hood, windscreen and seat are drawn only, the box is what is hit; the coldsnap jeep's
+// mounted gun is left off; all four wheels are always driven; one gear whose torque is first gear's, capped by the engine's power; rounds do not hole it.
+// Sizes and weights are the Willys MB's published ones (track 1.25 m, wheelbase 2.03 m, 60 hp, 142 N m, first gear 2.665, axle 4.88, a 57 litre tank).
+// Fuel use (1.2 litres an hour at idle, 22% of petrol's energy reaching the wheels), the speeds, the steering limits, the brakes, the start fuel and the
+// petrol needed to get home are my numbers.
+const JEEP = {
+  kg: 1100,
+  hull: { hx: 0.85, hy: 0.3, hz: 1.6, y: 0.78 }, // the box, its middle this high off the ground
+  wheel: { r: 0.36, kg: 30, x: 0.62, z: 1.015, mu: 0.9 },
+  screen: { hx: 0.75, hy: 0.28, hz: 0.03, y: 0.58, z: 0.5, kg: 15 }, // the windscreen and its frame: drawn tilted, solid upright
+  grp: 860, // its own group: the hull and wheels never meet each other; the dead's parts (group 851) meet it in their own world only
+  T1: 142 * 2.665 * 4.88 * 0.85, // N m at the wheels, all four together: the engine's torque through first gear and the axle, 85% of it arriving
+  P: 44700 * 0.85, // W at the wheels: 60 hp, 85% of it arriving
+  vmax: 12, // m/s the driver goes at, stick full forward
+  vrev: 3, // m/s backing
+  brake: 900, // N m on each wheel braking
+  park: 2500, // N m on each back wheel, the hand brake, when no one is in it
+  roll: 12, // N m on each wheel coasting: what bearings and tyres take
+  steer: 0.45, // rad: the front wheels' full lock (the Willys turns in about 5.3 m)
+  steerRate: 1.6, // rad/s: how fast the driver turns the wheel
+  aLat: 6, // m/s/s: the sideways pull the driver steers no harder than
+  tankL: 57,
+  fuel0: 0.25, // litres in the tank when he finds it
+  need: 8, // litres to get home: the mission
+  idle: 1.2 / 3600, // litres a second at idle
+  eff: 0.22,
+  JL: 34.2e6, // J in a litre of petrol
+  noise: [14, 26], // m it is heard: idling, and working hard
+  seat: [0.36, 0.62, -0.42], // where he sits, the hull's own frame (x to its left)
+  hold: 6000, // N: what he can hold on against in his seat (feet, hands on the wheel), on average over holdN steps, before a crash throws him out
+  holdN: 6,
+  getIn: 1.0, // m from its side he must be
+  outV: 2.0, // m/s: he gets out only when it is going slower than this
+  pour: 2, // s to pour a litre
+};
+const JEEPN = 'Jeep';
+function jeepOf(g) {
+  const s = g.s;
+  return s.jeep != null ? s.ents[s.jeep] : null;
+}
+// the gate in the north wall, then the jeep near where he starts, pointing into the yard
+function jeepPlace(g, ent) {
+  const s = g.s,
+    w = g.w,
+    F = w.F,
+    I = w.I,
+    M = g.M,
+    R = YARD / 2,
+    rk = new RNG((s.seed ^ 0x1eeb) >>> 0),
+    H = JEEP.hull,
+    Wd = JEEP.wheel;
+  const clear = (x0, z0, x1, z1) => {
+    if (hillIn(M, (x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 0.5)) return false;
+    for (let i = 0; i < w.n; i++) {
+      const fl = I[i * NI + IO.FL];
+      if (!(fl & FL.F_ACTIVE) || isGnd(I[i * NI + IO.KD])) continue;
+      const k = i * 6,
+        A = w.AB;
+      if (A[k] < x1 && A[k + 3] > x0 && A[k + 2] < z1 && A[k + 5] > z0 && A[k + 4] > 0.05) return false;
+    }
+    for (const q of M.lay.z) if (q[0] > x0 - 1 && q[0] < x1 + 1 && q[1] > z0 - 1 && q[1] < z1 + 1) return false;
+    return true;
+  };
+  // THE GATE: a 4 m gap in the north wall, where the ground inside it is clear enough to drive up to it
+  let gx = null;
+  if (M.lay.exit) {
+    // the map's own way out (the road's gap in the north wall), when the layout has one: no gate of my own
+    M.gate = [M.lay.exit[0], M.lay.exit[1], 3];
+    gx = 'map';
+  }
+  for (let k = 0; k < 60 && gx == null; k++) {
+    const x = Math.round(rk.range(-R + 4, R - 4));
+    if (clear(x - 2.4, R - 8, x + 2.4, R - 0.6)) gx = x;
+  }
+  if (gx == null) gx = 0;
+  if (gx !== 'map') {
+    for (let i = 0; i < w.n; i++) {
+      const o = i * S;
+      if (I[i * NI + IO.KD] === K.WALL && Math.abs(F[o + O.PZ] - (R + 0.25)) < 0.01 && Math.abs(F[o + O.PX]) < 0.01) {
+        w.remove(i);
+        break;
+      }
+    }
+    M.statics = M.statics.filter(
+      (q) => !(q[5] === K.WALL && Math.abs(q[1] - (R + 0.25)) < 0.01 && Math.abs(q[0]) < 0.01),
+    );
+    const half = 2,
+      seg = (a, b) => {
+        w.addBox((a + b) / 2, 1.1, R + 0.25, (b - a) / 2, 1.1, 0.25, 0, { kind: K.WALL, friction: 0.6 });
+        M.statics.push([(a + b) / 2, R + 0.25, (b - a) / 2, 0.25, 1.1, K.WALL]);
+      };
+    seg(-R - 0.5, gx - half);
+    seg(gx + half, R + 0.5);
+    M.gate = [gx, R, half];
+  }
+  // THE JEEP: a few metres from where he starts, clear ground under it, facing north into the yard
+  const S0 = M.start;
+  let at = M.lay.jeep ? [M.lay.jeep[0], M.lay.jeep[1]] : null;
+  const yaw = M.lay.jeep ? M.lay.jeep[2] || 0 : G._jeepYaw || 0, // G._jeepYaw: for testing a turned jeep
+    cy = Math.cos(yaw),
+    sy = Math.sin(yaw);
+  for (let k = 0; k < 200 && !at; k++) {
+    const x = Math.round((S0[0] + rk.range(-7, 7)) * 100) / 100,
+      z = Math.round((S0[1] + rk.range(0.5, 6)) * 100) / 100;
+    if (Math.hypot(x - S0[0], z - S0[1]) < 2.8 || Math.abs(x) > R - 1.6 || Math.abs(z) > R - 2.2) continue;
+    if (clear(x - 1.4, z - 2.2, x + 1.4, z + 2.2)) at = [x, z];
+  }
+  if (!at) at = [S0[0] + 3.5, S0[1] + 2];
+  const yq = yawQ(sy, cy),
+    hull = w.addBox(at[0], H.y, at[1], H.hx, H.hy, H.hz, JEEP.kg - 4 * Wd.kg - JEEP.screen.kg, {
+      kind: K.PLATE,
+      group: JEEP.grp,
+      friction: 0.5,
+      restitution: 0.05,
+      q: yq,
+      angDamp: 0.05,
+      linDamp: 0.01,
+    });
+  const e = ent({
+    t: 'jeep',
+    b: hull,
+    st: ST.OK,
+    lk: 'jeep',
+    nm: 'Jeep trunk',
+    col: [0.29, 0.365, 0.227],
+    fuel: JEEP.fuel0,
+    wh: [],
+    hg: [],
+    steer: 0,
+    on: 0,
+    rev: 0,
+  });
+  w.I[hull * NI + IO.OW] = e.id;
+  // the windscreen in its frame, welded to the hull: it is what stands between him and what goes over the hood
+  {
+    const Sc = JEEP.screen,
+      sb = w.addBox(at[0] + Sc.z * sy, H.y + Sc.y, at[1] + Sc.z * cy, Sc.hx, Sc.hy, Sc.hz, Sc.kg, {
+        kind: K.PLATE,
+        group: JEEP.grp,
+        friction: 0.4,
+        restitution: 0.05,
+        q: yq,
+      });
+    w.I[sb * NI + IO.OW] = e.id;
+    w.weld(hull, sb, 1e6);
+    e.scr = sb;
+  }
+  // the wheels: front left, front right, back left, back right. Each ball's own z is its axle (so it is drawn as a tyre)
+  const wq = yawQ(cy, -sy); // the ball's z along the hull's x
+  for (const [sx, sz] of [
+    [1, 1],
+    [-1, 1],
+    [1, -1],
+    [-1, -1],
+  ]) {
+    const x = at[0] + sx * Wd.x * cy + sz * Wd.z * sy,
+      z = at[1] - sx * Wd.x * sy + sz * Wd.z * cy,
+      b = w.addSphere(x, Wd.r, z, Wd.r, Wd.kg, {
+        kind: K.PLATE,
+        group: JEEP.grp,
+        friction: Wd.mu,
+        restitution: 0.05,
+        q: wq,
+        angDamp: 0.02,
+        linDamp: 0.01,
+      });
+    w.I[b * NI + IO.OW] = e.id;
+    const h = w.hinge(hull, b, x, Wd.r, z, cy, 0, -sy, { breakF: 2e5 });
+    w.hingeDrive(h, 0, sz < 0 ? JEEP.park : JEEP.roll);
+    if (sz > 0) w.hingeAxisA(h, 1, 0, 0, 0, 1, 0); // a steered axle: square to the upright, so it can be turned about it
+    e.wh.push(b);
+    e.hg.push(h);
+  }
+  // what is in its trunk: the things the car and the van used to hold, no petrol
+  e.items = [];
+  lootFill(e, 'trunk', rk);
+  s.jeep = e.id;
+}
+function jeepBrief(g) {
+  radio(
+    g,
+    'MOTH',
+    'Your jeep is running on fumes: ' +
+      JEEP.fuel0 +
+      ' of a litre in the tank. The run home takes ' +
+      JEEP.need +
+      ' litres. Find petrol in the yard, pour it in, and drive out through the gate in the north wall.',
+  );
+}
+function jeepFwd(g, e) {
+  const F = g.w.F,
+    r = e.b * S + O.R0;
+  g.w.inertia(e.b);
+  return [F[r + 2], F[r + 5], F[r + 8], F[r], F[r + 3], F[r + 6]]; // forward (its z) and left (its x), in the world
+}
+function jeepSpeed(g, e) {
+  const F = g.w.F,
+    o = e.b * S,
+    f = jeepFwd(g, e);
+  return F[o + O.VX] * f[0] + F[o + O.VY] * f[1] + F[o + O.VZ] * f[2];
+}
+// how each of its bodies is moving into this step, for rigTouch (what it does to the dead it meets)
+function jeepV(g) {
+  const e = jeepOf(g);
+  if (!e) return;
+  const w = g.w,
+    F = w.F,
+    I = w.I;
+  let any = false;
+  const V = {};
+  for (const b of [e.b, e.scr].concat(e.wh)) {
+    if (I[b * NI + IO.FL] & FL.F_SLEEP) continue;
+    const o = b * S;
+    V[b] = [F[o + O.VX], F[o + O.VY], F[o + O.VZ], F[o + O.WX], F[o + O.WY], F[o + O.WZ]];
+    any = true;
+  }
+  e.V = any ? V : null;
+}
+// once a step, before the world's step: the driver's hands and feet, the engine, the fuel, the noise
+function jeepStep(g) {
+  const s = g.s,
+    e = jeepOf(g);
+  if (!e) return;
+  const w = g.w,
+    F = w.F,
+    o = op(g),
+    D = s.drive,
+    Wd = JEEP.wheel;
+  // thrown out: what held him in the seat, averaged over the last JEEP.holdN steps, was more than he can hold on against
+  let thrown = false;
+  if (D && w.JI[D.j * C.JNI + C.JALIVE]) {
+    const oj = D.j * C.JS,
+      fN = Math.hypot(w.JF[oj + 7], w.JF[oj + 8], w.JF[oj + 9]) / DT,
+      H = D.f || (D.f = []);
+    H.push(fN);
+    if (H.length > JEEP.holdN) H.shift();
+    thrown = H.length === JEEP.holdN && s.steps - D.t0 > 20 && H.reduce((a, b) => a + b, 0) / JEEP.holdN > JEEP.hold;
+  }
+  if (D && (thrown || !o || !alive(o) || !w.JI[D.j * C.JNI + C.JALIVE])) {
+    jeepLeave(g, e, 1);
+    if (o && alive(o))
+      radio(g, 'YOU', Math.abs(jeepSpeed(g, e)) > 3 ? 'Thrown out of the seat.' : 'Dragged out of the seat.');
+  }
+  const f = jeepFwd(g, e),
+    v = jeepSpeed(g, e),
+    inIt = !!s.drive;
+  let thr = 0,
+    stT = 0;
+  if (inIt && s.stick && e.fuel > 0) {
+    // the stick says where he wants to go, on the ground as he sees it: he steers toward it, or backs toward it when it lies well behind
+    const st = s.stick,
+      mag = Math.min(1, Math.hypot(st[0], st[1]));
+    if (mag > 0.12) {
+      const ux = st[0] / mag,
+        uz = st[1] / mag,
+        fl = Math.hypot(f[0], f[2]) || 1,
+        fx = f[0] / fl,
+        fz = f[2] / fl,
+        lx = ux * f[3] + uz * f[5],
+        lz = ux * fx + uz * fz,
+        err = Math.atan2(lx, lz);
+      if (e.rev ? Math.abs(err) < 1.2 : Math.abs(err) > 2.2) e.rev = e.rev ? 0 : 1;
+      if (e.rev) {
+        const eb = Math.atan2(-lx, -lz);
+        stT = -Math.max(-1, Math.min(1, eb * 1.8)) * JEEP.steer;
+        thr = -mag;
+      } else {
+        stT = Math.max(-1, Math.min(1, err * 1.8)) * JEEP.steer;
+        thr = mag * (Math.abs(err) > 1.2 ? 0.35 : 1);
+      }
+    }
+  }
+  if (!inIt) e.rev = 0;
+  e.thr = thr;
+  // the driver steers no harder than the sideways pull he will take at this speed
+  const lim = Math.min(JEEP.steer, Math.atan((2 * Wd.z * JEEP.aLat) / Math.max(1, v * v)));
+  stT = Math.max(-lim, Math.min(lim, stT));
+  const ds = JEEP.steerRate * DT;
+  e.steer += Math.max(-ds, Math.min(ds, stT - e.steer));
+  const c = Math.cos(e.steer),
+    sn = Math.sin(e.steer);
+  for (let i = 0; i < 2; i++) w.hingeAxisA(e.hg[i], c, 0, -sn, 0, 1, 0);
+  // the engine: running while he sits in it with petrol in the tank
+  const was = e.on;
+  e.on = inIt && e.fuel > 0 ? 1 : 0;
+  if (was && !e.on && inIt) radio(g, 'YOU', 'The engine coughs and dies. The tank is dry.');
+  const om = Math.abs(v) / Wd.r,
+    Tw = Math.min(JEEP.T1, JEEP.P / Math.max(om, 1)) / 4; // torque each wheel can be given now
+  let work = 0;
+  for (let i = 0; i < 4; i++) {
+    const h = e.hg[i],
+      back = i >= 2;
+    // what the motor did last step, for the fuel: torque times the wheel's turning against the hull
+    const tq = w.HF[h * C.HS + C.HO.H_TORQ];
+    if (e.on && tq * (e.lastW ? e.lastW[i] : 0) > 0) work += tq * e.lastW[i] * DT;
+    if (!inIt) w.hingeDrive(h, 0, back ? JEEP.park : JEEP.roll);
+    else if (thr !== 0 && e.on) {
+      const vt = thr > 0 ? thr * JEEP.vmax : thr * JEEP.vrev,
+        same = vt * v >= 0 && Math.abs(vt) >= Math.abs(v) - 0.3;
+      w.hingeDrive(h, vt / Wd.r, same ? Tw : Math.max(Tw, JEEP.brake));
+    } else if (thr !== 0) w.hingeDrive(h, 0, JEEP.roll);
+    else w.hingeDrive(h, 0, JEEP.brake);
+  }
+  // how fast each wheel turns on its axle now (for the next step's fuel)
+  {
+    const lw = e.lastW || (e.lastW = [0, 0, 0, 0]),
+      oh = e.b * S;
+    for (let i = 0; i < 4; i++) {
+      const ob = e.wh[i] * S,
+        ax = i < 2 ? [f[3] * c - f[0] * sn, f[4] * c - f[1] * sn, f[5] * c - f[2] * sn] : [f[3], f[4], f[5]];
+      lw[i] =
+        (F[ob + O.WX] - F[oh + O.WX]) * ax[0] +
+        (F[ob + O.WY] - F[oh + O.WY]) * ax[1] +
+        (F[ob + O.WZ] - F[oh + O.WZ]) * ax[2];
+    }
+  }
+  if (e.on) {
+    e.fuel = Math.max(0, e.fuel - JEEP.idle * DT - work / (JEEP.eff * JEEP.JL));
+    if (s.steps % 30 === 0) {
+      const load = Math.min(1, Math.abs(thr));
+      noise(g, F[e.b * S + O.PX], F[e.b * S + O.PZ], JEEP.noise[0] + (JEEP.noise[1] - JEEP.noise[0]) * load, 'engine');
+    }
+  }
+  if (inIt || Math.abs(v) > 0.05) for (const b of [e.b, e.scr].concat(e.wh)) w.wake(b);
+  if (inIt && o) {
+    w.wake(o.b); // he and his gun never sleep in the seat: a sleeping body is a fixed one to the seat's lock
+    if (o.gun) w.wake(o.gun.b);
+  }
+  // he sits facing the way it goes, unless he is aiming
+  if (inIt && o && !s.aimd) {
+    turnBody(w, o.b, f[0], f[2], STICK.turnAim);
+    F[o.b * S + O.WX] = 0;
+    F[o.b * S + O.WY] = 0;
+    F[o.b * S + O.WZ] = 0;
+  }
+  if (inIt) s.walk = null;
+}
+// after the world's step: out through the gate with enough to get home ends the mission
+function jeepAfter(g) {
+  const s = g.s,
+    e = jeepOf(g),
+    M = g.M;
+  if (!e || !s.drive || s.over || !M.gate) return;
+  const F = g.w.F,
+    o = e.b * S,
+    out = F[o + O.PZ] > M.gate[1] + 2.2;
+  if (!out) {
+    e.outSaid = 0;
+    return;
+  }
+  if (e.fuel >= JEEP.need)
+    endMission(
+      g,
+      true,
+      'Out through the north gate in the jeep with ' + e.fuel.toFixed(1) + ' litres in the tank: enough to get home.',
+    );
+  else if (!e.outSaid) {
+    e.outSaid = 1;
+    radio(
+      g,
+      'MOTH',
+      'Not on ' +
+        e.fuel.toFixed(1) +
+        ' litres. You need ' +
+        JEEP.need +
+        ' to get home. Go back in and find more petrol.',
+    );
+  }
+}
+// where he stands against it: its own frame (x to its left, z forward), and how far he is from its nearest side
+function jeepRel(g, e) {
+  const o = op(g),
+    F = g.w.F,
+    h = e.b * S,
+    f = jeepFwd(g, e),
+    dx = F[o.b * S + O.PX] - F[h + O.PX],
+    dz = F[o.b * S + O.PZ] - F[h + O.PZ],
+    lx = dx * f[3] + dz * f[5],
+    lz = dx * f[0] + dz * f[2],
+    H = JEEP.hull;
+  return { lx, lz, d: Math.hypot(Math.max(0, Math.abs(lx) - H.hx), Math.max(0, Math.abs(lz) - H.hz)) };
+}
+// the trunk: at its back, within reach
+function jeepTrunk(g) {
+  const e = jeepOf(g),
+    o = op(g);
+  if (!e || !o || g.s.drive) return null;
+  const r = jeepRel(g, e);
+  return r.d < 1.0 && r.lz < -JEEP.hull.hz + 0.5 ? e : null;
+}
+function jeepSeatW(g, e) {
+  const P = JEEP.seat;
+  return vehWorld(g.w, e.b, P[0], P[1], P[2]);
+}
+// GET IN: he climbs into the driver's seat. He is held there by one point lock with the seat; it gives way past JEEP.hold.
+function applyJeepSeat(g) {
+  const s = g.s,
+    e = jeepOf(g),
+    o = op(g);
+  if (!s.yard || !e || !o || !alive(o) || s.over || s.busy || s.phase !== 'player' || o.st === ST.DOWN) return false;
+  if (s.drive) {
+    if (Math.abs(jeepSpeed(g, e)) > JEEP.outV) return false;
+    jeepLeave(g, e, 0);
+    radio(g, 'YOU', 'Out of the jeep.');
+    return true;
+  }
+  const r = jeepRel(g, e);
+  if (r.d > JEEP.getIn || Math.abs(jeepSpeed(g, e)) > JEEP.outV || o.stance === STANCE.PRONE) return false;
+  const w = g.w,
+    F = w.F,
+    I = w.I,
+    b = o.b * S,
+    p = jeepSeatW(g, e),
+    f = jeepFwd(g, e),
+    h = e.b * S;
+  if (o.stk) {
+    F[b + O.FR] = o.fr0;
+    o.stk = 0;
+  }
+  s.stick = null;
+  if (o.stance) setStanceBody(g, o, 0);
+  o.stance = 0;
+  w.setPos(o.b, p[0], p[1], p[2]);
+  faceBody(w, o.b, f[0], f[2]);
+  w.setVel(o.b, F[h + O.VX], F[h + O.VY], F[h + O.VZ]);
+  I[o.b * NI + IO.GR] = JEEP.grp;
+  if (o.gun) {
+    // his gun goes with him, laid where its shoulder joint holds it with him turned to face the way the jeep faces
+    const P = GUNB.piv[o.stance | 0],
+      pw = qrotB(F, o.b, P[0], P[1], P[2]),
+      fz = qrotB(F, o.b, 0, 0, 1),
+      Pr = gunProf(o.gun.wid),
+      d = Pr.cz - Pr.pz;
+    w.setPose(
+      o.gun.b,
+      p[0] + pw[0] + fz[0] * d,
+      p[1] + pw[1] + fz[1] * d,
+      p[2] + pw[2] + fz[2] * d,
+      F[b + O.QW],
+      F[b + O.QX],
+      F[b + O.QY],
+      F[b + O.QZ],
+    );
+    w.setVel(o.gun.b, F[h + O.VX], F[h + O.VY], F[h + O.VZ]);
+    F[o.gun.b * S + O.WX] = F[o.gun.b * S + O.WY] = F[o.gun.b * S + O.WZ] = 0;
+    I[o.gun.b * NI + IO.GR] = JEEP.grp;
+    w.wake(o.gun.b);
+  }
+  s.drive = { j: w.joint(e.b, o.b, p[0], p[1], p[2], 1e9, undefined, false), id: e.id, t0: s.steps | 0 };
+  w.wake(o.b);
+  w.wake(e.b);
+  radio(
+    g,
+    'YOU',
+    e.fuel > 0
+      ? 'In. The engine catches. ' + e.fuel.toFixed(2) + ' litres in the tank.'
+      : 'In. The engine turns over and will not catch: the tank is dry.',
+  );
+  return true;
+}
+function jeepLeave(g, e, thrown) {
+  const s = g.s,
+    w = g.w,
+    F = w.F,
+    I = w.I,
+    o = op(g),
+    D = s.drive;
+  s.drive = null;
+  if (D && w.JI[D.j * C.JNI + C.JALIVE]) w.cutJoint(D.j);
+  e.on = 0;
+  if (!o) return;
+  I[o.b * NI + IO.GR] = 1;
+  if (o.gun) I[o.gun.b * NI + IO.GR] = 1;
+  if (o.stk) {
+    F[o.b * S + O.FR] = o.fr0;
+    o.stk = 0;
+  }
+  if (thrown) return; // where the crash left him
+  // out on the driver's side, or the other if that side is blocked, standing on the ground beside it
+  const h = e.b * S,
+    gy = F[h + O.PY] - JEEP.hull.y,
+    b = o.b * S;
+  let p = null;
+  for (const sx of [1, -1]) {
+    const q = vehWorld(w, e.b, sx * (JEEP.hull.hx + 0.45), 0, JEEP.seat[2]),
+      x0 = F[b + O.PX],
+      z0 = F[b + O.PZ],
+      ddx = q[0] - x0,
+      ddz = q[2] - z0,
+      L = Math.hypot(ddx, ddz) || 1;
+    if (w.raycastSolid(x0, gy + 0.9, z0, ddx / L, 0, ddz / L, L + 0.3, o.b) < 0) {
+      p = q;
+      break;
+    }
+  }
+  if (!p) p = vehWorld(w, e.b, 0, 0, -JEEP.hull.hz - 0.5);
+  const dx = p[0] - F[b + O.PX],
+    dy = gy + 0.86 - F[b + O.PY],
+    dz = p[2] - F[b + O.PZ];
+  w.setPos(o.b, p[0], gy + 0.86, p[2]);
+  w.setVel(o.b, F[h + O.VX], 0, F[h + O.VZ]);
+  if (o.gun) {
+    const gb = o.gun.b * S;
+    w.setPos(o.gun.b, F[gb + O.PX] + dx, F[gb + O.PY] + dy, F[gb + O.PZ] + dz);
+    w.setVel(o.gun.b, F[h + O.VX], 0, F[h + O.VZ]);
+  }
+  w.wake(o.b);
+}
+// FILL THE TANK: all the petrol he carries, as much as the tank takes, JEEP.pour seconds a litre
+function jeepCanFill(g) {
+  const s = g.s,
+    e = jeepOf(g);
+  if (!e || s.drive || !((s.kit.mats.petrol | 0) > 0) || e.fuel >= JEEP.tankL - 0.05) return false;
+  return jeepRel(g, e).d < JEEP.getIn;
+}
+function applyJeepFill(g) {
+  const s = g.s,
+    e = jeepOf(g);
+  if (!jeepCanFill(g) || !busyOk(g)) return false;
+  const L = Math.min(s.kit.mats.petrol | 0, Math.floor(JEEP.tankL - e.fuel));
+  if (L <= 0) return false;
+  busyStart(g, { k: 'fill', c: e.id, L, n: Math.round(L * JEEP.pour * 60), txt: 'Pouring petrol into the jeep' });
+  return true;
+}
+function jeepFillDone(g, j) {
+  const s = g.s,
+    e = s.ents[j.c];
+  if (!e) return;
+  const L = Math.min(j.L, s.kit.mats.petrol | 0);
+  s.kit.mats.petrol -= L;
+  if (s.kit.mats.petrol <= 0) delete s.kit.mats.petrol;
+  e.fuel = Math.min(JEEP.tankL, e.fuel + L);
+  radio(
+    g,
+    'YOU',
+    L +
+      (L === 1 ? ' litre' : ' litres') +
+      ' in. ' +
+      e.fuel.toFixed(1) +
+      ' in the tank' +
+      (e.fuel >= JEEP.need
+        ? ': enough to get home. The gate is in the north wall.'
+        : ', ' + JEEP.need + ' to get home.'),
+  );
+}
+// the USE card for the jeep: get out when in it; beside it, pour petrol if he has some, else get in
+function jeepUse(g) {
+  const s = g.s,
+    e = jeepOf(g),
+    o = op(g);
+  if (!e || !o) return null;
+  const note = 'Fuel ' + e.fuel.toFixed(2) + ' of ' + JEEP.tankL + ' L · ' + JEEP.need + ' L gets him home';
+  if (s.drive) {
+    const fast = Math.abs(jeepSpeed(g, e)) > JEEP.outV;
+    return {
+      eid: e.id,
+      cmd: fast ? null : ['J'],
+      name: JEEPN,
+      act: 'GET OUT',
+      tool: e.on ? 'Engine running' : 'Engine off',
+      skill: '',
+      note,
+      noise: 0,
+      why: fast ? 'Slow down first' : '',
+    };
+  }
+  if (jeepTrunk(g)) return null; // the trunk is searched like a place (cacheNear)
+  const r = jeepRel(g, e);
+  if (r.d > JEEP.getIn) return null;
+  if (jeepCanFill(g)) {
+    const L = Math.min(s.kit.mats.petrol | 0, Math.floor(JEEP.tankL - e.fuel));
+    return {
+      eid: e.id,
+      cmd: ['G'],
+      name: JEEPN,
+      act: 'FILL TANK',
+      tool: L + ' L of petrol · ' + L * JEEP.pour + ' s',
+      skill: '',
+      note,
+      noise: 0,
+    };
+  }
+  const prone = o.stance === STANCE.PRONE;
+  return {
+    eid: e.id,
+    cmd: prone ? null : ['J'],
+    name: JEEPN,
+    act: 'GET IN',
+    tool: e.fuel > 0 ? 'Drive with the move stick' : 'The tank is dry',
+    skill: '',
+    note,
+    noise: 0,
+    why: prone ? 'Not while prone' : '',
+  };
+}

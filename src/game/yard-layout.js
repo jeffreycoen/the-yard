@@ -42,7 +42,7 @@ const SHED = {
     [0.75, 0],
   ],
 };
-// THE GAS STATION (version 102): mission one's map. ROAD: half its width, how far its middle may lie off the map's middle, how far west of it he starts, where the jeep
+// THE GAS STATION (version 104): mission one's map. ROAD: half its width, how far its middle may lie off the map's middle, how far west of it he starts, where the jeep
 // stands (east of the middle, back from the south wall). STA: the forecourt and its canopy, measured out from the road's edge (u) and along the road (z) from the
 // station's middle; the two pump islands under the canopy, a post at each end of an island; the kiosk behind. Every size and place is my number.
 const ROAD = { hw: 3.5, off: 6, start: 1.0, jeep: [1.7, 4.6] };
@@ -161,7 +161,7 @@ function yardLayout(M, rng, R) {
   };
   const r2 = (v) => Math.round(v * 100) / 100;
   take(S0[0] - 1, S0[1] - 1, 1, 1); /* where he stands */
-  /* THE ROAD AND THE STATION (version 102). The road is kept clear its whole length; the jeep stands in its east half near the south wall, facing north, and the
+  /* THE ROAD AND THE STATION (version 104). The road is kept clear its whole length; the jeep stands in its east half near the south wall, facing north, and the
      way out is where the road meets the north wall. The station is on the road's wider side: s is the way out from the road to it. */
   L.road = { x: RD.x, hw: RD.hw };
   L.res.push([RD.x - RD.hw, -R, RD.x + RD.hw, R]);
@@ -246,7 +246,7 @@ function yardLayout(M, rng, R) {
       L.petrol.push(store.at(0, B.back - 0.35));
     }
   }
-  /* (version 102) the hill is found now, before the rest of the map, so it still has room (its own stream, as before); the dead go to its foot once all are placed */
+  /* (version 104) the hill is found now, before the rest of the map, so it still has room (its own stream, as before); the dead go to its foot once all are placed */
   {
     const zf = L.zFixed;
     L.zFixed = 0;
@@ -314,7 +314,8 @@ function yardLayout(M, rng, R) {
   }
   if (store) L.petrol.push(store.at(0.8, BLDG.store.back + 0.75));
   for (const q of L.petrol) take(q[0], q[1], 0.35, 0.35);
-  for (const t of ['cont', 'van', 'car']) {
+  for (const t of ['cont']) {
+    /* (version 104) only containers now: the car and the van went in version 103, and the station's map does not keep their draws */
     const n = YGEN[t][0] + rng.int(YGEN[t][1] - YGEN[t][0] + 1),
       D = YC[t];
     for (let i = 0; i < n; i++) {
@@ -322,7 +323,8 @@ function yardLayout(M, rng, R) {
         hx = rot ? D.hz : D.hx,
         hz = rot ? D.hx : D.hz,
         p = spot(hx, hz, YGEN.gap, YGEN.startClear);
-      if (p) L.cov.push({ t, x: p[0], z: p[1], rot, col: YCOL[t][rng.int(YCOL[t].length)] });
+      const col = YCOL[t][rng.int(YCOL[t].length)];
+      if (p) L.cov.push({ t, x: p[0], z: p[1], rot, col });
     }
   }
   L.shelf = spot(0.45, 0.2, 0.8, 3) || [R - 3, 0];
@@ -396,7 +398,7 @@ function yardLayout(M, rng, R) {
       }
     }
   }
-  /* the route map: everything placed, with half a metre to spare. (version 102) The kiosk's and the garage's walls mark only the cells they pass through, so
+  /* the route map: everything placed, with half a metre to spare. (version 104) The kiosk's and the garage's walls mark only the cells they pass through, so
      the ground inside and the way in stay open on the route map and the dead inside can find the door */
   for (const o of occ.slice(1)) {
     if (o.thin) {
@@ -412,7 +414,7 @@ function yardLayout(M, rng, R) {
         if (cx > o[0] - 0.5 && cx < o[2] + 0.5 && cz > o[1] - 0.5 && cz < o[3] + 0.5) M.nav[cellOf(cx, cz)] = 1;
       }
   }
-  /* (version 102) the dead put where the place gives them a reason to be, now that it is built: two among the pumps, one out on the road north of the station */
+  /* (version 104) the dead put where the place gives them a reason to be, now that it is built: two among the pumps, one out on the road north of the station */
   const sc = cellOf(S0[0], S0[1]),
     ok = (x, z) =>
       Math.abs(x) < R - 1.5 &&
@@ -461,7 +463,7 @@ function yardLayout(M, rng, R) {
       Math.round(rng.range(-Math.PI, Math.PI) * 1000) / 1000,
     ]);
   }
-  if (L.hill) hillFoot(M, L, L.hill); /* (version 94) the mound and its log pile (hills.js); (version 102) found above, the dead moved to its foot now */
+  if (L.hill) hillFoot(M, L, L.hill); /* (version 94) the mound and its log pile (hills.js); (version 104) found above, the dead moved to its foot now */
   L.z.sort(
     (a, b) => Math.hypot(a[0] - S0[0], a[1] - S0[1]) - Math.hypot(b[0] - S0[0], b[1] - S0[1]),
   ); /* the nearest first: the opening shot goes to it */

@@ -140,7 +140,7 @@ function hillSpot(M, occ, L, R) {
   hillFoot(M, L, h, rk);
   return h;
 }
-// (version 102) those of the dead whose places the hill covers, and enough others to make HILLC.foot, moved to its foot. Split from hillSpot so the hill can be
+// (version 104) those of the dead whose places the hill covers, and enough others to make HILLC.foot, moved to its foot. Split from hillSpot so the hill can be
 // found early, before the rest of the map is set down round it, and the dead moved once they are all placed.
 function hillFoot(M, L, h, rk) {
   rk = rk || new RNG((M.seed ^ 0x4b12) >>> 0);

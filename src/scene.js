@@ -1093,7 +1093,7 @@
   // TRACKS IN THE SNOW AND THE SHADE UNDER A BODY (drawn only; the game never sees them). A print is left where a foot is really set down: for a zombie, where one
   // of its real feet rests on the ground; for Rook, at each footfall of his drawn stride. A body dragging itself leaves a wider smear. Each is [x, z, cos, sin, half-length, half-width, time].
   const WALL_NEAR = 9;
-  let CAMT = null; // (version 102) the camera this frame is drawn for: walls far from its middle are drawn by the course, not the brick
+  let CAMT = null; // (version 104) the camera this frame is drawn for: walls far from its middle are drawn by the course, not the brick
   let CSC = null,
     CT = 0;
   const LASTP = new Map();
@@ -1743,7 +1743,7 @@
       part(0, 0, 0, hx, hy, hz * 0.93, BOXS, [0.62, 0.58, 0.52], MAT.GEAR, 0);
       const len = 2 * hx;
       if (CAMT && Math.hypot(bx - CAMT.tx, bz - CAMT.tz) > WALL_NEAR + hx) {
-        /* (version 102) further than WALL_NEAR m from the middle of the view each course is drawn as one row, a little different from the next: a brick there is a few
+        /* (version 104) further than WALL_NEAR m from the middle of the view each course is drawn as one row, a little different from the next: a brick there is a few
            pixels long, and drawing each one cost more than the whole rest of the picture once the station's buildings stood in view (my number) */
         for (let c = 0; c < e.courses; c++) {
           const v = (((b * 31 + c * 37) * 2654435761) >>> 0) / 4294967296;
@@ -1835,6 +1835,53 @@
         part(0, 0, 0, hx * 1.3, hy, hz * 1.3, 2, WOOD, MAT.GEAR);
         part(0, hy + 0.02, 0, hx * 1.8, 0.03, hz * 1.8, 2, RAG, MAT.GEAR);
       }
+      return;
+    }
+    if (e && e.t === 'jeep') {
+      // (version 103) coldsnap's jeep: the hull, hood, windscreen and seat as coldsnap builds them, olive drab; the wheels as tyres on their axles
+      const OD = [0.29, 0.365, 0.227],
+        ODK = [0.2, 0.25, 0.16],
+        TYRE = [0.07, 0.07, 0.08],
+        SEAT = [0.165, 0.184, 0.153];
+      if (b === e.b) {
+        part(0, 0, 0, hx, hy, hz, 2, OD, MAT.PAINT); // the hull
+        part(0, hy - 0.02, 0.15, hx * 0.92, 0.03, hz * 0.55, 0, ODK, MAT.PAINT); // the well he sits in
+        part(0, hy + 0.12, 1.0, 0.8, 0.125, 0.5, 2, OD, MAT.PAINT); // the hood
+        part(0, hy + 0.05, -0.5, 0.7, 0.2, 0.55, 2, SEAT, MAT.GEAR); // the seats
+        for (const sx of [-1, 1]) {
+          part(
+            sx * 0.45,
+            hy + 0.12,
+            hz + 0.01,
+            0.08,
+            0.025,
+            0.08,
+            3,
+            [1, 0.95, 0.75],
+            e.on ? MAT.EMIS : MAT.METAL,
+            Math.PI / 2,
+          ); // a headlamp
+          part(sx * (hx + 0.02), 0, 1.03, 0.04, 0.1, 0.42, 2, ODK, MAT.PAINT); // a wheel arch
+          part(sx * (hx + 0.02), 0, -1.03, 0.04, 0.1, 0.42, 2, ODK, MAT.PAINT);
+        }
+        for (let i = -4; i <= 4; i++) part(i * 0.08, hy - 0.02, hz + 0.012, 0.025, 0.14, 0.01, 0, ODK, MAT.METAL); // the grille's slots
+        part(0.36, hy + 0.32, 0.12, 0.17, 0.015, 0.17, 3, [0.08, 0.08, 0.09], MAT.GEAR, -1.1); // the steering wheel
+        part(0, -hy + 0.04, -hz - 0.03, hx * 0.5, 0.04, 0.04, 0, [0.25, 0.25, 0.27], MAT.METAL); // the rear bumper
+        part(-hx * 0.55, 0.05, -hz - 0.05, 0.2, 0.24, 0.06, 2, ODK, MAT.PAINT); // the spare can on the back
+        part(hx * 0.55, 0.05, -hz - 0.09, 0.32, 0.08, 0.32, 4, TYRE, MAT.GEAR, Math.PI / 2); // the spare wheel on the back
+        return;
+      }
+      if (b === e.scr) {
+        part(0, 0, 0, hx, hy, 0.02, 0, [0.28, 0.34, 0.4], MAT.METAL, -0.15); // the glass
+        part(0, hy, 0, hx, 0.025, 0.03, 0, ODK, MAT.PAINT, -0.15); // its frame
+        for (const sx of [-1, 1]) part(sx * hx, 0, 0, 0.025, hy, 0.03, 0, ODK, MAT.PAINT, -0.15);
+        return;
+      }
+      // a wheel: the ball's own z is its axle
+      part(0, 0, 0, hx, 0.1, hx, 4, TYRE, MAT.GEAR, Math.PI / 2);
+      for (const sz of [-1, 1])
+        part(0, 0, sz * 0.1, hx * 0.58, 0.012, hx * 0.58, 4, [0.27, 0.33, 0.21], MAT.METAL, Math.PI / 2);
+      part(hx * 0.35, 0, 0.115, 0.04, 0.04, 0.012, 0, [0.12, 0.12, 0.12], MAT.METAL); // a lug, so it is seen to turn
       return;
     }
     if (kind === K.CRATE && e && e.t === 'rig') {
@@ -1969,7 +2016,7 @@
       return;
     }
     if (kind === K.CRATE && e && e.t === 'pump') {
-      // a fuel pump (version 102): a white cabinet with a red band, a dead display and a hose on its hook either side
+      // a fuel pump (version 104): a white cabinet with a red band, a dead display and a hose on its hook either side
       part(0, 0, 0, hx, hy, hz, 2, [0.78, 0.78, 0.74], MAT.PAINT);
       part(0, hy * 0.55, 0, hx * 1.02, hy * 0.12, hz * 1.02, 2, [0.62, 0.1, 0.08], MAT.PAINT);
       for (const sx of [-1, 1]) {
@@ -2045,6 +2092,14 @@
             part(0, -hy * 0.45, hz * sz, hx, hy * 0.5, 0.05, 2, [0.42, 0.3, 0.17], MAT.GEAR);
           for (const sx of [-0.8, -0.4, 0, 0.4, 0.8])
             part(hx * sx, hy * 0.55, 0, 0.07, hy * 0.42, hz, 2, WOOD, MAT.GEAR);
+        } else if (ce.look === 'jerry') {
+          // (version 103) a 20 litre jerry can, red, its three handles on top and the cross pressed into its sides
+          const RED = [0.55, 0.12, 0.08];
+          part(0, 0, 0, hx, hy, hz, 2, RED, MAT.METAL);
+          for (const sx of [-0.55, 0, 0.55]) part(hx * sx, hy + 0.03, 0, 0.025, 0.03, hz * 0.5, 2, RED, MAT.METAL);
+          part(hx * 0.7, hy + 0.035, 0, 0.03, 0.035, 0.03, 3, [0.2, 0.2, 0.2], MAT.METAL); // the spout
+          for (const sz of [-1, 1])
+            part(0, 0, sz * (hz + 0.004), hx * 0.7, 0.012, 0.004, 0, [0.4, 0.08, 0.05], MAT.METAL);
         } else if (ce.look === 'drum') {
           part(0, 0, 0, hx * 0.82, hy, hz, 2, [0.16, 0.3, 0.5], MAT.METAL);
           part(0, 0, 0, hx, hy, hz * 0.82, 2, [0.16, 0.3, 0.5], MAT.METAL);
@@ -2426,7 +2481,7 @@
       L.push([l[0], 1.6, l[1], 6.5, 0.2, 0.85, 0.45]);
     }
     if (g.s.yard && M.lay && M.lay.road) {
-      // THE ROAD AND THE FORECOURT (version 102; drawn only, the ground under them is the same ground): old asphalt the length of the map with a broken middle line and
+      // THE ROAD AND THE FORECOURT (version 104; drawn only, the ground under them is the same ground): old asphalt the length of the map with a broken middle line and
       // worn edge lines, the forecourt's concrete, and the two pump islands' kerbs
       const rd = M.lay.road,
         HHm = Gm.MAPH / 2,

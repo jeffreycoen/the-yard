@@ -33,7 +33,7 @@ function buildMap(seed, yard) {
     // THE YARD: twenty metres square, bare ground inside a wall, for one zombie and Rook. Everything else is set aside for now.
     const R = YARD / 2;
     M.yard = R;
-    /* (version 102) THE ROAD: mission one's map is a gas station on a road. The road runs south to north straight through, ROAD.hw each side of its middle, which
+    /* (version 104) THE ROAD: mission one's map is a gas station on a road. The road runs south to north straight through, ROAD.hw each side of its middle, which
        lies ROAD.off or less from the map's middle by the seed. The jeep comes in at the south end and leaves by the north; the wall is open where the road crosses it. */
     const rx = Math.round(rng.range(-ROAD.off, ROAD.off) * 10) / 10;
     M.road = { x: rx, hw: ROAD.hw };

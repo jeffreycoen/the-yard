@@ -684,6 +684,25 @@
   W.hingeSlack = function (h) {
     this.HF[h * HS + H_MODE] = 2;
   };
+  // (the yard, the jeep) a motor that drives the free axis toward a turning speed (rad/s) with no more than maxT newton metres: a wheel's drive and its brake.
+  // Mode 3 is used by nothing else, so every other hinge steps as before.
+  W.hingeDrive = function (h, wT, maxT) {
+    const o = h * HS;
+    this.HF[o + H_MODE] = 3;
+    this.HF[o + H_W] = wT;
+    this.HF[o + H_MAXT] = maxT;
+  };
+  // (the yard, the jeep) turn the hinge's axis in body A's own frame (a steered wheel); ref is any direction square to it, also in A's frame
+  W.hingeAxisA = function (h, ax, ay, az, rx, ry, rz) {
+    const o = h * HS,
+      HF = this.HF;
+    HF[o + H_AA] = ax;
+    HF[o + H_AA + 1] = ay;
+    HF[o + H_AA + 2] = az;
+    HF[o + H_RA] = rx;
+    HF[o + H_RA + 1] = ry;
+    HF[o + H_RA + 2] = rz;
+  };
   W.cutHinge = function (h) {
     const oh = h * HN;
     if (this.HI[oh + JALIVE]) {
@@ -2171,7 +2190,22 @@
       uz = HK[k + 8],
       kk = HK[k + 19];
     if (kk === 0) return;
-    if (HF[o + H_MODE] === 1) {
+    if (HF[o + H_MODE] === 3) {
+      // a speed motor: the turning speed of B against A about the axis is brought to H_W, the impulse held within the motor's torque
+      const wr =
+        (bS ? F[ob + WX] * ux + F[ob + WY] * uy + F[ob + WZ] * uz : 0) -
+        (aS ? F[oa + WX] * ux + F[oa + WY] * uy + F[oa + WZ] * uz : 0);
+      let dL = -(wr - HF[o + H_W]) / kk;
+      const old = HF[o + H_MACC],
+        mx = HF[o + H_MAXT] * DT;
+      let nw = old + dL;
+      if (nw > mx) nw = mx;
+      else if (nw < -mx) nw = -mx;
+      dL = nw - old;
+      HF[o + H_MACC] = nw;
+      if (aS) angImp(F, oa, ux, uy, uz, -dL);
+      if (bS) angImp(F, ob, ux, uy, uz, dL);
+    } else if (HF[o + H_MODE] === 1) {
       const kp = HF[o + H_KP],
         kd = HF[o + H_KD],
         den = kd + DT * kp;

@@ -20,6 +20,7 @@ function tick(g) {
   } // its answer is due: used now, or, if not yet worked out, time waits for it
   if (s.yard)
     rigStep(g); /* ropes shot or parted, and how each loose load is moving, before the dead are stepped (rigs.js) */
+  if (s.yard) jeepV(g); /* (version 103) how the jeep is moving, for what it does to the dead (jeep.js, rigs.js) */
   zTick(g);
   if (s.yard) {
     airStep(g);
@@ -48,6 +49,7 @@ function tick(g) {
   if (s.charges) chargeStep(g);
   if (s.walk) walkStep(g);
   else if (s.live && r.slice) stickStep(g);
+  if (s.yard) jeepStep(g); /* (version 103) the driver, the engine and the fuel (jeep.js) */
   if (s.yard) gunStep(g);
   if (s.burst && (s.steps | 0) >= s.burst.at) {
     const B = s.burst,
@@ -72,6 +74,7 @@ function tick(g) {
   r.steps++;
   s.steps++;
   if (s.yard) rigRounds(g); /* a round across a rig's rope (rigs.js) */
+  if (s.yard) jeepAfter(g); /* (version 103) out through the gate (jeep.js) */
   // impacts: noise from contact events, damage from the per-body peak impact this step
   const EV = w.EV;
   for (let k = 0; k < w.nev; k++) {

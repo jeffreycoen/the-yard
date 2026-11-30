@@ -320,6 +320,7 @@ function newGame(seed, opts) {
       'HALDEN',
       'One yard, one of them, and you. It has your scent and it will keep coming with whatever it has left.',
     );
+  if (yard) jeepBrief(g); // (version 103) the first mission: petrol for the jeep, then out through the north gate
   else {
     radio(
       g,
