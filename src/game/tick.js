@@ -98,8 +98,10 @@ function tick(g) {
       const ea = entOfBody(g, a),
         eb = entOfBody(g, b);
       if (ea && eb) {
-        if (VEHT[ea.t] && eb.t === 'proj' && eb.wid && RND[eb.wid]) vehHit(g, ea, a, eb, EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5]);
-        else if (VEHT[eb.t] && ea.t === 'proj' && ea.wid && RND[ea.wid]) vehHit(g, eb, b, ea, EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5]);
+        if (VEHT[ea.t] && eb.t === 'proj' && eb.wid && RND[eb.wid])
+          vehHit(g, ea, a, eb, EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5]);
+        else if (VEHT[eb.t] && ea.t === 'proj' && ea.wid && RND[ea.wid])
+          vehHit(g, eb, b, ea, EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5]);
       }
     } /* (version 81) a round or fragment on a vehicle: a hole, and what lies behind it (vehicles.js) */
     {
@@ -256,7 +258,14 @@ function tick(g) {
       const ov = entOfBody(g, I[e.b * NI + IO.HIT]),
         fo = e.b * S;
       if (alive(ov) && !s.peace)
-        opWound(g, opBody(ov), e.at ? opPart(g, ov, e.at[0], e.at[1], e.at[2]) : opPart(g, ov, F[fo + O.PX], F[fo + O.PY], F[fo + O.PZ]), 12, OPB.bFrag, 'fragment');
+        opWound(
+          g,
+          opBody(ov),
+          e.at ? opPart(g, ov, e.at[0], e.at[1], e.at[2]) : opPart(g, ov, F[fo + O.PX], F[fo + O.PY], F[fo + O.PZ]),
+          12,
+          OPB.bFrag,
+          'fragment',
+        );
       e.st = ST.GONE;
       w.remove(e.b);
       removeFromOrder(w, e.b);
@@ -296,7 +305,10 @@ function tick(g) {
           }
         }
       }
-      /* on the ground it ploughs the snow: rolling resistance, Crr x weight */ if (e.fuse-- <= 0) {
+      /* (version 85) its fuze is the kind that bursts on impact once armed: GREN.arm steps after it leaves his hand, the first knock it takes sets it off. One that
+         has come to rest before it armed lies there and bursts when its time runs out, as before. */
+      const knock = GREN.arm > 0 && GREN.fuse - e.fuse >= GREN.arm && F[e.b * S + O.IMPACT] > 0;
+      /* on the ground it ploughs the snow: rolling resistance, Crr x weight */ if (e.fuse-- <= 0 || knock) {
         e.st = ST.GONE;
         const x = px(g, e.b),
           y = Math.max(0.05, py(g, e.b)),
@@ -363,7 +375,12 @@ function tick(g) {
     mechBusy = (me && !me.park) || zEnts(g).some((z) => !z.park);
   const done =
     (w.stats.awake === 0 && !pending && !s.pry && !s.lift && !s.walk && !mechBusy && r.steps > 2) ||
-    (r.slice && r.steps >= r.slice && !s.pry && !s.lift && !s.walk && zEnts(g).every((z) => z.park || z.st === ST.DOWN)) || // (version 80) a dead one's body never holds the slice open: it carries on settling in the next slice. Waiting for it to lie still held a slice open up to 800 steps after a kill, with the stick he held then still driving him and the stick he held now ignored
+    (r.slice &&
+      r.steps >= r.slice &&
+      !s.pry &&
+      !s.lift &&
+      !s.walk &&
+      zEnts(g).every((z) => z.park || z.st === ST.DOWN)) || // (version 80) a dead one's body never holds the slice open: it carries on settling in the next slice. Waiting for it to lie still held a slice open up to 800 steps after a kill, with the stick he held then still driving him and the stick he held now ignored
     r.steps >= MAX_RES ||
     s.over; // a slice of running time ends on time: whatever still moves carries on in the next
   if (done) finishResolution(g);
@@ -461,8 +478,12 @@ function finishResolution(g) {
   sightSample(g);
   barkScan(g);
   // projectiles are removed once the action ends
+  /* (version 85) but not in running time, where an "action" is a slice a thirtieth of a second long: a round or fragment still in flight when the slice ends flies on
+     into the next, and is gone when it strikes or after its two and a half seconds. Before, every one in flight was removed at the end of the slice, so a grenade's
+     fragments lived one or two steps and were gone before any strike was counted: a thrown grenade did nothing to a zombie beside it. */
+  const flyOn = s.yard && s.live && r.slice;
   for (const e of s.ents)
-    if ((e.t === 'proj' || e.t === 'decoy') && e.st === ST.OK) {
+    if ((e.t === 'proj' || e.t === 'decoy') && e.st === ST.OK && !(flyOn && e.t === 'proj' && e.wid)) {
       e.st = ST.GONE;
       w.remove(e.b);
       removeFromOrder(w, e.b);

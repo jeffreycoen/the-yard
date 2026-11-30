@@ -256,6 +256,12 @@ function zRound(g, e, cr, pe, x, y, z) {
   pe.zdone = 1;
   zWake(g);
   let v = pe.vr || R.v;
+  if (pe.p0 && !pe.thru) {
+    const dist = Math.hypot(x - pe.p0[0], y - pe.p0[1], z - pe.p0[2]);
+    v = R.v * Math.exp(-dragK(pe.wid) * dist);
+  } /* (version 85) its speed on its first strike is from how far it has really flown: v = v0 e^(-k x) for drag that goes with speed squared. The step-by-step drag
+       (wind-scent.js airStep) takes a whole step's worth, 16 to 23 m of flight, before the round has moved: a fragment striking 1 m from the burst arrived at
+       945 m/s instead of 1380, with less than half its energy. */
   const v0 = v,
     ox = x - d[0] * 0.6,
     oy = y - d[1] * 0.6,
@@ -315,6 +321,7 @@ function zRound(g, e, cr, pe, x, y, z) {
     const k = (flyW(g, pe.wid).v * sp) / R.v;
     w.setVel(pe.b, dir[0] * k, dir[1] * k, dir[2] * k);
     pe.vr = sp;
+    pe.thru = 1;
   };
   if (!hits.length) {
     radio(g, 'MOTH', R.n + ' went past it: close, but its line touched nothing.');
@@ -450,7 +457,12 @@ function zRound(g, e, cr, pe, x, y, z) {
         ? Math.min(0.9, dE / ZE[seg])
         : 0; /* the energy the round left in this part tears the flesh round its channel too (version 70) */
     cr.mus[b.nm] = (cr.mus[b.nm] == null ? 1 : cr.mus[b.nm]) * (1 - cut) * (1 - cutE);
-    cr.dmgJ = (cr.dmgJ || 0) + dE * (ZDIE.full[seg] ? 1 : ZDIE.limb); /* (version 77) the energy rounds have left in it, toward death from its wounds */
+    cr.dmgJ =
+      (cr.dmgJ || 0) +
+      dE *
+        (ZDIE.full[seg]
+          ? 1
+          : ZDIE.limb); /* (version 77) the energy rounds have left in it, toward death from its wounds */
     const kinds = ZMUS[seg]
       ? ZMUS[seg].map((k) => S + k)
       : seg === 'chest'
