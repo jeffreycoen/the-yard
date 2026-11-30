@@ -1797,6 +1797,13 @@
       }
       return;
     }
+    if (kind === K.CRATE && e && e.t === 'stone') {
+      // (version 110) a block of the stone field wall: pale weathered limestone, each a little different, with the mortar that clings to it set back from its faces
+      const v = ((b * 2654435761) >>> 0) / 4294967296;
+      part(0, 0, 0, hx - 0.006, hy - 0.006, hz, SOFT, [0.6 + v * 0.1, 0.57 + v * 0.08, 0.5 + v * 0.06], MAT.GEAR);
+      part(0, 0, 0, hx + 0.004, hy + 0.004, hz * 0.9, BOXS, [0.66, 0.63, 0.57], MAT.GEAR, 0);
+      return;
+    }
     if (kind === K.CRATE && e && e.t === 'wallb') {
       const v = ((b * 2654435761) >>> 0) / 4294967296;
       part(0, 0, 0, hx, hy, hz, SOFT, [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04], MAT.GEAR);
