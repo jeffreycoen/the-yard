@@ -5,16 +5,17 @@
 // WHILE ITS MORTAR IS WHOLE THE WALL IS ONE BODY, as a mortared wall is: a slab of the wall's size and weight, bonded to the ground under each brick of its
 // bottom course by two mortar locks, one at each face. A push or a blow that bends it over pulls on the locks of the far face; when the solver's pull on one
 // passes what that much mortar holds it lets go, and when enough have gone the wall rocks on its edge and, past its balance, falls.
-// IT BECOMES ITS BRICKS when something could break mortar higher up than the ground: when it strikes the ground or anything hard, or is struck, hard enough to
-// shear it along a bed (so it lands as bricks, each with the speed it had as part of the slab), or when a blast reaches it. From then on each brick is its own
-// body, mortared to its neighbours: under each brick, wherever it lies over a brick of the course below, two locks, one at each face, each holding a sixth
-// of what a bed of that area holds; between neighbours in a course, one lock for the upright joint. Bent, a pair of face locks gives the same moment as a
-// real bed failing at its edge; pulled straight apart or slid it holds a third of the real bed, the price of two locks (a third lock in the middle sets
-// the solver against itself and the wall bursts). A lock lets go when the pull or slide on it passes its hold (core.js MORTAR JOINTS); being pressed never
-// breaks it. A brick whose mortar has gone is a loose brick.
+// IT CRACKS ALONG A BED (version 106) where a step's pushes overload that bed's mortar (wallBeds): each piece is still one body and is asked again, so a wall
+// driven into, or one that lands, ends as pieces of a few courses. A piece of two courses or fewer, struck or landing hard, and a wall a blast reaches, become
+// their bricks: each brick is its own body, mortared to its neighbours: under each brick, wherever it lies over a brick of the course below, two locks, one
+// at each face, each holding a sixth of what a bed of that area holds; between neighbours in a course, one lock for the upright joint. Bent, a pair of face
+// locks gives the same moment as a real bed failing at its edge; pulled straight apart or slid it holds a third of the real bed, the price of two locks (a
+// third lock in the middle sets the solver against itself and the wall bursts). A lock lets go when the pull or slide on it passes its hold (core.js MORTAR
+// JOINTS); being pressed never breaks it. A brick whose mortar has gone is a loose brick.
 // Why not bricks from the start: twenty-four courses of separately solved bricks bend like rubber under a hand's push (26 cm at the top under 430 N with
-// no lock broken), which a mortared wall does not do. One body is exact for as long as no joint above the ground can fail.
-// Nothing decides that a wall falls or where it breaks: pushes, blows and blasts load the locks, and the overloaded ones let go.
+// no lock broken), which a mortared wall does not do. One body is exact for as long as no bed in it fails, and wallBeds asks each bed every step it moves.
+// Nothing decides that a wall falls or where it breaks: pushes, blows and blasts load the locks and the beds, and the overloaded ones let go. Not done: a crack
+// up through the upright joints (a piece cracks only along its beds, so it stays the wall's whole length until it is down to two courses).
 // bond: the pull a square metre of mortar joint holds, Pa. Lime mortar weathered almost to sand; sound mortar holds two to ten times this. My number.
 // kgm3: mortar's density. The rest are a common clay brick's sizes and weight.
 // shatter: the burst pressure, kPa, at which a wall in one piece is taken as its bricks (wallBlast). The same pressure that takes a limb off the dead; my number.
@@ -194,7 +195,7 @@ function wallBricks(g, W, pv) {
   const rows = [],
     gnd = wallGround(w);
   for (let c = 0; c < D.courses; c++) {
-    const odd = c & 1,
+    const odd = (c + (W.c0 | 0)) & 1, // (version 106) a piece above a crack keeps the bond its courses were laid in
       y = J + B.hy + c * D.uy,
       row = [];
     for (let i = 0; i < D.n + odd; i++) {
@@ -221,7 +222,7 @@ function wallBricks(g, W, pv) {
     rows.push(row);
   }
   /* what each brick carries, from the top down: its own weight and the weight handed down to it, passed on to the bricks it lies over in proportion to how much of it lies on each */
-  const ground = [{ b: gnd, xa: -1, xb: len + 1, load: 0, on: [] }];
+  const ground = W.c0 ? [] : [{ b: gnd, xa: -1, xb: len + 1, load: 0, on: [] }]; // (version 106) a piece above a crack lies loose on what is below it
   for (let c = D.courses - 1; c >= 0; c--) {
     const under = c ? rows[c - 1] : ground;
     for (const q of rows[c]) {
@@ -276,21 +277,255 @@ function wallBricks(g, W, pv) {
   W.n0 = W.bs.length;
   g._wadj = null;
 }
-// each step: a wall still in one piece becomes its bricks when it has struck something hard, or been struck, hard enough to shear it along a bed. The
-// bricks start with the speed the slab had before that blow, where the blow left it, so the blow lands again on the bricks and their mortar takes it or
-// does not. Falling on a body (a zombie, him) does not do it: the slab drives on down through what gives way under it and breaks up on the ground.
+// (version 106) WHAT EACH BED OF A PIECE OF WALL WENT THROUGH IN THE STEP JUST TAKEN. The piece is one body, so the solver has moved it as one: the change in
+// its speed and spin over the step is known (W.pv is what it had just before), and so is everything that pushed on it from outside: its weight, each contact
+// (where it touched and what it pushed) and each mortar lock (to the ground, or to the next wall at a corner). Take any bed: the part of the piece on one side
+// of it changed its motion, and what changed it came from outside on that side, or through the bed. What came through the bed is the rest. The lighter side
+// is taken, where the sums are surest. Out of that come the slide along the bed and the bend across it (out of the wall's face, and along its length), and
+// each is set against what that bed holds: its mortar's bond, with the weight pressing on it added (friction for the slide; for the bend, the weight keeps
+// the face closed until the pull passes it). Returns the worst bed: its number counted from the piece's bottom, how much of its hold it took (1 is all), and
+// how. side (for testing): 1 always the part below, 2 always the part above.
+function wallBeds(g, W, side) {
+  const w = g.w,
+    F = w.F,
+    JF = w.JF,
+    JI = w.JI,
+    CF = w.CF,
+    CI = w.CI,
+    D = wallDims(W),
+    o = W.slab * S,
+    r = o + O.R0,
+    hh = W.h / 2,
+    hx = D.len / 2,
+    hz = D.hz,
+    m = F[o + O.MASS],
+    pv = W.pv || [0, 0, 0, 0, 0, 0],
+    loc = (x, y, z) => [
+      F[r] * x + F[r + 3] * y + F[r + 6] * z,
+      F[r + 1] * x + F[r + 4] * y + F[r + 7] * z,
+      F[r + 2] * x + F[r + 5] * y + F[r + 8] * z,
+    ],
+    cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    dv = loc(F[o + O.VX] - pv[0], F[o + O.VY] - pv[1], F[o + O.VZ] - pv[2]),
+    dw = loc(F[o + O.WX] - pv[3], F[o + O.WY] - pv[4], F[o + O.WZ] - pv[5]),
+    gl = loc(0, -C.GRAV * DT, 0); // what its weight gives each kilogram of it in one step, in the piece's own frame
+  // every push on it from outside in the step, and where, in its own frame: [where, what]
+  const ext = [];
+  for (let j = 0; j < w.nj; j++) {
+    const oj = j * C.JNI;
+    if (w.JK[j * 16 + 15] !== 1) continue; // a lock that took part in the step (one that broke at its end had pushed through it all the same)
+    const a = JI[oj],
+      b = JI[oj + 1];
+    if (a !== W.slab && b !== W.slab) continue;
+    const q = j * C.JS,
+      sg = b === W.slab ? 1 : -1;
+    ext.push([
+      b === W.slab ? [JF[q + 3], JF[q + 4], JF[q + 5]] : [JF[q], JF[q + 1], JF[q + 2]],
+      loc(sg * JF[q + 7], sg * JF[q + 8], sg * JF[q + 9]),
+    ]);
+  }
+  for (let c = 0; c < w.nc; c++) {
+    let a = CI[c * 2],
+      b = CI[c * 2 + 1];
+    if (a < 0) a = -1 - a;
+    if (b < 0) b = -1 - b;
+    if (a !== W.slab && b !== W.slab) continue;
+    const q = c * C.CS,
+      sg = b === W.slab ? 1 : -1,
+      jn = CF[q + C.C_JN],
+      j1 = CF[q + C.C_JT1],
+      j2 = CF[q + C.C_JT2],
+      P = [0, 1, 2].map((i) => sg * (CF[q + C.C_NX + i] * jn + CF[q + C.C_T1X + i] * j1 + CF[q + C.C_T2X + i] * j2));
+    ext.push([
+      loc(CF[q + C.C_PX] - F[o + O.PX], CF[q + C.C_PX + 1] - F[o + O.PY], CF[q + C.C_PX + 2] - F[o + O.PZ]),
+      loc(P[0], P[1], P[2]),
+    ]);
+  }
+  let best = { k: 0, r: 0, why: '' };
+  for (let k = 1; k < W.courses; k++) {
+    const yb = -hh + k * D.uy,
+      lo = side ? side === 1 : yb < 0,
+      y0 = lo ? -hh : yb,
+      y1 = lo ? yb : hh,
+      mp = (m * (y1 - y0)) / (2 * hh),
+      h2 = (y1 - y0) / 2,
+      c = [0, (y0 + y1) / 2, 0],
+      cP = [0, c[1] - yb, 0],
+      vc = cr(dw, c),
+      p = [mp * (dv[0] + vc[0] - gl[0]), mp * (dv[1] + vc[1] - gl[1]), mp * (dv[2] + vc[2] - gl[2])], // what changed its motion, less its weight
+      Ia = [(mp / 3) * (h2 * h2 + hz * hz), (mp / 3) * (hx * hx + hz * hz), (mp / 3) * (hx * hx + h2 * h2)],
+      tq = cr(cP, p),
+      L = [Ia[0] * dw[0] + tq[0], Ia[1] * dw[1] + tq[1], Ia[2] * dw[2] + tq[2]];
+    for (const [at, J] of ext) {
+      if (at[1] < y0 || at[1] > y1) continue; // a push on the other side of the bed
+      const tj = cr([at[0], at[1] - yb, at[2]], J);
+      for (let i = 0; i < 3; i++) {
+        p[i] -= J[i];
+        L[i] -= tj[i];
+      }
+    }
+    const A = D.len * 2 * hz,
+      N = Math.max(0, ((m * (hh - yb)) / (2 * hh)) * -gl[1]) / DT, // the weight of what is above the bed, pressing on it
+      sig = MORTAR.bond + N / A,
+      rs = Math.hypot(p[0], p[2]) / ((MORTAR.bond * A + D.B.mu * N) * DT),
+      rx = Math.abs(L[0]) / (((sig * D.len * 4 * hz * hz) / 6) * DT),
+      rz = Math.abs(L[2]) / (((sig * 2 * hz * D.len * D.len) / 6) * DT),
+      rr = Math.max(rs, rx, rz);
+    if (G._dbgBeds)
+      console.log(
+        '     bed',
+        k,
+        lo ? 'below' : 'above',
+        'slide',
+        rs.toFixed(2),
+        'bend',
+        rx.toFixed(2),
+        'along',
+        rz.toFixed(2),
+      );
+    if (rr > best.r) best = { k, r: rr, why: rr === rs ? 'slide' : rr === rx ? 'bend' : 'bend along' };
+  }
+  return best;
+}
+// (version 106) A PIECE OF WALL CRACKS ALONG A BED: the courses below it stay the body they were (made shorter), the courses above become a body of their own
+// where they were. Every mortar lock on it stays with the side it was on; the bed that failed had none. Like the bricks (wallBricks), both pieces start with the
+// speed they had before the blow, so the blow lands again on the piece it was touching.
+function wallSplit(g, W, k, pv) {
+  const w = g.w,
+    s = g.s,
+    F = w.F,
+    JF = w.JF,
+    JI = w.JI,
+    D = wallDims(W),
+    sb = W.slab,
+    so = sb * S,
+    r = so + O.R0,
+    hh = W.h / 2,
+    h0 = (k * D.uy) / 2, // the half-heights of the piece below and the piece above
+    h1 = hh - h0,
+    y0 = -hh + h0, // their middles, in the old piece's frame
+    y1 = hh - h1,
+    kg0 = Math.round((W.kg * k) / W.courses),
+    kg1 = W.kg - kg0,
+    P = [F[so + O.PX], F[so + O.PY], F[so + O.PZ]],
+    Q = [F[so + O.QW], F[so + O.QX], F[so + O.QY], F[so + O.QZ]],
+    V = pv ? pv.slice(0, 3) : [0, 0, 0], // no speed before the step: it was asleep, standing still
+    Wv = pv ? pv.slice(3) : [0, 0, 0],
+    at = (ly) => [P[0] + F[r + 1] * ly, P[1] + F[r + 4] * ly, P[2] + F[r + 7] * ly],
+    vel = (ly) => {
+      const rx = F[r + 1] * ly,
+        ry = F[r + 4] * ly,
+        rz = F[r + 7] * ly;
+      return [V[0] + Wv[1] * rz - Wv[2] * ry, V[1] + Wv[2] * rx - Wv[0] * rz, V[2] + Wv[0] * ry - Wv[1] * rx];
+    };
+  const a1 = at(y1),
+    nb = w.addBox(a1[0], a1[1], a1[2], D.len / 2, h1, D.hz, kg1, {
+      kind: K.CRATE,
+      friction: D.B.mu,
+      restitution: 0.05,
+      shun: ZGRP,
+      q: Q,
+    }),
+    W2 = {
+      id: s.walls.length,
+      x: W.x,
+      z: W.z,
+      ax: W.ax,
+      az: W.az,
+      n: W.n,
+      courses: W.courses - k,
+      c0: (W.c0 | 0) + k,
+      len: W.len,
+      h: W.h - k * D.uy,
+      kg: kg1,
+      slab: nb,
+      base: [],
+      bs: [],
+      n0: 0,
+      tied: W.tied,
+    },
+    oe = s.ents[w.I[sb * NI + IO.OW]],
+    e2 = { t: 'wslab', b: nb, st: ST.OK, wall: W2.id, id: s.ents.length };
+  if (oe) for (const key of ['n', 'ux', 'uy', 'bhx', 'bhy', 'J']) e2[key] = oe[key];
+  e2.courses = W2.courses;
+  e2.c0 = W2.c0;
+  s.ents.push(e2);
+  w.I[nb * NI + IO.OW] = e2.id;
+  s.walls.push(W2);
+  // the locks: those above the crack go with the piece above, the rest stay, each held at the same place on the brick it was on
+  for (let j = 0; j < w.nj; j++) {
+    const oj = j * C.JNI;
+    if (!JI[oj + C.JALIVE]) continue;
+    for (const side of [0, 1]) {
+      if (JI[oj + side] !== sb) continue;
+      const q = j * C.JS + side * 3;
+      if (JF[q + 1] > -hh + k * D.uy) {
+        JI[oj + side] = nb;
+        JF[q + 1] -= y1;
+      } else JF[q + 1] -= y0;
+    }
+  }
+  // the piece below: the same body, shorter and lighter, its middle where its own courses' middle is
+  const a0 = at(y0);
+  w.reshape(sb, D.len / 2, h0, D.hz, kg0);
+  w.setPose(sb, a0[0], a0[1], a0[2], Q[0], Q[1], Q[2], Q[3]);
+  W.courses = k;
+  W.h = k * D.uy;
+  W.kg = kg0;
+  if (oe) oe.courses = k;
+  for (const [b, ly] of [
+    [sb, y0],
+    [nb, y1],
+  ]) {
+    const v = vel(ly);
+    w.wake(b);
+    w.setVel(b, v[0], v[1], v[2]);
+    F[b * S + O.WX] = Wv[0];
+    F[b * S + O.WY] = Wv[1];
+    F[b * S + O.WZ] = Wv[2];
+  }
+  W.pv = null;
+  W2.pv = null;
+  g._wadj = null;
+  if (G._dbg)
+    console.log(
+      'wall',
+      W.id,
+      'cracks along bed',
+      k + (W.c0 | 0),
+      'from the ground:',
+      kg0,
+      'kg below,',
+      kg1,
+      'kg above (wall',
+      W2.id + ')',
+    );
+}
+function wallPre(g) {
+  // (version 106) just before the world's step: how each piece in one body is moving, so wallStep can tell what the step did to it
+  const F = g.w.F,
+    I = g.w.I;
+  for (const W of g.s.walls) {
+    if (W.slab < 0) continue;
+    const fl = I[W.slab * NI + IO.FL],
+      o = W.slab * S;
+    W.pv =
+      !(fl & FL.F_ACTIVE) || fl & FL.F_SLEEP
+        ? null
+        : [F[o + O.VX], F[o + O.VY], F[o + O.VZ], F[o + O.WX], F[o + O.WY], F[o + O.WZ]];
+  }
+}
 function wallStep(g) {
+  // (version 106) runs just after the world's step, while what each contact pushed in it is still there to be read
   const s = g.s,
     w = g.w,
     F = w.F,
     I = w.I;
-  for (const W of s.walls) {
+  for (let i = 0, n = s.walls.length; i < n; i++) {
+    const W = s.walls[i]; // (a piece that cracked off in this step is first asked in the next)
     if (W.slab < 0) continue;
     const fl = I[W.slab * NI + IO.FL];
-    if (!(fl & FL.F_ACTIVE) || fl & FL.F_SLEEP) {
-      W.pv = null;
-      continue;
-    }
+    if (!(fl & FL.F_ACTIVE) || fl & FL.F_SLEEP) continue;
     const o = W.slab * S,
       D = wallDims(W),
       one = ((MORTAR.bond * D.len * 2 * D.hz) / 3) * DT, // the push in one step that would shear the wall along one whole bed (at what the face locks hold). Less than that reaches the slab at a corner or along an edge, where it is spread over a course, and no course gives
@@ -298,23 +533,46 @@ function wallStep(g) {
       hk = hit >= 0 ? I[hit * NI + IO.KD] : -1,
       he = hit >= 0 ? entOfBody(g, hit) : null,
       soft = (hk >= K.MECH && hk <= K.MFOOT) || (he && (he.t === 'op' || he.t === 'zdead'));
+    if (W.courses > 2) {
+      // (version 106) THE MORTAR IS ASKED BED BY BED whether it held through the step (wallBeds), whatever pushed: the jeep, a load, the ground it lands on,
+      // another piece of wall. Where a bed did not hold, the piece cracks along it into two pieces, each still one body, and the push lands again on the piece
+      // it was on. A piece cracks again where it is overloaded again, and so a wall that is driven into or lands hard ends as pieces of a few courses.
+      const B = wallBeds(g, W);
+      if (G._dbg && B.r > 0.5)
+        console.log(
+          'wall',
+          W.id,
+          'worst bed',
+          B.k,
+          'of',
+          W.courses,
+          'at',
+          B.r.toFixed(2),
+          'of what it holds (' + B.why + '), step',
+          s.steps,
+          'struck by',
+          hk,
+          he && he.t,
+        );
+      if (B.r > 1) wallSplit(g, W, B.k, W.pv);
+      continue;
+    }
+    // a piece of two courses or fewer has no bed worth asking: struck hard, or landing hard, it goes to its bricks, at their upright joints
     if (F[o + O.IMPACT] > one && !soft) {
       if (G._dbg)
         console.log(
-          'wall becomes bricks: impact',
+          'wall',
+          W.id,
+          'becomes bricks: impact',
           F[o + O.IMPACT].toFixed(1),
           'by kind',
           hk,
           he && he.t,
-          'tilt',
-          Math.acos(1 - 2 * (F[o + O.QX] * F[o + O.QX] + F[o + O.QZ] * F[o + O.QZ])).toFixed(2),
           'step',
           s.steps,
         );
       wallBricks(g, W, W.pv);
-      continue;
     }
-    W.pv = [F[o + O.VX], F[o + O.VY], F[o + O.VZ], F[o + O.WX], F[o + O.WY], F[o + O.WZ]];
   }
 }
 // A BURST BESIDE A WALL IN ONE PIECE. The face turned to the burst is taken a patch at a time: each patch gets the burst's push at its own distance (imp: pascal
@@ -497,7 +755,10 @@ function wallStanding(g, W) {
     out = [];
   if (W.slab >= 0) {
     const o = W.slab * S;
-    return 1 - 2 * (F[o + O.QX] * F[o + O.QX] + F[o + O.QZ] * F[o + O.QZ]) > Math.cos(WALLM.tilt) ? [W.slab] : out;
+    return 1 - 2 * (F[o + O.QX] * F[o + O.QX] + F[o + O.QZ] * F[o + O.QZ]) > Math.cos(WALLM.tilt) &&
+      F[o + O.PY] + W.h / 2 > 0.9
+      ? [W.slab]
+      : out; // (version 106) and, a piece cracked off, its top above his waist
   }
   for (const b of W.bs) {
     if (!(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
@@ -581,7 +842,7 @@ function shoveStep(g) {
       const q = W.slab * S,
         r = q + O.R0,
         lx = p.x,
-        ly = SHOVE.h - W.h / 2,
+        ly = Math.max(-W.h / 2, Math.min(W.h / 2, SHOVE.h - (W.c0 | 0) * wallDims(W).uy - W.h / 2)),
         hx = F[q + O.PX] + F[r] * lx + F[r + 1] * ly,
         hy = F[q + O.PY] + F[r + 3] * lx + F[r + 4] * ly,
         hz = F[q + O.PZ] + F[r + 6] * lx + F[r + 7] * ly;

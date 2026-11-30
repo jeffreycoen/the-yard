@@ -341,6 +341,7 @@ G.game = {
   jeepUse,
   jeepRel,
   jeepSpeed,
+  wallBeds,
   ZDIE,
   zAlert,
   zwFK,

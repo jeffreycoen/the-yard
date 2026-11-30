@@ -45,7 +45,6 @@ function tick(g) {
   if (s.lift) liftStep(g);
   if (s.shove) shoveStep(g);
   if (s.walls) wallTell(g);
-  if (s.walls) wallStep(g);
   if (s.charges) chargeStep(g);
   if (s.walk) walkStep(g);
   else if (s.live && r.slice) stickStep(g);
@@ -71,7 +70,9 @@ function tick(g) {
       const o = e.b * S;
       e.lv = [F[o + O.VX], F[o + O.VY], F[o + O.VZ]];
     } // what a blow or a thrown thing is doing just before it may strike
+  if (s.walls) wallPre(g); /* (version 106) how each piece of wall moves before the step (masonry.js) */
   w.step();
+  if (s.walls) wallStep(g); /* (version 106) and what the step did to its mortar */
   r.steps++;
   s.steps++;
   if (s.yard) rigRounds(g); /* a round across a rig's rope (rigs.js) */

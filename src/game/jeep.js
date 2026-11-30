@@ -106,8 +106,9 @@ function jeepPlace(g, ent) {
   }
   // THE JEEP: a few metres from where he starts, clear ground under it, facing north into the yard
   const S0 = M.start;
-  let at = M.lay.jeep ? [M.lay.jeep[0], M.lay.jeep[1]] : null;
-  const yaw = M.lay.jeep ? M.lay.jeep[2] || 0 : G._jeepYaw || 0, // G._jeepYaw: for testing a turned jeep
+  const LJ = G._jeepAt || M.lay.jeep; // G._jeepAt [x, z, yaw]: for testing, a jeep put where the test wants it
+  let at = LJ ? [LJ[0], LJ[1]] : null;
+  const yaw = LJ ? LJ[2] || 0 : G._jeepYaw || 0, // G._jeepYaw: for testing a turned jeep
     cy = Math.cos(yaw),
     sy = Math.sin(yaw);
   for (let k = 0; k < 200 && !at; k++) {
@@ -328,6 +329,18 @@ function jeepStep(g) {
     }
   }
   if (inIt || Math.abs(v) > 0.05) for (const b of [e.b, e.scr].concat(e.wh)) w.wake(b);
+  if (inIt) {
+    /* (version 106) what the jeep leans on wakes. A sleeping body is a fixed one to the solver, and the world wakes one only when it is struck at more than
+       0.77 m/s: a wall the jeep crept up to stood against its whole engine as if it were part of the ground */
+    const CI = w.CI,
+      mine = [e.b, e.scr].concat(e.wh);
+    for (let c = 0; c < w.nc; c++) {
+      const a = CI[c * 2] < 0 ? -1 - CI[c * 2] : CI[c * 2],
+        b = CI[c * 2 + 1] < 0 ? -1 - CI[c * 2 + 1] : CI[c * 2 + 1],
+        other = mine.includes(a) ? b : mine.includes(b) ? a : -1;
+      if (other >= 0 && (w.I[other * NI + IO.FL] & (FL.F_SLEEP | FL.F_STATIC)) === FL.F_SLEEP) w.wake(other);
+    }
+  }
   if (inIt && o) {
     w.wake(o.b); // he and his gun never sleep in the seat: a sleeping body is a fixed one to the seat's lock
     if (o.gun) w.wake(o.gun.b);

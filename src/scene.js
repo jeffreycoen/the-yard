@@ -769,6 +769,13 @@
       aa = [-0.5, -0.7];
       ab = [-0.9, -0.8];
       ht = -0.35;
+    } else if (pose.sit) {
+      // (version 106) in the driver's seat: thighs along the cushion, shins down into the footwell, hands forward on the wheel
+      lean = 0.02;
+      la = [-1.45, -1.4];
+      lb = [1.4, 1.5];
+      aa = [-0.95, -0.95];
+      ab = [-0.55, -0.55];
     } else if (pose.stance === 2) {
       const cr = Math.sin(ph) * 0.12 * amp;
       hipY = -H + 0.13;
@@ -1262,7 +1269,8 @@
       rot(0, 0, 1);
       const vf = F[o + O.VX] * T[0] + F[o + O.VZ] * T[2],
         sideK = sp > 0.1 ? Math.max(0.35, Math.abs(vf) / sp) : 1; // walking sideways the stride shortens to a shuffle; walking backward it runs backward
-      const amp = still ? 0 : Math.min(1, sp / 2.2) * sideK;
+      const seated = kind === K.OP && e && g && g.s.drive && e === Gm.op(g); // (version 106) at the wheel of the jeep: he sits, and his legs keep still whatever it does
+      const amp = still || seated ? 0 : Math.min(1, sp / 2.2) * sideK;
       let P = GAIT.get(b);
       if (!P) {
         P = { ph: b * 1.7, t };
@@ -1290,6 +1298,10 @@
         off: e && e.st === ST.DOWN,
       };
       if (kind === K.OP) pose.leanA = Math.max(-0.22, Math.min(0.3, (P.af || 0) * 0.06)); // leaning into a start, back against a stop
+      if (seated) {
+        pose.sit = 1;
+        pose.leanA = 0;
+      }
       if (kind === K.OP && e && e.gun && Gm.gunOk(g, e)) pose.gun = gunPose(e);
       if (e && e.st === ST.DOWN) tint = 0.6;
       if (e && e.sick >= 0 && kind !== K.OP) {
@@ -1303,7 +1315,7 @@
         tb = 1.15;
       }
       SNIPER = kind === K.OP && !!e && e.cls === 'sniper';
-      if (kind === K.OP && !ghost) {
+      if (kind === K.OP && !ghost && !seated) {
         blob(bx, bz, pose.stance === 2 ? 0.9 : 0.55, pose.stance === 2 ? 0.55 : 0.36);
         if (pose.stance === 2) {
           if (sp > 0.15) track(b, bx, bz, 0.22, 0.3, 0.24);
@@ -1762,7 +1774,7 @@
         return;
       }
       for (let c = 0; c < e.courses; c++) {
-        const odd = c & 1,
+        const odd = (c + (e.c0 | 0)) & 1, // (version 106) a piece above a crack keeps the bond its courses were laid in
           y = -hy + e.J + e.bhy + c * e.uy;
         for (let i = 0; i < e.n + odd; i++) {
           let xa = i * e.ux - (odd ? e.ux / 2 : 0),
