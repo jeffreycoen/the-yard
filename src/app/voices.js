@@ -7,8 +7,10 @@
 // about 1% and 4%; the ruined throat of a corpse is far past that). Growls and rattles are vocal fry: the buzz breaks into separate, uneven
 // pulses 15 to 45 times a second (Hollien and others on the creaky register). Screams carry roughness, a flutter of 30 to 150 times a second that
 // Arnal and others (Current Biology, 2015) measured as the mark of human screams. Screams and yelps can crack (the pitch jumps or drops for a moment,
-// a register break), and some voices drop to half their pitch in patches (period doubling). THE BREATH: a gasp in before the big ones, breath noise
-// under the voice, and air out after it. THE WET: a gurgle of small bursts in the low throat, more in a dying or biting zombie. THE MOUTH: four
+// a register break), and some voices drop to half their pitch in patches (period doubling). THE BREATH: a gasp in before the big ones, breath
+// under the voice, and air out after it, all passed only through the throat's resonances (version 76: before, the breath went through whole and
+// was heard as static). THE WET: bubbles in the low throat, each a short sine that rises and dies away in a few hundredths of a second, as a
+// bubble rings (Minnaert, 1933); more in a dying or biting zombie (version 76: before, bursts of noise, heard as static). THE MOUTH: four
 // resonances (formants) in a row on the sound, gliding through two or three vowels per sound; the vowel figures are Peterson and Barney's (1952)
 // adult male averages, scaled per zombie by the size of its throat, with broad bandwidths for a slack, wet throat. A small outdoor echo sits under
 // all of it. Every sound is drawn fresh each time it is made: length, pitch path, vowels, cracks and breaths all vary, so no two are the same.
@@ -334,17 +336,19 @@ function zvBus(c) {
   bus.connect(cm);
   cm.connect(c.destination);
   // the yard's echo: short and dark, an open space with a few hard walls
-  const n = Math.floor(c.sampleRate * 0.9),
+  const n = Math.floor(c.sampleRate * 0.6),
     ir = c.createBuffer(2, n, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = ir.getChannelData(ch);
-    let lp = 0;
+    let lp = 0,
+      lp2 = 0;
     for (let i = 0; i < n; i++) {
       const t = i / c.sampleRate;
-      let v = (Math.random() * 2 - 1) * Math.exp(-t * 6);
+      let v = (Math.random() * 2 - 1) * Math.exp(-t * 8);
       if (t > 0.03 && t < 0.12 && Math.random() < 0.003) v += (Math.random() * 2 - 1) * 0.6;
-      lp += (v - lp) * 0.25;
-      d[i] = lp;
+      lp += (v - lp) * 0.08;
+      lp2 += (lp - lp2) * 0.08;
+      d[i] = lp2 * 3;
     }
   }
   const verb = c.createConvolver(),
@@ -425,6 +429,7 @@ function zvMake(c, bus, verb, kind, tr, at, t0, r) {
     sg = new Float32Array(n), // the half-pitch patches
     bg = new Float32Array(n), // the breath
     wg = new Float32Array(n), // the gurgle
+    wf = new Float32Array(n), // its bubbles' pitch
     NP = Math.max(2, Math.ceil(L * 200)),
     fc = new Float32Array(NP),
     p = tr.p * r * zR(0.95, 1.05);
@@ -468,6 +473,7 @@ function zvMake(c, bus, verb, kind, tr, at, t0, r) {
     bubA = 0,
     bubS = 0,
     bubL = 0.01,
+    bubF = 300,
     nextB = 0;
   for (let i = 0; i < n; i++) {
     const t = i / CR,
@@ -516,15 +522,19 @@ function zvMake(c, bus, verb, kind, tr, at, t0, r) {
     // the gurgle: small bursts
     if (t >= nextB) {
       bubS = t;
-      bubL = zR(0.008, 0.025);
-      nextB = t + bubL + zR(0.01, 0.06);
+      bubL = zR(0.006, 0.018);
+      bubF = zR(180, 520);
+      nextB = t + zR(0.025, 0.09);
       bub = zR(0.3, 1);
     }
-    const bq = (t - bubS) / bubL;
+    const bt = t - bubS;
     wg[i] =
       wetA *
       (env + (u > 1 ? 0.5 * Math.exp(-((t - ti - tv) / te) * 3) : 0)) *
-      (bq < 1 ? bub * Math.sin(Math.PI * bq) : 0);
+      bub *
+      Math.exp(-bt / bubL) *
+      Math.min(1, bt / 0.002);
+    wf[i] = bubF * (1 + bt * 12);
   }
   // THE SOURCE
   const o1 = c.createOscillator(),
@@ -560,26 +570,26 @@ function zvMake(c, bus, verb, kind, tr, at, t0, r) {
   const sh2 = zvShaper(c, P.grit * tr.grit * 2);
   src.connect(sh2);
   const ns = c.createBufferSource(),
-    ns2 = c.createBufferSource();
-  ns.buffer = ns2.buffer = ZVA.buf;
-  ns.loop = ns2.loop = true;
+    ns2 = c.createOscillator();
+  ns.buffer = ZVA.buf;
+  ns.loop = true;
   ns.loopStart = Math.random();
-  ns2.loopStart = Math.random();
+  ns2.frequency.setValueCurveAtTime(wf, t0, L);
   const bh = c.createBiquadFilter(),
-    wb = c.createBiquadFilter();
+    bl = c.createBiquadFilter();
   bh.type = 'highpass';
-  bh.frequency.value = 400;
-  wb.type = 'bandpass';
-  wb.frequency.value = zR(260, 420);
-  wb.Q.value = 2.5;
+  bh.frequency.value = 300;
+  bl.type = 'lowpass';
+  bl.frequency.value = 2800;
   ns.connect(bh);
-  bh.connect(gb);
-  ns2.connect(wb);
-  wb.connect(gw);
+  bh.connect(bl);
+  ns2.connect(gw);
   // THE MOUTH: four resonances in a row, gliding through the vowels; breath goes through it too
-  const mouth = c.createGain();
+  const mouth = c.createGain(),
+    bsum = c.createGain();
   sh2.connect(mouth);
-  gb.connect(mouth);
+  bl.connect(gb);
+  bsum.gain.value = 1.6;
   let node = mouth;
   const vv = P.v.map((k) => VOW[k]),
     NV = 24;
@@ -600,6 +610,17 @@ function zvMake(c, bus, verb, kind, tr, at, t0, r) {
     pk.frequency.setValueCurveAtTime(cv, t0, L);
     node.connect(pk);
     node = pk;
+    if (fi < 3) {
+      const bp = c.createBiquadFilter(),
+        bpg = c.createGain();
+      bp.type = 'bandpass';
+      bp.Q.value = cv[NV >> 1] / ZBW[fi];
+      bp.frequency.setValueCurveAtTime(cv, t0, L);
+      bpg.gain.value = [1, 0.6, 0.3][fi];
+      gb.connect(bp);
+      bp.connect(bpg);
+      bpg.connect(bsum);
+    }
   }
   const hp = c.createBiquadFilter(),
     lp = c.createBiquadFilter();
@@ -608,6 +629,7 @@ function zvMake(c, bus, verb, kind, tr, at, t0, r) {
   lp.type = 'lowpass';
   lp.frequency.value = 5200;
   node.connect(hp);
+  bsum.connect(hp);
   hp.connect(lp);
   // the place in the yard: level by distance, the air darkening far voices, left or right, and some of it into the echo
   const out = c.createGain(),
@@ -699,7 +721,7 @@ function zvAt(x, z) {
     pan: side * Math.min(1, d / 1.5) * 0.8,
     lp: Math.max(1200, 12000 * Math.pow(Math.max(0, 1 - d / 70), 1.5)),
     delay: d / 343,
-    wet: Math.min(0.6, 0.1 + d * 0.02),
+    wet: Math.min(0.4, 0.06 + d * 0.015),
   };
 }
 // WHEN THEY SPEAK (version 75: far less often; silence most of the time). Events, each once and with its own rest: the moment it notices him (a scream
