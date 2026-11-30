@@ -4,19 +4,21 @@
 // zvPlay the game uses. Buttons act on the finger landing. The first touch starts the sound (iPhone allows sound only after a touch); if the phone's
 // silent switch is on, iPhone plays no web sound at all.
 const ZVD = {
-  moan: 'Unaware: a slow low moan, a hollow "aw" closing to "oo", a little rattle in it.',
-  growl: 'Searching and hunting: a deep rattling growl, the throat buzz chopped about 34 times a second.',
+  moan: 'Unaware, now and then: a long low moan through "uh", "aw" and "oo", swelling then sagging, breaking into a creaky rattle at the end, with air out after.',
+  growl:
+    'Searching and hunting: a deep growl made of separate uneven creaks (about 26 to 42 a second), wet in the throat, sometimes two in a row with a breath between.',
   snarl:
-    'Notices him from far off and in his sight, or takes hold of him: a short snarl, lips pulled back, rising then falling.',
-  shout: 'Searching and hunting: a short barked shout, "ah".',
+    'Notices him from far off in his sight, or grabs him: lips pulled back ("ae"), rising then falling, rough, sometimes with a quick breath in first.',
+  shout: 'Searching and hunting: a short barked "ah".',
   scream:
-    'The surprise (a zombie that notices him from within 5 m or from out of his sight), for zombies with a high voice: a rising, rough scream.',
-  bellow: 'The same surprise, for zombies with a big voice: a deep, gritty bellow.',
-  pain: 'Hit hard enough to hurt a joint, or a limb torn: a sharp yelp.',
-  effort: 'Crawling or on the ground: short strained grunts.',
-  lunge: 'The moment it springs at him: a high shriek.',
-  bite: 'Its teeth in him: a wet growl with a click of teeth.',
-  death: 'A head kill: a falling gurgling rattle, then silence.',
+    'The surprise (it notices him from within 5 m or from out of his sight), for zombies with a high voice: a gasp in, then a scream that leaps up, flutters, often cracks, and falls away.',
+  bellow:
+    'The same surprise, for zombies with a big voice: a gasp in, then a deep gritty roar that rises, holds and sinks, with patches at half pitch.',
+  pain: 'A wound or a torn limb: a sharp yelp that jumps nearly an octave, often cracking.',
+  effort: 'Down or crawling: a short strained grunt with breath.',
+  lunge: 'The moment it springs at him: a quick breath in, then a rising shriek.',
+  bite: 'Its teeth in him: a wet, gurgling growl with two clicks of teeth.',
+  death: 'A head kill: a sinking, gurgling rattle that slows and runs out in air.',
 };
 function soundBoard() {
   const seed = (Date.now() % 900000) + 100000;
@@ -29,7 +31,7 @@ function soundBoard() {
     'flex:1;padding:14px 0;border-radius:10px;border:1px solid #3a5168;background:#132232;color:#d9e2ea;font-size:15px;font-weight:700;touch-action:manipulation';
   let h =
     '<div style="max-width:480px;margin:0 auto;padding:16px 16px 40px"><div style="text-align:center;font-weight:800;letter-spacing:.2em;font-size:20px;color:#e8a24a">ZOMBIE VOICES</div>' +
-    '<div style="text-align:center;opacity:.8;font-size:13px;margin:8px 0 4px">Tap NEAR (2 m, beside you) or FAR (20 m, to the left). Headphones are best.</div>' +
+    '<div style="text-align:center;opacity:.8;font-size:13px;margin:8px 0 4px">Tap NEAR (2 m, beside you) or FAR (20 m, to the left). Each tap makes a new one; no two are the same. Headphones are best.</div>' +
     '<div style="display:flex;gap:8px;align-items:center;margin:14px 0"><button data-w="-1" style="' +
     B +
     '">&lt; ZOMBIE</button><div id="zvwho" style="flex:2;text-align:center;font-size:13px"></div><button data-w="1" style="' +

@@ -811,6 +811,10 @@ When: moans when unaware (within 25 m); growls and shouts while searching; growl
 - Each joint's effective masses are now worked out once per tick instead of in every one of its 20+ passes, and the joint locks are written out as plain arithmetic instead of calls to small vector helpers. Same operations in the same order: play is bit for bit the same (tools/same-play.cjs identical line for line before and after, reference run hash unchanged). The downed case dropped from about 400 to about 300 ms per game second.
 - Tried and not used: fewer solver passes for downed bodies. At 8 passes instead of 20 the crawl stopped working (on two of three seeds it crawled away from him instead of toward him).
 
+## Version 76b: zombie voices, second pass
+
+Jeff: "pretty unrefined and happen too often". Rebuilt: a glottal pulse source falling 12 dB per octave instead of a sawtooth; tremor, jitter and shimmer; vocal fry as separate uneven pulses; roughness as an uneven flutter; cracks in screams and yelps; half-pitch patches that come and go; a gasp before screams, bellows and the lunge, breath under every voice and air out after; a wet gurgle; four formants in a row gliding through two or three vowels; a short outdoor echo. Every sound is drawn fresh each time. Far less often: idle sounds only from the two nearest zombies, at least 4 to 8 s apart across the yard, and per zombie every 20 to 45 s unaware (within 15 m), 9 to 20 s searching, 7 to 15 s hunting (4 to 9 s within 4 m), 5 to 10 s crawling; one surprise per 2.5 s. In a 40 s headless run with six zombies, 8 sounds played (version 74: 53). Levels balanced by rendering each sound offline. Not heard by the builder.
+
 ## Version 77: zombies die from their wounds, and dead bodies rest
 
 - Before, only a brain shot killed a zombie; any other wound left it crawling. Measured in the page with real bursts: rifle rounds did land on walking and downed zombies, they just never died.
