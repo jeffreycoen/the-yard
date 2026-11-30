@@ -760,12 +760,42 @@
       ab = [-0.2 - 0.35 * amp, -0.2 - 0.35 * amp],
       ht = 0;
     if (pose.stance === 1) {
-      const s2 = Math.sin(ph) * 0.25 * amp;
       hipY = -H + 0.47;
       hipZ = -0.12;
       lean = 0.55;
-      la = [-1.25 + s2, -1.05 - s2];
-      lb = [1.9 - s2, 1.75 + s2];
+      // (version 110) WALKING CROUCHED, feet planted. Each foot is set down ahead of the hip and stays where it was set down while the body passes over it
+      // (it moves back under the hip exactly as fast as he goes forward), then is lifted and carried forward for the next step; the thigh and shin reach
+      // it through the hip and knee (two-link reach). The cycle is the stride the walk already counts by the ground covered, so the planted foot does not
+      // slide. Before, the crouch held both legs bent and only rocked them 0.25 rad, and the body slid along over feet that did not step.
+      const sL = pose.sL || 1.0,
+        go = Math.min(1, (pose.sp || 0) / 0.3),
+        share = 0.62, // of each stride a foot is on the ground (a crouched walk keeps its feet down longer than an upright one)
+        d = ((share * sL) / 2) * go,
+        T1 = 0.384,
+        S2 = 0.422, // thigh, and knee to the sole (leg() at len 0.8)
+        ay = -H + 0.004,
+        cz = hipZ + 0.1; // under the middle of the crouch
+      for (let i = 0; i < 2; i++) {
+        let u = (ph / (2 * Math.PI) + (i ? 0.5 : 0)) % 1;
+        if (u < 0) u += 1;
+        let fz, fy;
+        if (u < share) {
+          fz = cz + d - (2 * d * u) / share;
+          fy = ay;
+        } else {
+          const q = (u - share) / (1 - share);
+          fz = cz - d + 2 * d * (q * q * (3 - 2 * q));
+          fy = ay + 0.09 * go * Math.sin(Math.PI * q);
+        } /* down and still, or lifted and carried forward */
+        const dy = fy - hipY,
+          dz = fz - hipZ,
+          r = Math.min(T1 + S2 - 1e-3, Math.max(Math.abs(T1 - S2) + 1e-3, Math.hypot(dy, dz))),
+          kneeIn = Math.acos(Math.max(-1, Math.min(1, (T1 * T1 + S2 * S2 - r * r) / (2 * T1 * S2)))),
+          toF = Math.atan2(-dz, -dy), // the frame's angle of the line hip to foot (0 straight down, negative ahead)
+          off = Math.acos(Math.max(-1, Math.min(1, (T1 * T1 + r * r - S2 * S2) / (2 * T1 * r))));
+        la[i] = toF - off; // the thigh turned ahead of that line, so the knee bends forward
+        lb[i] = Math.PI - kneeIn;
+      }
       aa = [-0.5, -0.7];
       ab = [-0.9, -0.8];
       ht = -0.35;
@@ -1291,6 +1321,8 @@
         P.af = (P.af || 0) * 0.85 + af * 0.15;
       } // the stride follows the ground covered: one cycle per stride, 1.25 m walking, 2.3 m running (a person's), so the feet do not slide
       const pose = {
+        sp,
+        sL,
         aim: (e && e.st === ST.ALERT) || (kind === K.OP && opt && opt.opAim && e === Gm.op(g)),
         stance: kind === K.OP && e ? e.stance | 0 : 0,
         bound: e && e.st === ST.BOUND,
