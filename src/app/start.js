@@ -2,6 +2,7 @@
 
 // ---------------- setup ----------------
 function boot() {
+  if (/[?&]sounds=1/.test(location.search)) return soundBoard(); // the soundboard page instead of the game
   const cv = $('cv');
   A.cv = cv;
   try {

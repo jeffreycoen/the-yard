@@ -18,7 +18,7 @@ The two largest, `game.js` and `app.js`, are kept as folders of smaller files by
 | `tests.js` | 2,400 | The built-in tests. They run on the page and in Node. |
 | `render.js` | 720 | The WebGL2 drawing engine. |
 | `scene.js` | 2,050 | How things look: figures, guns, lamps, floors, blood and other effects. Draws only; never changes the game. |
-| `app/` (20 files, 5,100 lines) | | The page: sound, controls (two sticks, attack, focus), the camera, the on-screen readouts, menus and inventory, drawing each frame. Each file's first line says its job. |
+| `app/` (22 files, 5,500 lines) | | The page: sound, the zombies' voices (`app/voices.js`) and their soundboard (`?sounds=1`, `app/soundboard.js`), controls (two sticks, attack, focus), the camera, the on-screen readouts, menus and inventory, drawing each frame. Each file's first line says its job. |
 | `shell.html` | 130 | The page's HTML and CSS. The joined code goes where it says `/*__CODE__*/`. |
 
 ### Finding your way in `game/` and `app/`

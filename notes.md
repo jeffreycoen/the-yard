@@ -790,7 +790,13 @@ Shortfalls: after a handover while walking, the physics body usually falls withi
 
 New reference run recorded (seed 184832932, hash 47f21fcd).
 
-## Version 74: no freeze when a zombie is stood up, a grenade you can follow, and a bigger blast
+## Version 74: zombie voices
+
+Generated in code, no recorded files, by the method of coldsnap's sound engine: a buzzing throat (sawtooth at the pitch, one at half the pitch, breath noise) shaped by three vowel formants (Peterson and Barney 1952), chopped slowly for growls (vocal fry) and fast (30 to 150 times a second, Arnal and others 2015) for screams, with a soft clipper for grit. Placed by distance (full within 2 m), air darkening, arrival delay at 343 m/s, and left or right on the screen. Each zombie has its own pitch, throat size, roughness and grit from the seed and its number by a separate hash, and screams or bellows.
+
+When: moans when unaware (within 25 m); growls and shouts while searching; growls, shouts and close snarls while hunting; effort grunts while down or crawling; on noticing him, a scream or bellow if it is within 5 m or out of his sight (the surprise), else a snarl; pain on a wound or torn limb; a snarl on a grab; a growl and tooth click on a bite; a shriek on the lunge; a rattle on a head kill. At most 6 voices at once. The page only reads the game's state; play is unchanged (tools/same-play.cjs identical before and after). Soundboard: open the page with ?sounds=1. Every pitch, length, level and timing is a design choice, and none was heard by the builder.
+
+## Version 75: no freeze when a zombie is stood up, a grenade you can follow, and a bigger blast
 
 - Freezes. A zombie stood up by rule (out of his sight, after lying long enough) settled on its feet in 480 of its own steps inside one game step: 60 to 95 ms on the test machine, likely a third to half a second on a phone. The settling now runs 40 steps in each of the next 12 game steps (about 5 ms each). While it settles the others are held during its steps and it is held during theirs, as before.
 - A game step that throws an error now stops the game with a message on screen (the error, seed and step), instead of a silent freeze.
