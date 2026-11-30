@@ -812,6 +812,26 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
       );
     }
   };
+  // a soft-edged oval lying on the ground, its long axis turned to (cs, sn): centre colour col, edge colour colE
+  Overlay.prototype.oval = function (x, z, y, hl, hw, cs, sn, col, colE, seg) {
+    seg = seg || 8;
+    if (this.nt + seg * 3 > this.cap) return;
+    const T = this.tris;
+    let px = x + sn * hl,
+      pz = z + cs * hl;
+    for (let i = 1; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2,
+        l = Math.cos(a) * hl,
+        w = Math.sin(a) * hw,
+        nx = x + sn * l + cs * w,
+        nz = z + cs * l - sn * w;
+      this.v(T, this.nt++, x, y, z, col);
+      this.v(T, this.nt++, px, y, pz, colE);
+      this.v(T, this.nt++, nx, y, nz, colE);
+      px = nx;
+      pz = nz;
+    }
+  };
   Overlay.prototype.box = function (ab, col) {
     const [a, b, c, d, e, f] = ab;
     const P = [
