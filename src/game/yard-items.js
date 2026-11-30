@@ -91,7 +91,7 @@ function yardItems(g, ent) {
     shelf(fx, 0.925, fz, 0.9, 0.2, 0.45, LIFT.shelf);
   }
   // THE BRICK WALL (masonry.js): mortared, head high, asleep until something disturbs it. Two of the dead stand behind it (yard-layout.js).
-  if (L.bw) wallBuild(g, ent, L.bw[0], L.bw[1]);
+  for (const q of L.walls || []) wallBuild(g, ent, q.x, q.z, q); // the long wall, then the three of the ruin
   // CONTAINERS AND VEHICLES (version 65): solid bodies with real mass that stop sight, rounds and bodies, so some of the dead start out of his view.
   // A 20-foot steel container is 6.06 x 2.44 x 2.59 m and 2,200 kg empty; a car 4.5 x 1.8 x 1.45 m, 1,400 kg; a van 5.0 x 2.0 x 2.1 m, 2,000 kg (published sizes and typical weights). They rest on the ground by their weight and friction (the cars as if braked: 0.8, a guess); where they stand is my choice.
   for (const c of L.cov) {

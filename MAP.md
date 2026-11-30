@@ -34,7 +34,7 @@ Run these from the repository root.
 - `hits.cjs <seed> <weapon> <part> [range] [shots]`: how many rounds put the zombie down.
 - `downed.cjs <seed> <weapon> <part> [range] [secs]`: what a downed zombie does next (distance, grabs, bites).
 - `mkref.cjs [seed]`: records a new reference run into `src/ref.js`.
-- `wall-test.cjs <seed> [stand|shove|grenade|cost]`: the brick wall: does it stand when woken, what a shove or a grenade does to it and to the dead behind it, and what it costs a step. `wallshot.cjs <outdir> phone|desktop <seed>`: pictures of it in the page.
+- `wall-test.cjs <seed> [stand|shove|grenade|cost]` (`WALL=1..3` for the ruin's walls, `SIDE=-1` to push from the other face): the brick wall: does it stand when woken, what a shove or a grenade does to it and to the dead behind it, and what it costs a step. `wallshot.cjs <outdir> phone|desktop <seed>`: pictures of it in the page.
 - `rig-test.cjs <seed> [secs]`: lets each rig in the yard go and prints what the load did (energy handed over, wounds, who died, time per step).
 - `rope-shot.cjs <seed> [range] [shots] [slot]`: he shoots a rig's rope where it is made fast; prints what each round cut.
 - `trap-test.cjs <seed> <wire|cordwire|spikes|jaw|none> [range] [dist]`: a zombie walks at him through a trap (`TIED=1`: a wire tied off at both ends).

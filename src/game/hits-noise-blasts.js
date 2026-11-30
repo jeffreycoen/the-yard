@@ -246,19 +246,7 @@ function noise(g, x, z, r, why) {
 // 0.4 kg ball and goes off GREN.fuse steps after it leaves his hand. Two things then happen, both physical: GREN.n fragments fly out in every direction as real rounds,
 // each worked out through flesh and bone like any other round; and the blast wave pushes on everything near by its specific impulse (pascal seconds) times the area it
 // shows, falling off with distance. The charge, fragment count, impulse at 1 m and its fall-off are my numbers, not measured (a real grenade throws far more fragments).
-const GREN = {
-  crr: 0.3,
-  fuse: 225,
-  arm: 78,
-  n: 1200,
-  i1: 60,
-  fall: 1.6,
-  far: 8,
-  err: 0.08,
-  reach: 20,
-  cap: 300,
-  brick: 1,
-};
+const GREN = { crr: 0.3, fuse: 225, arm: 78, n: 1200, i1: 60, fall: 1.6, far: 8, err: 0.08, reach: 20, cap: 300 };
 // (version 78) GREN.n 1200 fragments (was 300; my number). Only the fragments whose straight line passes near a moving body within GREN.reach m (a zombie's part,
 // Rook, a loose prop) are made as real rounds and flown; the rest would only strike the ground or a wall, where nothing is drawn for them, so they are counted
 // and dropped. At most GREN.cap are made per blast, so the blast frame costs what 300 did.
@@ -294,14 +282,6 @@ function grenBlast(g, x, y, z, by) {
     F = w.F,
     I = w.I;
   s.blasts = (s.blasts || 0) + 1;
-  if (s.walls)
-    wallBlast(
-      g,
-      x,
-      y,
-      z,
-      GREN.brick,
-    ); /* a wall in one piece that the burst is this near meets it as its bricks (masonry.js): nearer than this the push differs enough from brick to brick to break mortar. Further off the push is even across it and the wall takes it as one body. */
   if (!s.fx) s.fx = [];
   if (s.fx.length < 16) s.fx.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, 3]);
   const rng = new RNG(s.rngFx);
@@ -394,9 +374,13 @@ function grenBlast(g, x, y, z, by) {
     w.I[b * NI + IO.OW] = e.id;
   }
   const imp = (d) => GREN.i1 * Math.pow(Math.max(0.3, d), -GREN.fall); // pascal seconds at distance d
+  const slabs = s.walls
+    ? wallBlast(g, x, y, z, imp, GREN.far)
+    : null; /* a wall in one piece takes the burst over its whole face, patch by patch (masonry.js) */
   for (let b = 0; b < w.n; b++) {
     const fl = I[b * NI + IO.FL];
     if (!(fl & FL.F_ACTIVE) || fl & FL.F_STATIC || I[b * NI + IO.KD] === K.SHOT) continue;
+    if (slabs && slabs.indexOf(b) >= 0) continue;
     const o = b * S,
       dx = F[o + O.PX] - x,
       dy = F[o + O.PY] - y,
@@ -531,7 +515,6 @@ function explode(g, x, y, z, r, kv, cause) {
     F = w.F,
     I = w.I;
   s.blasts = (s.blasts || 0) + 1;
-  if (s.walls) wallBlast(g, x, y, z, r); /* a wall in one piece meets the blast as its bricks (masonry.js) */
   if (!s.fx) s.fx = [];
   if (s.fx.length < 16) s.fx.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, r]);
   const rng = new RNG(s.rngFx);

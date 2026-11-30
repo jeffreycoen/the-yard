@@ -15,7 +15,9 @@ console.log('new game ms', Date.now() - t0, 'bodies', w.n, 'joints', w.nj, 'ents
 Gm.cmd(g, ['l', 2]);
 Gm.runToRest(g);
 const o = Gm.op(g),
-  W = s.walls && s.walls[0];
+  W = s.walls && s.walls[+process.env.WALL || 0], // WALL=1..3: the ruin's walls. SIDE=-1: he pushes from the other face
+  SIDE = +process.env.SIDE || 1,
+  spot = (d) => Gm.wallAt(W, 0, -d * SIDE);
 let wms = 0;
 {
   const st = w.step;
@@ -46,6 +48,7 @@ const step = (n, cmdv) => {
 };
 const awk = () => (W.slab >= 0 ? (w.I[W.slab * C.NI + C.IO.FL] & C.FLAG.F_SLEEP ? 0 : 1) : awake());
 const zs = Gm.zEnts(g).filter((z) => Math.hypot(w.F[z.b * S] - W.x, w.F[z.b * S + 2] - W.z) < 2.5);
+for (const z of Gm.zEnts(g)) if (zs.indexOf(z) < 0 && !process.env.ALL) z.st = 5; // the others are out of play for the measurement
 const ztell = () =>
   zs.map((z) => {
     const m = Gm.zOf(g, z),
@@ -102,11 +105,11 @@ if (mode === 'cost') {
   }
 } else {
   if (process.argv[4]) o.sk.brawn = +process.argv[4];
-  w.setPos(o.b, W.x, w.F[o.b * S + 1], W.z - 0.55);
+  w.setPos(o.b, spot(0.55)[0], w.F[o.b * S + 1], spot(0.55)[1]);
   w.setVel(o.b, 0, 0, 0);
   step(2);
   if (mode !== 'shove') {
-    w.setPos(o.b, W.x, w.F[o.b * S + 1], W.z - 7);
+    w.setPos(o.b, spot(7)[0], w.F[o.b * S + 1], spot(7)[1]);
     step(2);
   }
   if (mode === 'shove') {
@@ -116,7 +119,7 @@ if (mode === 'cost') {
     console.log('shove', ok, s.shove && Math.round(s.shove.f));
   } else {
     // a burst on the ground on his side of the wall, 1 m from it
-    Gm._grenBlast(g, W.x, 0.1, W.z - (+process.argv[4] || 1), o.id); // a grenade bursting on the ground on his side of the wall, this far from it (he is moved 6 m back first)
+    Gm._grenBlast(g, spot(+process.argv[4] || 1)[0], 0.1, spot(+process.argv[4] || 1)[1], o.id); // a grenade bursting on the ground on his side of the wall, this far from it (he is moved 6 m back first)
   }
   let worst = 0;
   for (let k = 0; k < (+process.env.SECS || 6) * 2; k++) {

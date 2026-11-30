@@ -21,7 +21,9 @@ const MORTAR = { bond: 0.05e6, joint: 0.01, kgm3: 1800 };
 const WALLM = { n: 11, courses: 24, behind: 0.75, apart: 0.6, tilt: 0.12 }; // eleven bricks long (2.47 m), twenty-four courses (1.8 m); the dead stood behind it: how far back, and how far to each side of its middle; tilt: leaning this far (radians) its weight is past its edge and it is going over
 const SHOVE = { h: 1.35, steps: 90, reach: 1.1, lo: 0.8, hi: 1.0, noise: 6, hands: 0.2, follow: 0.35 }; // his shoulder's height, how long he leans into it (1.5 s), how near he must stand, how far his arms follow it
 const WBLOW = { J: 2, gap: 6, most: 60 }; // the work masonry does on a part is gathered while it keeps arriving, and worked out as one wound once none has come for gap of the zombies' steps (25 ms) or most of them have passed (a quarter of a second); less than J joules is no wound
-function wallDims() {
+function wallDims(W) {
+  const n = W ? W.n : WALLM.n,
+    courses = W ? W.courses : WALLM.courses;
   const B = BRICK,
     J = MORTAR.joint,
     ux = 2 * B.hx + J, // one brick and one upright joint
@@ -32,8 +34,10 @@ function wallDims() {
     ux,
     uy,
     hz: B.hz,
-    len: WALLM.n * ux - J,
-    h: WALLM.courses * uy,
+    n,
+    courses,
+    len: n * ux - J,
+    h: courses * uy,
     kgm: (B.kg + (ux * uy - 4 * B.hx * B.hy) * 2 * B.hz * MORTAR.kgm3) / ux,
   }; // kgm: a brick and its share of the mortar, for each metre of course
 }
@@ -41,16 +45,33 @@ function wallGround(w) {
   for (let b = 0; b < w.n; b++) if (w.I[b * NI + IO.KD] === K.GROUND) return b;
   return 0;
 }
-function wallBuild(g, ent, cx, cz) {
+// where a point of the wall's own frame is in the yard as it was built: lx along it from its middle, lz out of its face
+function wallAt(W, lx, lz) {
+  return [W.x + W.ax * lx - W.az * lz, W.z + W.az * lx + W.ax * lz];
+}
+// and the other way: how far along a standing wall, and how far out from its face, a point of the yard is
+function wallOf(W, x, z) {
+  return [(x - W.x) * W.ax + (z - W.z) * W.az, -(x - W.x) * W.az + (z - W.z) * W.ax];
+}
+// o: n bricks long, courses high, and the way it runs (ax, az: one of the four compass ways). Left out, it is the first wall's size, running east to west.
+function wallBuild(g, ent, cx, cz, o) {
+  o = o || {};
   const w = g.w,
     s = g.s,
-    D = wallDims(),
-    kg = D.kgm * (D.len + D.J) * WALLM.courses,
+    D = wallDims({ n: o.n || WALLM.n, courses: o.courses || WALLM.courses }),
+    ax = o.ax == null ? 1 : o.ax,
+    az = o.az || 0,
+    q0 = yawQ(-az, ax),
+    kg = D.kgm * (D.len + D.J) * D.courses,
     b = w.addBox(cx, D.h / 2, cz, D.len / 2, D.h / 2, D.hz, kg, { kind: K.CRATE, friction: D.B.mu, restitution: 0.05 }),
     W = {
       id: (s.walls || (s.walls = [])).length,
       x: cx,
       z: cz,
+      ax,
+      az,
+      n: D.n,
+      courses: D.courses,
       len: D.len,
       h: D.h,
       kg: Math.round(kg),
@@ -64,8 +85,8 @@ function wallBuild(g, ent, cx, cz) {
       b,
       st: ST.OK,
       wall: W.id,
-      n: WALLM.n,
-      courses: WALLM.courses,
+      n: D.n,
+      courses: D.courses,
       ux: D.ux,
       uy: D.uy,
       bhx: D.B.hx,
@@ -73,13 +94,15 @@ function wallBuild(g, ent, cx, cz) {
       J: D.J,
     });
   w.I[b * NI + IO.OW] = e.id;
+  w.setPose(b, cx, D.h / 2, cz, q0[0], q0[1], q0[2], q0[3]);
   w.I[b * NI + IO.FL] |= FL.F_SLEEP; // it stands asleep until something disturbs it
   const gnd = wallGround(w),
     hold = (MORTAR.bond * 2 * D.B.hx * 2 * D.hz) / 6;
-  for (let i = 0; i < WALLM.n; i++)
+  for (let i = 0; i < D.n; i++)
     for (const sg of [-1, 1]) {
-      const j = w.joint(gnd, b, cx - D.len / 2 + D.B.hx + i * D.ux, D.J / 2, cz + sg * D.hz, hold, undefined, 3);
-      w.JF[j * C.JS + 8] = ((kg * C.GRAV) / (2 * WALLM.n)) * DT; // each starts out carrying its share of the wall's weight
+      const at = wallAt(W, -D.len / 2 + D.B.hx + i * D.ux, sg * D.hz),
+        j = w.joint(gnd, b, at[0], D.J / 2, at[1], hold, undefined, 3);
+      w.JF[j * C.JS + 8] = ((kg * C.GRAV) / (2 * D.n)) * DT; // each starts out carrying its share of the wall's weight
       W.base.push(j);
     }
   s.walls.push(W);
@@ -91,13 +114,14 @@ function wallBricks(g, W, pv) {
   const w = g.w,
     s = g.s,
     F = w.F,
-    D = wallDims(),
+    D = wallDims(W),
     B = D.B,
     J = D.J,
     hz = D.hz,
     len = D.len,
-    x0 = W.x - len / 2,
-    cz = W.z,
+    x0 = -len / 2,
+    q0 = yawQ(-W.az, W.ax),
+    loc = [],
     sb = W.slab,
     so = sb * S;
   const P = [F[so + O.PX], F[so + O.PY], F[so + O.PZ]],
@@ -125,22 +149,25 @@ function wallBricks(g, W, pv) {
   W.slab = -1;
   const rows = [],
     gnd = wallGround(w);
-  for (let c = 0; c < WALLM.courses; c++) {
+  for (let c = 0; c < D.courses; c++) {
     const odd = c & 1,
       y = J + B.hy + c * D.uy,
       row = [];
-    for (let i = 0; i < WALLM.n + odd; i++) {
+    for (let i = 0; i < D.n + odd; i++) {
       let xa = i * D.ux - (odd ? D.ux / 2 : 0),
         xb = xa + D.ux - J;
       if (xa < 0) xa = 0;
       if (xb > len) xb = len; // the ends of the odd courses are half bricks
       const kg = D.kgm * (xb - xa + J),
-        b = w.addBox(x0 + (xa + xb) / 2, y, cz, (xb - xa) / 2, B.hy, hz, kg, {
+        at = wallAt(W, x0 + (xa + xb) / 2, 0),
+        b = w.addBox(at[0], y, at[1], (xb - xa) / 2, B.hy, hz, kg, {
           kind: K.CRATE,
           friction: B.mu,
           restitution: 0.05,
         }),
         e = { t: 'wallb', b, st: ST.OK, wall: W.id, id: s.ents.length };
+      w.setPose(b, at[0], y, at[1], q0[0], q0[1], q0[2], q0[3]);
+      loc.push([x0 + (xa + xb) / 2, y - W.h / 2]);
       s.ents.push(e);
       w.I[b * NI + IO.OW] = e.id;
       row.push({ b, xa, xb, y, load: kg * C.GRAV, on: [], i });
@@ -150,7 +177,7 @@ function wallBricks(g, W, pv) {
   }
   /* what each brick carries, from the top down: its own weight and the weight handed down to it, passed on to the bricks it lies over in proportion to how much of it lies on each */
   const ground = [{ b: gnd, xa: -1, xb: len + 1, load: 0, on: [] }];
-  for (let c = WALLM.courses - 1; c >= 0; c--) {
+  for (let c = D.courses - 1; c >= 0; c--) {
     const under = c ? rows[c - 1] : ground;
     for (const q of rows[c]) {
       let tot = 0;
@@ -168,36 +195,30 @@ function wallBricks(g, W, pv) {
     }
   }
   /* the mortar, from the ground up. Standing, each lock starts out carrying its share of the weight above it, so the wall is in balance from its first step as bricks. */
-  for (let c = 0; c < WALLM.courses; c++) {
+  for (let c = 0; c < D.courses; c++) {
     const row = rows[c];
-    for (let i = 1; i < row.length; i++)
-      w.joint(
-        row[i - 1].b,
-        row[i].b,
-        x0 + row[i].xa - J / 2,
-        row[i].y,
-        cz,
-        MORTAR.bond * 2 * B.hy * 2 * hz,
-        undefined,
-        2,
-      ); // the upright joint between neighbours
+    for (let i = 1; i < row.length; i++) {
+      const at = wallAt(W, x0 + row[i].xa - J / 2, 0);
+      w.joint(row[i - 1].b, row[i].b, at[0], row[i].y, at[1], MORTAR.bond * 2 * B.hy * 2 * hz, undefined, 2); // the upright joint between neighbours
+    }
     for (const q of row)
       for (const [u, a, z, N] of q.on) {
         const hold = MORTAR.bond * (z - a) * 2 * hz; // what the bed holds where it lies over this brick
         [-1, 1].forEach((sg, k) => {
           if (!c && !held[q.i * 2 + k]) return; // a bottom lock that had let go while it was one body stays let go
-          const j = w.joint(u.b, q.b, x0 + (a + z) / 2, q.y - B.hy - J / 2, cz + sg * hz, hold / 6, undefined, 3);
+          const at = wallAt(W, x0 + (a + z) / 2, sg * hz),
+            j = w.joint(u.b, q.b, at[0], q.y - B.hy - J / 2, at[1], hold / 6, undefined, 3);
           if (upright) w.JF[j * C.JS + 8] = (N / 2) * DT;
         });
       }
   }
   /* now each goes where the slab has carried it */
-  const c0 = [W.x, W.h / 2, W.z];
-  for (const b of W.bs) {
-    const o = b * S,
-      lx = F[o + O.PX] - c0[0],
-      ly = F[o + O.PY] - c0[1],
-      lz = F[o + O.PZ] - c0[2],
+  for (let k = 0; k < W.bs.length; k++) {
+    const b = W.bs[k],
+      o = b * S,
+      lx = loc[k][0],
+      ly = loc[k][1],
+      lz = 0,
       rx = R[0] * lx + R[1] * ly + R[2] * lz,
       ry = R[3] * lx + R[4] * ly + R[5] * lz,
       rz = R[6] * lx + R[7] * ly + R[8] * lz;
@@ -226,7 +247,7 @@ function wallStep(g) {
       continue;
     }
     const o = W.slab * S,
-      D = wallDims(),
+      D = wallDims(W),
       one = ((MORTAR.bond * D.len * 2 * D.hz) / 3) * DT, // the push in one step that would shear the wall along one whole bed (at what the face locks hold). Less than that reaches the slab at a corner or along an edge, where it is spread over a course, and no course gives
       hit = I[W.slab * NI + IO.HIT],
       hk = hit >= 0 ? I[hit * NI + IO.KD] : -1,
@@ -251,18 +272,52 @@ function wallStep(g) {
     W.pv = [F[o + O.VX], F[o + O.VY], F[o + O.VZ], F[o + O.WX], F[o + O.WY], F[o + O.WZ]];
   }
 }
-// a blast: any wall it reaches meets it as bricks
-function wallBlast(g, x, y, z, r) {
+// A BURST BESIDE A WALL IN ONE PIECE. The face turned to the burst is taken a patch at a time: each patch gets the burst's push at its own distance (imp: pascal
+// seconds), doubled where it meets the face square on, as a wave thrown back from a wall is, and falling off with the square of the slant. The pushes go on the
+// slab where each patch is, so a burst at the wall's foot shoves the foot and one at its end turns it. Whether the wall goes over is then the mortar's answer
+// and its weight's. It stays one body: a wall that goes over breaks up where it lands (wallStep). Nothing between the burst and a patch is looked for.
+// Returns the slabs it pushed, so the burst does not push them a second time as plain bodies.
+function wallBlast(g, x, y, z, imp, far) {
   const s = g.s,
-    F = g.w.F;
+    w = g.w,
+    F = w.F,
+    out = [],
+    P = 0.2; // a patch's side, m
   for (const W of s.walls || []) {
     if (W.slab < 0) continue;
-    const o = W.slab * S,
-      dx = Math.max(0, Math.abs(x - F[o + O.PX]) - W.len / 2),
-      dy = Math.max(0, Math.abs(y - F[o + O.PY]) - W.h / 2),
-      dz = z - F[o + O.PZ];
-    if (Math.hypot(dx, dy, dz) < r) wallBricks(g, W);
+    const q = W.slab * S,
+      r = q + O.R0,
+      hx = F[q + O.HX],
+      hy = F[q + O.HY],
+      hz = F[q + O.HZ],
+      n = [F[r + 2], F[r + 5], F[r + 8]], // the way its face looks
+      side = (x - F[q + O.PX]) * n[0] + (y - F[q + O.PY]) * n[1] + (z - F[q + O.PZ]) * n[2] < 0 ? -1 : 1; // which face the burst is on
+    if (Math.hypot(x - F[q + O.PX], y - F[q + O.PY], z - F[q + O.PZ]) > far + hx) continue;
+    out.push(W.slab);
+    const nx = Math.round((2 * hx) / P),
+      ny = Math.round((2 * hy) / P),
+      dA = ((2 * hx) / nx) * ((2 * hy) / ny);
+    let woke = false;
+    for (let i = 0; i < nx; i++)
+      for (let k = 0; k < ny; k++) {
+        const lx = -hx + ((i + 0.5) * 2 * hx) / nx,
+          ly = -hy + ((k + 0.5) * 2 * hy) / ny,
+          lz = side * hz,
+          px = F[q + O.PX] + F[r] * lx + F[r + 1] * ly + F[r + 2] * lz,
+          py = F[q + O.PY] + F[r + 3] * lx + F[r + 4] * ly + F[r + 5] * lz,
+          pz = F[q + O.PZ] + F[r + 6] * lx + F[r + 7] * ly + F[r + 8] * lz,
+          d = Math.hypot(px - x, py - y, pz - z) || 0.01;
+        if (d > far) continue;
+        const c = Math.abs(((px - x) * n[0] + (py - y) * n[1] + (pz - z) * n[2]) / d), // how squarely the wave meets this patch
+          J = imp(d) * dA * 2 * c * c;
+        if (!woke) {
+          w.wakeIsland(W.slab);
+          woke = true;
+        }
+        impAt(w, W.slab, px, py, pz, -side * n[0] * J, -side * n[1] * J, -side * n[2] * J);
+      }
   }
+  return out;
 }
 // MASONRY ARRIVING ON A ZOMBIE. The solver has already pushed the two apart (the contact is in the zombie's own solve). What is worked out here is the wound:
 // the work the piece did on the part it struck, which is the solver's own push at that contact times half the speed the two were closing at. For a part
@@ -389,7 +444,7 @@ function wallStanding(g, W) {
   for (const b of W.bs) {
     if (!(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
     const o = b * S;
-    if (F[o + O.PY] < 0.9 || Math.abs(F[o + O.PZ] - W.z) > 0.08) continue;
+    if (F[o + O.PY] < 0.9 || Math.abs(wallOf(W, F[o + O.PX], F[o + O.PZ])[1]) > 0.08) continue;
     out.push(b);
   }
   return out;
@@ -405,9 +460,10 @@ function wallNear(g) {
   const x = px(g, o.b),
     z = pz(g, o.b);
   for (const W of s.walls) {
-    if (Math.abs(x - W.x) > W.len / 2 + 0.2 || Math.abs(z - W.z) > SHOVE.reach) continue;
+    const at = wallOf(W, x, z);
+    if (Math.abs(at[0]) > W.len / 2 + 0.2 || Math.abs(at[1]) > SHOVE.reach) continue;
     if (!wallUp(g, W)) continue;
-    return { W, up: wallStanding(g, W), side: z < W.z ? 1 : -1 };
+    return { W, up: wallStanding(g, W), side: at[1] < 0 ? 1 : -1, along: at[0] };
   }
   return null;
 }
@@ -423,7 +479,7 @@ function applyShove(g) {
   const N = wallNear(g);
   if (!N) return false;
   const F = w.F,
-    x = Math.max(N.W.x - N.W.len / 2 + 0.1, Math.min(N.W.x + N.W.len / 2 - 0.1, px(g, o.b))),
+    x = Math.max(-N.W.len / 2 + 0.1, Math.min(N.W.len / 2 - 0.1, N.along)), // how far along the wall his hands go
     hands = [];
   if (N.W.slab >= 0) hands.push(N.W.slab);
   else
@@ -431,7 +487,8 @@ function applyShove(g) {
       let best = -1,
         bd = 1e9;
       for (const b of N.up) {
-        const d = Math.abs(F[b * S + O.PX] - hx) + 2 * Math.abs(F[b * S + O.PY] - SHOVE.h);
+        const d =
+          Math.abs(wallOf(N.W, F[b * S + O.PX], F[b * S + O.PZ])[0] - hx) + 2 * Math.abs(F[b * S + O.PY] - SHOVE.h);
         if (d < bd && hands.indexOf(b) < 0) {
           bd = d;
           best = b;
@@ -441,7 +498,7 @@ function applyShove(g) {
     }
   if (!hands.length) return false;
   s.shove = { o: o.id, wall: N.W.id, bs: hands, n: SHOVE.steps, f: shoveForce(g, o, roll(s)), az: N.side, x, moved: 0 };
-  faceBody(w, o.b, 0, N.side);
+  faceBody(w, o.b, -N.W.az * N.side, N.W.ax * N.side);
   w.wakeIsland(hands[0]);
   return true;
 }
@@ -456,6 +513,8 @@ function shoveStep(g) {
     s.shove = null;
     return;
   }
+  const mx = -W.az * p.az,
+    mz = W.ax * p.az; // the way he pushes: square to the wall, away from him
   if (p.n > 0 && p.moved < SHOVE.follow) {
     // his arms follow it a forearm's length and no further
     const j = p.f * DT;
@@ -463,31 +522,44 @@ function shoveStep(g) {
       // where his hands are on the slab: at shoulder height, as far along it as he stands, on the face nearest him
       const q = W.slab * S,
         r = q + O.R0,
-        lx = p.x - W.x,
+        lx = p.x,
         ly = SHOVE.h - W.h / 2,
         hx = F[q + O.PX] + F[r] * lx + F[r + 1] * ly,
         hy = F[q + O.PY] + F[r + 3] * lx + F[r + 4] * ly,
         hz = F[q + O.PZ] + F[r + 6] * lx + F[r + 7] * ly;
       w.wake(W.slab);
-      impAt(w, W.slab, hx, hy, hz, 0, 0, p.az * j);
-      p.moved = (hz - W.z) * p.az;
+      impAt(w, W.slab, hx, hy, hz, mx * j, 0, mz * j);
+      p.moved = wallOf(W, hx, hz)[1] * p.az;
     } else {
       const bs = p.bs.filter((b) => w.I[b * NI + IO.FL] & FL.F_ACTIVE && W.bs.indexOf(b) >= 0);
       if (!bs.length) {
         /* it became its bricks under his hands: he pushes on the two now nearest them */
         const up = wallStanding(g, W)
-          .map((b) => [Math.abs(F[b * S + O.PX] - p.x) + 2 * Math.abs(F[b * S + O.PY] - SHOVE.h), b])
+          .map((b) => [
+            Math.abs(wallOf(W, F[b * S + O.PX], F[b * S + O.PZ])[0] - p.x) + 2 * Math.abs(F[b * S + O.PY] - SHOVE.h),
+            b,
+          ])
           .sort((a, c) => a[0] - c[0]);
         p.bs = up.slice(0, 2).map((u) => u[1]);
-        p.z0 = p.bs.length ? F[p.bs[0] * S + O.PZ] - p.moved * p.az : 0;
+        p.z0 = p.bs.length ? wallOf(W, F[p.bs[0] * S + O.PX], F[p.bs[0] * S + O.PZ])[1] - p.moved * p.az : 0;
       }
       for (const b of p.bs) {
         w.wake(b);
-        impAt(w, b, F[b * S + O.PX], F[b * S + O.PY], F[b * S + O.PZ], 0, 0, (p.az * j) / p.bs.length);
+        impAt(
+          w,
+          b,
+          F[b * S + O.PX],
+          F[b * S + O.PY],
+          F[b * S + O.PZ],
+          (mx * j) / p.bs.length,
+          0,
+          (mz * j) / p.bs.length,
+        );
       }
-      if (p.bs.length) p.moved = (F[p.bs[0] * S + O.PZ] - (p.z0 == null ? W.z : p.z0)) * p.az;
+      if (p.bs.length)
+        p.moved = (wallOf(W, F[p.bs[0] * S + O.PX], F[p.bs[0] * S + O.PZ])[1] - (p.z0 == null ? 0 : p.z0)) * p.az;
     }
-    if (W.slab >= 0 || p.bs.length) w.applyImpulse(o.b, 0, 0, -p.az * j);
+    if (W.slab >= 0 || p.bs.length) w.applyImpulse(o.b, -mx * j, 0, -mz * j);
   }
   if (--p.n > -60) return;
   s.shove = null;
