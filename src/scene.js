@@ -1234,7 +1234,7 @@
               );
             }
           if (i === 6 || i === 12) {
-            if (by < hy + 0.05 && CP && (CF[o] - CP[o]) ** 2 + (CF[o + 2] - CP[o + 2]) ** 2 < 0.00002)
+            if (by < hy + 0.09 && CP && (CF[o] - CP[o]) ** 2 + (CF[o + 2] - CP[o + 2]) ** 2 < 0.00002)
               track(b, bx, bz, 0.22, 0.135, 0.055);
           } else if (i === 0 || i === 13) {
             blob(bx, bz, by - hy * 0.5, i === 0 ? 0.3 : 0.34);
@@ -1841,6 +1841,33 @@
       }
       L.push([l[0], 1.6, l[1], 6.5, 0.2, 0.85, 0.45]);
     }
+    if (g.s.yard) {
+      // THE YARD'S WALL LAMPS (drawn only; nothing in the game sees or hides by them): two old sodium lamps on the inner face of each long wall, each a small
+      // bracket and bulb fixed to the real wall, throwing a warm pool on the snow. Only the lamps near the view are lit each frame.
+      const F = g.w.F,
+        I = g.w.I;
+      for (let b = 0; b < g.w.n; b++) {
+        if (I[b * NI + IO.KD] !== K.WALL || !(I[b * NI + IO.FL] & FL.F_STATIC)) continue;
+        const o = b * S,
+          hx = F[o + O.HX],
+          hy = F[o + O.HY],
+          hz = F[o + O.HZ],
+          alongX = hx > hz,
+          len = alongX ? hx : hz;
+        if (len < 8) continue;
+        const top = F[o + 1] + hy;
+        for (const k of [-0.5, 0.5]) {
+          const ix = alongX ? 0 : -Math.sign(F[o]) || 1,
+            iz = alongX ? -Math.sign(F[o + 2]) || 1 : 0,
+            th = alongX ? hz : hx,
+            x = F[o] + (alongX ? k * len : ix * (th + 0.09)),
+            z = F[o + 2] + (alongX ? iz * (th + 0.09) : k * len);
+          box(x, top - 0.16, z, alongX ? 0.11 : 0.09, 0.05, alongX ? 0.09 : 0.11, [0.13, 0.14, 0.16], MAT.METAL);
+          box(x + ix * 0.02, top - 0.25, z + iz * 0.02, 0.07, 0.045, 0.07, [1, 0.74, 0.38], MAT.EMIS, 1, 1);
+          L.push([x + ix * 1.6, top + 0.3, z + iz * 1.6, 10.5, 2.3, 1.25, 0.5]);
+        }
+      }
+    }
     return { decor: D, lamps: L, scorch: [], seed: g.s.seed };
   }
 
@@ -2328,8 +2355,11 @@
       const l = LQ[i];
       R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
     }
+    const vr = Math.max(cam.halfW, cam.halfH / cam.back[1]);
     for (let i = 0; i < lamps.length && R.nLights < MAXL; i++) {
       const l = lamps[i][0];
+      if (lamps[i][1] > (vr + l[3]) * (vr + l[3]))
+        break; /* lamps too far to reach the view are left unlit, so they cost nothing */
       R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
     }
   }
