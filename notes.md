@@ -1012,3 +1012,7 @@ Asked for: "charge should take down entire shed".
 ## Version 90: searching while hurt
 
 Reported: "if i'm injured and beside a container i'm forced to use spray before searching the container". USE now acts on what is in reach first (search, pry, lift, cut, lift a trap). Treating himself has its own red button above ATTACK, shown only while there is something to treat: SPRAY if a wound has not had it, else BANDAGE, else MEDICINE for a bite; it shows the time bleeding leaves him. With nothing in reach, USE still treats him. `healInfo` in `src/game/craft.js`; the button is `#theal`. Placement is my choice.
+
+## Version 91: a MAKE button on the main screen
+
+Asked for: "yes make it clear we can craft". A gold MAKE button sits under the survivor card on the left edge. It opens the making screen on finger landing. A green number on its corner counts what he could make or set right now (recipes he knows and has everything for, and traps or petrol he carries and has room to set); with nothing ready it reads "nothing yet". Placement, colour and the count are my choices. The count follows the top bar, which is redrawn when something happens rather than every frame.
