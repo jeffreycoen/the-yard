@@ -22,8 +22,11 @@ function draw(alpha, t, dt) {
   if (A.shake > 0) {
     A.shake -= dt;
     const k = Math.max(0, A.shake) * 0.5;
-    shx = (Math.random() - 0.5) * k;
-    shz = (Math.random() - 0.5) * k;
+    shx = (Math.sin(t * 0.071) * 0.6 + Math.sin(t * 0.113 + 1.3) * 0.4) * 0.5 * k;
+    shz =
+      (Math.sin(t * 0.083 + 2.1) * 0.6 + Math.sin(t * 0.127 + 0.4) * 0.4) *
+      0.5 *
+      k; /* a shake that swings and dies away, in place of a new random jump every frame */
     cam.tx += shx;
     cam.tz += shz;
   }
@@ -75,6 +78,19 @@ function draw(alpha, t, dt) {
   // scorch marks
   for (const sc of A.sc.scorch)
     ov.disc(sc[0], sc[1], sc[2], Y - 0.005, [0.03, 0.03, 0.04, 0.75], 24, [0.03, 0.03, 0.04, 0]);
+  {
+    /* tracks in the snow (footprints and drag smears, fading over two minutes as snow fills them) and the soft shade under each body; only those in view are drawn */ const TR =
+        A.sc.tracks || [],
+      vr = Math.max(cam.halfW, cam.halfH / cam.back[1]) + 1;
+    for (const k of TR) {
+      if (Math.abs(k[0] - cam.tx) > vr || Math.abs(k[1] - cam.tz) > vr) continue;
+      const a = 0.62 * Math.max(0, 1 - (t - k[6]) / 120000);
+      if (a > 0.01)
+        ov.oval(k[0], k[1], Y - 0.008, k[4], k[5], k[2], k[3], [0.16, 0.22, 0.4, a], [0.22, 0.29, 0.48, a * 0.45], 8);
+    }
+    for (const k of A.sc.blobs || [])
+      ov.disc(k[0], k[1], k[2], Y - 0.007, [0.02, 0.04, 0.1, 0.5 * k[3]], 12, [0.02, 0.04, 0.1, 0]);
+  }
   fxDrain(g); /* blood and impacts the game reported since the last frame */
   for (const m of A.sc.marks || [])
     ov.disc(
@@ -416,7 +432,8 @@ function draw(alpha, t, dt) {
         tr.push([x, y, z]);
         if (tr.length > 40) tr.shift();
       }
-      for (let i = 1; i < tr.length; i++) top.wline(tr[i - 1], tr[i], px(3), [1, 0.85, 0.3, 0.1 + (0.6 * i) / tr.length]);
+      for (let i = 1; i < tr.length; i++)
+        top.wline(tr[i - 1], tr[i], px(3), [1, 0.85, 0.3, 0.1 + (0.6 * i) / tr.length]);
       const fl = Math.max(0, e.fuse) / Gm.GREN.fuse,
         pl = 0.5 + 0.5 * Math.sin(t * (0.008 + 0.03 * (1 - fl))),
         gr = 0.6;

@@ -970,6 +970,39 @@
       HR: hair || sc(SK, 0.85),
     });
   }
+  // TRACKS IN THE SNOW AND THE SHADE UNDER A BODY (drawn only; the game never sees them). A print is left where a foot is really set down: for a zombie, where one
+  // of its real feet rests on the ground; for Rook, at each footfall of his drawn stride. A body dragging itself leaves a wider smear. Each is [x, z, cos, sin, half-length, half-width, time].
+  let CSC = null,
+    CT = 0;
+  const LASTP = new Map();
+  function track(key, x, z, minD, hl, hw) {
+    if (!CSC || ghost) return;
+    const L = LASTP.get(key);
+    if (L && (x - L[0]) ** 2 + (z - L[1]) ** 2 < minD * minD) return;
+    rot(0, 0, 1);
+    const l = Math.hypot(T[0], T[2]);
+    let cs = 1,
+      sn = 0;
+    if (l > 0.3) {
+      cs = T[2] / l;
+      sn = T[0] / l;
+    } else if (L) {
+      const d = Math.hypot(x - L[0], z - L[1]) || 1;
+      cs = (z - L[1]) / d;
+      sn = (x - L[0]) / d;
+    }
+    if (L) {
+      L[0] = x;
+      L[1] = z;
+    } else LASTP.set(key, [x, z]);
+    const TR = CSC.tracks || (CSC.tracks = []);
+    TR.push([x, z, cs, sn, hl, hw, CT]);
+    if (TR.length > 260) TR.shift();
+  }
+  function blob(x, z, y, r) {
+    if (!CSC || ghost) return;
+    (CSC.blobs || (CSC.blobs = [])).push([x, z, r, Math.max(0.12, Math.min(1, 1.25 - y))]);
+  }
   function drawBody(g, w, b, t, opt) {
     const F = w.F,
       I = w.I,
@@ -1074,6 +1107,20 @@
         tb = 1.15;
       }
       SNIPER = kind === K.OP && !!e && e.cls === 'sniper';
+      if (kind === K.OP && !ghost) {
+        blob(bx, bz, pose.stance === 2 ? 0.9 : 0.55, pose.stance === 2 ? 0.55 : 0.36);
+        if (pose.stance === 2) {
+          if (sp > 0.15) track(b, bx, bz, 0.22, 0.3, 0.24);
+        } else {
+          const n = Math.floor((P.ph - HPI) / Math.PI);
+          if (P.n !== undefined && n !== P.n && sp > 0.3) {
+            const sd = (n & 1 ? -1 : 1) * 0.1;
+            rot(sd, 0, 0.18);
+            track(b * 4 + (n & 1), bx + T[0], bz + T[2], 0.05, 0.14, 0.055);
+          }
+          P.n = n;
+        }
+      }
       figure(style, hy, amp, kind === K.OP ? P.ph : t * 0.013 + b * 1.7, pose);
       SNIPER = false;
       return;
@@ -1106,6 +1153,15 @@
           DK = [0.04, 0.03, 0.03],
           TH = [0.62, 0.57, 0.42];
         tint = dead ? 0.6 : 1;
+        if (!ghost) {
+          if (i === 6 || i === 12) {
+            if (by < hy + 0.05 && CP && (CF[o] - CP[o]) ** 2 + (CF[o + 2] - CP[o + 2]) ** 2 < 0.00002)
+              track(b, bx, bz, 0.22, 0.135, 0.055);
+          } else if (i === 0 || i === 13) {
+            blob(bx, bz, by - hy * 0.5, i === 0 ? 0.3 : 0.34);
+            if (i === 13 && by < 0.42) track(b, bx, bz, 0.2, 0.3, 0.22);
+          }
+        }
         if (i === 0) {
           // hips: trousers, a belt with its buckle, the shirt tail hanging out behind, a dark stain
           part(0, -hy * 0.05, 0, hx * 0.92, hy * 0.95, hz * 0.88, SOFT, TR, MAT.CLOTH);
@@ -1804,7 +1860,23 @@
   // under gravity, and a dark smoke column that lingers several seconds. Counts, sizes and colours are my choices; the simulation never sees them.
   function fxBlast(x, z, r, SC) {
     for (let i = 0; i < 14; i++)
-      spawn(x, 0.5 + Math.random() * 0.6, z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.12 + Math.random() * 0.1, 1.6 + Math.random() * 1.2, 1, 0.97, 0.85, 0.9, true, 0, 1.6);
+      spawn(
+        x,
+        0.5 + Math.random() * 0.6,
+        z,
+        (Math.random() - 0.5) * 2,
+        1 + Math.random() * 2,
+        (Math.random() - 0.5) * 2,
+        0.12 + Math.random() * 0.1,
+        1.6 + Math.random() * 1.2,
+        1,
+        0.97,
+        0.85,
+        0.9,
+        true,
+        0,
+        1.6,
+      );
     for (let i = 0; i < 90; i++) {
       const a = Math.random() * 6.283,
         v = Math.random() * r * 2.2,
@@ -1875,7 +1947,23 @@
     for (let i = 0; i < 90; i++) {
       const a = Math.random() * 6.283,
         v = 5 + Math.random() * 14;
-      spawn(x, 0.5, z, Math.cos(a) * v, 1 + Math.random() * 6, Math.sin(a) * v, 0.25 + Math.random() * 0.45, 0.11, 1, 0.75, 0.3, 1, true, -9.8, 0);
+      spawn(
+        x,
+        0.5,
+        z,
+        Math.cos(a) * v,
+        1 + Math.random() * 6,
+        Math.sin(a) * v,
+        0.25 + Math.random() * 0.45,
+        0.11,
+        1,
+        0.75,
+        0.3,
+        1,
+        true,
+        -9.8,
+        0,
+      );
     }
     fxPuff(x, 0, z, 40, 3.2);
     flashes.push({ x, y: 1.5, z, r: r * 6, c: [2.2, 1.5, 0.8], t: 0, life: 0.9 });
@@ -2029,6 +2117,9 @@
     CF = F;
     CP = prevF;
     CA = alpha;
+    CSC = SC;
+    CT = t;
+    if (SC.blobs) SC.blobs.length = 0;
     R.map[0] = Gm.MAPW / 2;
     R.map[1] = Gm.MAPH / 2;
     for (let pass = 0; pass < 2; pass++) {
