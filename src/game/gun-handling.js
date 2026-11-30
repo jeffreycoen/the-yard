@@ -300,7 +300,7 @@ function stickStep(g) {
   /* he turns to the aim; no spin is left in him */ if (!o.stk) return;
   const b = o.b * S,
     st = s.stick,
-    vm = STICK.v[o.stance | 0],
+    vm = stanceBusy(g, o) ? 0 : STICK.v[o.stance | 0], // (version 119) getting up or down: he does not set off until it is done
     rr = st ? Math.hypot(st[0], st[1]) : 0;
   const sl = hillSlope(g, o); // (version 94) the slope under his feet, where he stands on the hill (hills.js); null on level ground
   let tx = st ? st[0] * rr * vm : 0,

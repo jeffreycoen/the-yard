@@ -173,7 +173,12 @@ function setupUI() {
   });
 }
 function setStance(n) {
-  if (!Gm.canStance(A.g, n) || A.replay) return;
+  if (!Gm.canStance(A.g, n, true) || A.replay) return; /* (version 119) while a slice of time runs the press is queued (doCmd), not lost: before, it was dropped unless it landed in the moment between two slices */
+  if (A.pend.some((c) => c[0] === 's')) return;
+  if (A.g.s.res && A.g.s.live) {
+    A.pend.push(['s', n]);
+    return;
+  } /* something under way (a slice, or the last change of stance itself): it starts the moment that ends */
   clearAim();
   if (doCmd(['s', n])) SCN.fxPuff(opPos()[0], 0, opPos()[1], 5, 0.5);
 }

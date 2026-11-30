@@ -27,7 +27,7 @@ function setStanceBody(g, o, n) {
 function stanceCost(g) {
   return g.s.stanceFree ? 0 : 1;
 }
-function canStance(g, n) {
+function canStance(g, n, busyOk) {
   const s = g.s,
     o = op(g);
   return !(
@@ -36,7 +36,7 @@ function canStance(g, n) {
     s.over ||
     s.pick ||
     s.phase !== 'player' ||
-    s.res ||
+    (s.res && !(busyOk && s.live)) /* (version 119) busyOk: asked from the page while a slice of time runs; it is queued and starts when the slice ends */ ||
     !o ||
     !alive(o) ||
     o.hidden >= 0 ||
@@ -46,6 +46,15 @@ function canStance(g, n) {
     s.ap <= 0
   );
 }
+// s from stance (row) to stance (column): stand, crouch, prone
+const STN_T = [
+  [0, 0.3, 0.8],
+  [0.4, 0, 0.6],
+  [1.0, 0.7, 0],
+];
+function stanceBusy(g, o) {
+  return o && o.stDur > 0 && (g.s.steps | 0) - (o.stT0 | 0) < o.stDur;
+}
 // change stance: the first change each turn is free, later ones cost one action point
 function applyStance(g, n) {
   if (!canStance(g, n)) return false;
@@ -53,7 +62,13 @@ function applyStance(g, n) {
     o = op(g);
   s.ap -= stanceCost(g);
   s.stanceFree = false;
+  const from = o.stance | 0;
   setStanceBody(g, o, n);
+  // (version 119) a change of stance takes the time a person takes for it (my numbers, STN_T): up from lying flat to standing about 1 s, pushing up on the hands
+  // and stepping through. Meanwhile he cannot set off; the figure is drawn going through it (scene.js).
+  o.stFrom = from;
+  o.stT0 = s.steps | 0;
+  o.stDur = Math.round(STN_T[from][n] * 60);
   s.fired = 0;
   s.res = { steps: 0, verb: -2, actor: o.b, firstHit: -1, drag: -1, proj: -1, kind: 'player', movers: [o.b] };
   return true;
