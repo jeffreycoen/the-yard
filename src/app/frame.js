@@ -68,7 +68,7 @@ function frame(t) {
       ) {
         /* with the stick in use, slices of a tenth of a second so he answers it quickly */ if (
           (s.steps | 0) - (A.saveAt | 0) >=
-          (s.live === 2 ? 300 : 48)
+          (s.live === 2 ? (s.log.length < 4000 ? 300 : 900) : 48) /* (version 84) every 15 s once the record is long: writing it out takes longer as it grows */
         ) {
           A.saveAt = s.steps | 0;
           save();
@@ -302,6 +302,7 @@ function fxScan(g, nb, nf) {
     if ((k !== 12 && k !== 13 && k !== 23) || !(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
     const o = b * S;
     if (F[o + O.VX] ** 2 + F[o + O.VZ] ** 2 < 100) continue;
+    if (Math.hypot(F[o] - A.prevF[o], F[o + 2] - A.prevF[o + 2]) > 1 + 0.12 * Math.hypot(F[o + O.VX], F[o + O.VZ])) continue; /* (version 84) a round in a spent round's place: no streak from where the old one ended */
     A.trails.push({
       a: [A.prevF[o], A.prevF[o + 1], A.prevF[o + 2]],
       b: [F[o], F[o + 1], F[o + 2]],

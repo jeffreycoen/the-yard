@@ -83,7 +83,9 @@ function fireRound(g, o, wid, dx, dz, dy, tb) {
       ux = dx - dz * a,
       uz = dz + dx * a,
       up = n > 1 && a !== 0 ? (i & 1 ? 0.5 : -0.5) * W.spread * W.v : 0;
+    const rs = projSlot(g);
     const b = w.addSphere(sx, sy, sz, W.r, W.m, {
+      slot: rs ? rs.b : undefined,
       kind: isOp ? K.SHOT : K.ESHOT,
       bullet: true,
       group: isOp ? 1 : o.grp,
@@ -93,7 +95,7 @@ function fireRound(g, o, wid, dx, dz, dy, tb) {
       angDamp: 3,
     });
     w.setVel(b, ux * W.v, vy + up, uz * W.v);
-    const e = { t: 'proj', b, st: ST.OK, k: 'rifle', wid, by: o.id, life: 0, hit: 0, id: s.ents.length };
+    const e = { t: 'proj', b, st: ST.OK, k: 'rifle', wid, by: o.id, life: 0, hit: 0, id: rs ? rs.id : s.ents.length };
     {
       const vx = ux * W.v,
         vyy = vy + up,
@@ -102,7 +104,8 @@ function fireRound(g, o, wid, dx, dz, dy, tb) {
       e.dir = [vx / l, vyy / l, vz / l];
       e.vr = RND[wid] ? RND[wid].v : 0;
     }
-    /* the way it flies, and its real speed */ s.ents.push(e);
+    /* the way it flies, and its real speed */ if (rs) (e.re = s.steps), (s.ents[rs.id] = e);
+    else s.ents.push(e);
     w.I[b * NI + IO.OW] = e.id;
     if (first < 0) first = b;
   }
@@ -110,6 +113,19 @@ function fireRound(g, o, wid, dx, dz, dy, tb) {
   return first;
 }
 
+// SPENT ROUNDS GIVE THEIR PLACES BACK (version 84). Every round and fragment took a new place in the world's list of bodies and in the list of things, and never
+// gave it back: seven grenades near the dead filled the world (2400 places) and the game stopped with an error, and every step went through thousands of spent
+// entries. Now a round that has been gone for PREUSE steps hands its two places to the next round made. tick.js lists them as they go.
+const PREUSE = 120;
+function projSlot(g) {
+  const s = g.s,
+    q = s.pfree;
+  if (!s.yard || !q || !q.length) return null;
+  const e = s.ents[q[0]];
+  if (!e || e.st !== ST.GONE || s.steps - e.goneAt < PREUSE) return null;
+  q.shift();
+  return e;
+}
 // a shot from the rifle he holds: from the muzzle, along the bore as it points this step, with the rifle's own velocity added; the round's momentum kicks the rifle back
 function gunFire(g, o, wid) {
   const s = g.s,
@@ -130,7 +146,9 @@ function gunFire(g, o, wid) {
     ux /= l;
     uy /= l;
     uz /= l;
+    const rs = projSlot(g);
     const b = w.addSphere(m[0] + ux * 0.02, m[1] + uy * 0.02, m[2] + uz * 0.02, W.r, W.m, {
+      slot: rs ? rs.b : undefined,
       kind: K.SHOT,
       bullet: true,
       group: 1,
@@ -143,14 +161,15 @@ function gunFire(g, o, wid) {
       vy = uy * W.v + F[gb + O.VY],
       vz = uz * W.v + F[gb + O.VZ];
     w.setVel(b, vx, vy, vz);
-    const e = { t: 'proj', b, st: ST.OK, k: 'rifle', wid, by: o.id, life: 0, hit: 0, id: s.ents.length };
+    const e = { t: 'proj', b, st: ST.OK, k: 'rifle', wid, by: o.id, life: 0, hit: 0, id: rs ? rs.id : s.ents.length };
     {
       const vl = Math.hypot(vx, vy, vz) || 1;
       e.dir = [vx / vl, vy / vl, vz / vl];
       e.vr = RND[wid] ? RND[wid].v : 0;
       e.p0 = [m[0], m[1], m[2]];
     }
-    s.ents.push(e);
+    if (rs) (e.re = s.steps), (s.ents[rs.id] = e);
+    else s.ents.push(e);
     w.I[b * NI + IO.OW] = e.id;
     w.applyImpulse(o.gun.b, -ux * W.m * W.v, -uy * W.m * W.v, -uz * W.m * W.v); // the recoil: what the round carries forward, the rifle takes back
     if (first < 0) first = b;

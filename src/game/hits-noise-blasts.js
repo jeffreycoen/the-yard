@@ -297,7 +297,9 @@ function grenBlast(g, x, y, z, by) {
     }
     if (!hit || made >= GREN.cap) continue;
     made++;
+    const rs = projSlot(g);
     const b = w.addSphere(x + ux * 0.05, y + uy * 0.05, z + uz * 0.05, 0.003, R.m, {
+      slot: rs ? rs.b : undefined,
       kind: K.SHOT,
       bullet: true,
       group: 77,
@@ -316,12 +318,13 @@ function grenBlast(g, x, y, z, by) {
       by,
       life: 0,
       hit: 0,
-      id: s.ents.length,
+      id: rs ? rs.id : s.ents.length,
       dir: [ux, uy, uz],
       vr: R.v,
       p0: [x, y, z],
     };
-    s.ents.push(e);
+    if (rs) (e.re = s.steps), (s.ents[rs.id] = e);
+    else s.ents.push(e);
     w.I[b * NI + IO.OW] = e.id;
   }
   const imp = (d) => GREN.i1 * Math.pow(Math.max(0.3, d), -GREN.fall); // pascal seconds at distance d

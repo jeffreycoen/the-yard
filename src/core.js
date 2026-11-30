@@ -268,8 +268,9 @@
 
   W.add = function (shape, x, y, z, hx, hy, hz, mass, opt) {
     opt = opt || {};
-    if (this.n >= this.cap) throw new Error('body capacity');
-    const i = this.n++,
+    if (opt.slot === undefined && this.n >= this.cap) throw new Error('body capacity');
+    const i = opt.slot !== undefined ? opt.slot : this.n++, // (the yard, version 84) opt.slot: the place of a body that was removed, taken again for a new one
+
       F = this.F,
       o = i * S,
       I = this.I,
