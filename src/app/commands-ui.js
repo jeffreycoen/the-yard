@@ -60,7 +60,7 @@ function doCmd(c) {
 function scanEnts() {
   const s = A.g.s,
     F = A.g.w.F;
-  for (let i = A.entSeen; i < s.ents.length; i++) {
+  const seen = (i) => {
     const e = s.ents[i];
     if (e.t === 'proj' && e.k === 'rifle') {
       const o = e.b * S;
@@ -70,7 +70,13 @@ function scanEnts() {
       if (foe) SFX.shot();
       else SFX.pfft();
     }
-  }
+  };
+  if (A.reSeen > s.steps) A.reSeen = -1; /* a new game */
+  for (let i = 0; i < A.entSeen && i < s.ents.length; i++)
+    if (s.ents[i].re != null && s.ents[i].re > (A.reSeen == null ? -1 : A.reSeen) && s.ents[i].st === ST.OK)
+      seen(i); /* (version 84) a round made in the place of a spent one is new too */
+  A.reSeen = s.steps;
+  for (let i = A.entSeen; i < s.ents.length; i++) seen(i);
   A.entSeen = s.ents.length;
 }
 

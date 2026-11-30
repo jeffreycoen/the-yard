@@ -183,6 +183,12 @@ function tick(g) {
       removeFromOrder(w, b);
     }
   }
+  if (s.yard)
+    for (const e of s.ents)
+      if (e.t === 'proj' && e.st === ST.GONE && e.goneAt == null && e.wid && !(I[e.b * NI + IO.FL] & FL.F_ACTIVE)) {
+        e.goneAt = s.steps;
+        (s.pfree || (s.pfree = [])).push(e.id);
+      } /* (version 84) a spent round's places are listed, to be taken again by a later round (firing.js projSlot) */
   // slack joints rub: a rag-doll limb does not spin for ever
   for (const e of s.ents)
     if (e.slack && e.rig)
