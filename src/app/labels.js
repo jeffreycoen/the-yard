@@ -93,9 +93,9 @@ function partWords(t) {
   A.prevKey = ''; // the main preview is taken again, since previews share one scratch world
 }
 // WHAT HE CAN USE, MARKED IN THE WORLD: a purple line round each thing USE can act on and its name over it. The line is the outline of the thing's
-// own boxes as the camera sees them. Everything usable within USEM.far metres is outlined; names are written within USEM.name metres; the one USE
-// would act on now is drawn brighter and thicker and always named.
-const USEM = { far: 14, name: 7, pad: 0.05 };
+// own boxes as the camera sees them. Things are outlined and named only once he is within USEM.far metres of them; the one USE
+// would act on now is drawn brighter and thicker. A place searched right through and emptied turns from purple to grey and reads EMPTY.
+const USEM = { far: 3.5, pad: 0.05 }; // metres from the thing's near side at which its outline and name appear
 function hull2(P) {
   // the outline of a set of screen points (Andrew's monotone chain)
   P.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -133,14 +133,16 @@ function useMarks(put, k) {
     oz = dpos(o.b, 2),
     cur = A.uinfo && !A.uinfo.busy ? A.uinfo.eid : null;
   let dim = '',
-    hot = '';
+    hot = '',
+    done = '';
   for (const u of A.useL) {
     const e = s.ents[u.id];
     if (!e || (u.dead && A.zHidS && A.zHidS.has(u.id))) continue;
     const pts = [];
     let cx = 0,
       cz = 0,
-      n = 0;
+      n = 0,
+      half = 0;
     if (u.dead) {
       const m = Gm.zOf(g, e);
       if (!m) continue;
@@ -174,6 +176,7 @@ function useMarks(put, k) {
         cx += x;
         cz += z;
         n++;
+        if (n === 1) half = Math.min(hx, hz);
         for (let c = 0; c < 8; c++) {
           const a = c & 1 ? hx : -hx,
             b2 = c & 2 ? hy : -hy,
@@ -182,7 +185,7 @@ function useMarks(put, k) {
         }
       }
     if (!n) continue;
-    const dist = Math.hypot(cx / n - ox, cz / n - oz),
+    const dist = Math.max(0, Math.hypot(cx / n - ox, cz / n - oz) - half),
       isCur = u.id === cur;
     if (dist > USEM.far && !isCur) continue;
     const H = hull2(pts);
@@ -195,9 +198,10 @@ function useMarks(put, k) {
       mx += H[i][0] / H.length;
     }
     path += 'Z';
-    if (isCur) hot += path;
+    if (u.done) done += path;
+    else if (isCur) hot += path;
     else dim += path;
-    if (isCur || dist < USEM.name) {
+    {
       // the name sits just over the outline's top, placed in screen pixels
       let lb = A.labels[k];
       if (!lb) {
@@ -206,17 +210,17 @@ function useMarks(put, k) {
         A.labels[k] = lb;
       }
       lb.style.transform = 'translate(' + (mx | 0) + 'px,' + ((top - 9) | 0) + 'px)';
-      const txt = u.name.toUpperCase();
+      const txt = u.name.toUpperCase() + (u.done ? ' · EMPTY' : '');
       if (lb.textContent !== txt) lb.textContent = txt;
-      lb.className = 'lb usel' + (isCur ? ' on' : '');
+      lb.className = 'lb usel' + (u.done ? ' done' : isCur ? ' on' : '');
       lb.style.display = 'block';
       k++;
     }
   }
-  const d = dim + '|' + hot;
+  const d = dim + '|' + hot + '|' + done;
   if (d !== A.outlD) {
     A.outlD = d;
-    el.innerHTML = '<path class="d" d="' + dim + '"/><path class="g" d="' + hot + '"/><path class="h" d="' + hot + '"/>';
+    el.innerHTML = '<path class="e" d="' + done + '"/><path class="d" d="' + dim + '"/><path class="g" d="' + hot + '"/><path class="h" d="' + hot + '"/>';
   }
   return k;
 }

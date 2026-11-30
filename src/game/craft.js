@@ -1188,12 +1188,11 @@ function usables(g) {
     if (e.b == null) continue;
     if (e.t === 'cache' || e.t === 'car' || e.t === 'zdead') {
       if (e.t === 'cache' ? e.st !== ST.OK : e.t === 'zdead' ? e.st !== ST.DOWN : !e.items) continue;
-      if (e.seen && !boxItems(e).length && !(e.hid || []).length) continue; // searched and empty: nothing left to do with it
       const bodies = [e.b],
         top = e.t === 'car' ? s.ents[e.id + 1] : null;
       if (top && top.t === 'cartop') bodies.push(top.b);
       if (e.door !== undefined && shut(g, e)) bodies.push(e.door);
-      out.push({ id: e.id, name: placeName(e), bodies, dead: e.t === 'zdead' ? 1 : 0 });
+      out.push({ id: e.id, name: placeName(e), bodies, dead: e.t === 'zdead' ? 1 : 0, done: e.seen && !boxItems(e).length && !(e.hid || []).length ? 1 : 0 }); // done: searched right through and emptied
     } else if (e.t === 'trap' && (e.st === ST.OK || (e.sprung && e.st === ST.DOWN)))
       out.push({ id: e.id, name: TRAP[e.k].n + (e.sprung ? ', shut' : ''), bodies: e.parts || [e.b] });
   }

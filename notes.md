@@ -880,3 +880,7 @@ Asked for: "let's make it more obvious that certain items can be interacted with
 ## Version 87: a search opens in half a second
 
 Reported: "this duffel bag i'm point at takes a long time to load". A search (and a bandage, and medicine) ran until every body in the yard lay still and every zombie had stopped, capped at 900 steps. Measured over 16 places in two yards: 1.6 to 15 s before the screen came up, the duffel bags 1.6 to 8.5 s. They now last 30 steps (half a second, my number) and end on time like a slice of running time; whatever still moves carries on afterwards. Measured after: 30 steps for all 16, with the dead out of play and with them hunting. Pry and lift are unchanged (they last as long as the force is applied).
+
+## Version 88: outlines only up close, grey once emptied
+
+Asked for: "don't highlight stuff until we're closer to it. once everything is looted we can change the color of the outline". Outlines and names now appear within 3.5 m of a thing's near side (was 14 m; my number). A place searched right through and emptied keeps an outline, dashed dark grey, and its name reads EMPTY (my colour). I read "everything is looted" as each thing once it is empty, not the whole yard.
