@@ -291,7 +291,15 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
   }
   const CAP = 4096;
   function Renderer(canvas) {
-    const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true, stencil: true });
+    // Nothing reads the picture back, so the browser is not asked to keep each finished frame (keeping it makes a phone copy the whole picture every frame),
+    // and the canvas is opaque, so the browser need not blend it with the page behind it.
+    const gl = canvas.getContext('webgl2', {
+      antialias: true,
+      preserveDrawingBuffer: false,
+      stencil: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
     if (!gl) throw new Error('WebGL2 is not available on this device.');
     this.gl = gl;
     this.canvas = canvas;
@@ -678,8 +686,11 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
   Renderer.prototype.drawParticles = function (P, cam) {
     const gl = this.gl;
     gl.useProgram(this.pProg);
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.pProg, 'uVP'), false, this.vp);
-    gl.uniform1f(gl.getUniformLocation(this.pProg, 'uPx'), this.canvas.height / (2 * cam.zoom));
+    const PU =
+      this.PU ||
+      (this.PU = { uVP: gl.getUniformLocation(this.pProg, 'uVP'), uPx: gl.getUniformLocation(this.pProg, 'uPx') });
+    gl.uniformMatrix4fv(PU.uVP, false, this.vp);
+    gl.uniform1f(PU.uPx, this.canvas.height / (2 * cam.zoom));
     gl.bindVertexArray(this.pvao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pbuf);
     gl.bufferData(gl.ARRAY_BUFFER, P.buf.subarray(0, P.n * 8), gl.STREAM_DRAW);
@@ -701,7 +712,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
   Renderer.prototype.drawOverlay = function (ov, noDepth) {
     const gl = this.gl;
     gl.useProgram(this.lProg);
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.lProg, 'uVP'), false, this.vp);
+    gl.uniformMatrix4fv(this.LU || (this.LU = gl.getUniformLocation(this.lProg, 'uVP')), false, this.vp);
     gl.bindVertexArray(this.lvao);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
