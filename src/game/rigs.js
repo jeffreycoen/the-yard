@@ -25,6 +25,7 @@ const RIGC = {
   hoist: { n: 'Hoist rope', top: 5.0, clear: 3.1, cleat: 1.1 },
   swing: { n: 'Tie rope', top: 6.0, reach: 4.6, ang: 1.25, out: 1.2, up: 0.4, cleat: 1.1 },
   load: {
+    engine: { n: 'Truck engine', kg: 560, hx: 0.55, hy: 0.42, hz: 0.36 }, // a six-cylinder diesel with its flywheel housing: 1.1 m long; the weight is my number in the range makers publish for such engines
     block: { n: 'Concrete block', kg: 920, hx: 0.4, hy: 0.3, hz: 0.4 }, // 0.8 x 0.6 x 0.8 m of concrete at 2,400 kg a cubic metre
     bricks: { n: 'Pallet of bricks', kg: 780, hx: 0.55, hy: 0.42, hz: 0.45 },
     drum: { n: 'Drum of concrete', kg: 480, hx: 0.29, hy: 0.44, hz: 0.29 },
@@ -126,8 +127,10 @@ function rigsPlace(g, ent, seed) {
     order[i] = order[j];
     order[j] = t;
   }
-  const kinds = rk.int(2) ? ['hoist', 'swing'] : ['swing', 'hoist'];
-  if (rk.int(2)) kinds.push(rk.int(2) ? 'hoist' : 'swing');
+  // (version 92) the swinging drum is not set out for now: every rig is a hung load, the first always an engine. The drum's code stays (kind 'swing').
+  const kinds = ['hoist', 'hoist'];
+  if (rk.int(2)) kinds.push('hoist');
+  let nth = 0;
   const made = [];
   const frame = (e, cx, cz, ux, uz, top) => {
     const q = yawQ(ux, uz);
@@ -173,7 +176,7 @@ function rigsPlace(g, ent, seed) {
         if (!ok(-FR.half, 0, 0.3) || !ok(FR.half, 0, 0.3)) continue;
         if (kind === 'hoist') {
           const H = RIGC.hoist,
-            lk = rk.int(2) ? 'bricks' : 'block',
+            lk = ['engine', rk.int(2) ? 'bricks' : 'block', 'engine'][nth],
             Ld = RIGC.load[lk];
           if (
             !ok(0, 0, 0.8) ||
@@ -198,6 +201,7 @@ function rigsPlace(g, ent, seed) {
           own(e.b, e);
           w.I[e.b * NI + IO.FL] |= FL.F_GHOST; // the cleat is a place, not an obstacle: a round reaches the rope on it
           e.tens = Math.round(Ld.kg * 9.81);
+          nth++;
           made.push([cx, cz]);
           done = true;
         } else {

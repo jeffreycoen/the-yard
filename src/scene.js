@@ -1796,6 +1796,18 @@
           part(0, 0.07, 0, hx * 0.94, hy - 0.07, hz * 0.94, 0, [0.56, 0.24, 0.16], MAT.GEAR);
           for (const k of [-0.5, 0, 0.5]) part(0, 0.07 + (hy - 0.07) * k, 0, hx * 0.95, 0.012, hz * 0.95, 0, [0.36, 0.15, 0.1], MAT.GEAR); // courses
           for (const k of [-0.55, 0.55]) part(hx * k, 0.02, 0, 0.025, hy + 0.012, hz + 0.012, 0, [0.1, 0.1, 0.11], MAT.METAL); // straps
+        } else if (e.lk === 'engine') {
+          const IRON = [0.2, 0.21, 0.23],
+            OIL = [0.1, 0.1, 0.11],
+            PAINT = [0.5, 0.16, 0.1];
+          part(0, -hy * 0.25, 0, hx * 0.82, hy * 0.6, hz * 0.8, 2, PAINT, MAT.METAL); // the block
+          part(0, hy * 0.5, 0, hx * 0.8, hy * 0.2, hz * 0.62, 2, IRON, MAT.METAL); // the head
+          part(0, hy * 0.82, 0, hx * 0.76, hy * 0.14, hz * 0.45, 2, PAINT, MAT.METAL); // the rocker cover
+          part(0, -hy * 0.9, 0, hx * 0.74, hy * 0.1, hz * 0.6, 2, OIL, MAT.METAL); // the sump
+          part(-hx * 0.9, -hy * 0.1, 0, hx * 0.1, hy * 0.85, hz, 3, IRON, MAT.METAL, Math.PI / 2); // the flywheel housing
+          part(hx * 0.9, -hy * 0.3, 0, hx * 0.06, hy * 0.5, hz * 0.6, 3, OIL, MAT.METAL, Math.PI / 2); // the front pulley
+          for (let i = 0; i < 6; i++) part(hx * (-0.62 + i * 0.25), hy * 0.45, hz * 0.78, 0.04, 0.05, hz * 0.2, 3, IRON, MAT.METAL); // the exhaust ports
+          part(0, hy * 0.2, -hz * 0.85, hx * 0.6, hy * 0.12, hz * 0.14, 3, OIL, MAT.METAL); // the inlet
         } else if (e.lk === 'drum') {
           part(0, 0, 0, hx, hy, hz, 3, [0.2, 0.32, 0.42], MAT.METAL);
           for (const k of [-0.4, 0.4]) part(0, hy * k, 0, hx * 1.04, 0.02, hz * 1.04, 3, [0.14, 0.22, 0.3], MAT.METAL);

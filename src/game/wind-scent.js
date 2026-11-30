@@ -40,7 +40,7 @@ function windSeed(seed) {
 }
 // SCENT (yard): Rook gives off scent, a puff every half second where he stands. Each puff rides the wind and spreads (still-air spreading plus eddies that grow
 // with the distance it has gone), and fades out after SCENT.life. What the zombie smells is the sum of the puffs at its head. All numbers are guesses.
-const SCENT = { every: 30, life: 40, s0: 0.3, D: 0.05, eddy: 0.15, thr: 0.05, far: 5 };
+const SCENT = { every: 30, life: 40, s0: 0.3, D: 0.05, eddy: 0.15, thr: 0.15, far: 5 }; // (version 92) thr 0.15, was 0.05: at 0.05 a 5 m/s wind carried his smell 15 m and more, so some of the twelve always had him; now about 6 m
 function scentStep(g) {
   const s = g.s,
     wd = windAt(g);
@@ -78,6 +78,7 @@ function scentAt(g, x, z) {
   }
   return c;
 } /* (1 + q/16)^-16 stands for e^-q: plain arithmetic, the same in every browser */
+const ZSEE = { cone: (120 * Math.PI) / 180, near: 1.2 }; // the same cone and near ring as his own sight (OSEE)
 function zSense(g, e, o) {
   // where the zombie goes: Rook if it sees him; else what it last heard; else up the wind while it smells him, toward the stronger side; else to where it last knew him; else casting across the wind
   const s = g.s,
@@ -89,7 +90,12 @@ function zSense(g, e, o) {
     oz = pz(g, o.b),
     d = Math.hypot(ox - x, oz - z),
     R = DEADS.see * STN_SEE[o.stance | 0];
-  if (d < R && (o.hidden < 0 || s.ents[o.hidden].t === 'box') && los(g, e, o)) {
+  // (version 91) its eyes face forward as his do: it sees him inside a cone of ZSEE.cone about the way its body faces, or within ZSEE.near of it whichever way it faces.
+  // Until now it saw all round itself, so there was no coming up behind one.
+  const zm = zOf(g, e),
+    yw = zm ? C.fm.atan2(zm.hull.R[6], zm.hull.R[8]) : 0,
+    inCone = d < ZSEE.near || !zm || (Math.sin(yw) * (ox - x) + Math.cos(yw) * (oz - z)) / (d || 1) > Math.cos(ZSEE.cone / 2);
+  if (d < R && inCone && (o.hidden < 0 || s.ents[o.hidden].t === 'box') && los(g, e, o)) {
     e.know = [ox, oz];
     e.knowBy = 'sight';
     e.smelt = 0;
