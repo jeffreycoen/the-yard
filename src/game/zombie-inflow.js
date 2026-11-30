@@ -92,7 +92,24 @@ function zinArrive(g, k) {
     mechSync(g, m);
     if (!zwIdle(g, e, m)) zFreeze(g, e, true);
   } /* straight into the walk's standing stance: its body posed, not settled by the solver, so a horde arrives without a pause in the game */
+  zinPockets(g, k, made, kind);
   Z_inN(s, n, kind);
+}
+// (version 113) WHAT THE ONES FROM OUTSIDE CARRY (Jeff: "zombies that wander in can carry different items"). Each was someone in life, drawn from ZINL (the
+// yard's own kinds plus a driver and a scavenger, who come only from outside); its pockets are filled from that kind's table in craft.js, searched once it is
+// dead like any other. In a crowd most were nobody you can tell, carrying a rag at most (ZINP: the share that carry anything), so a horde does not flood him.
+// Every draw is from its own stream made from the seed and the arrival, never the game's. All numbers are my choices.
+const ZINL = ['medic', 'guard', 'worker', 'cook', 'hunter', 'driver', 'driver', 'scav', 'scav'],
+  ZINP = { trickle: 0.85, group: 0.5, horde: 0.25 };
+function zinPockets(g, k, made, kind) {
+  const s = g.s;
+  made.forEach((e, i) => {
+    const rk = new RNG(((s.seed | 0) ^ Math.imul(k * 64 + i + 1, 0x85ebca6b) ^ 0x5ca1ab1e) >>> 0);
+    e.life = rk.f() < ZINP[kind] ? ZINL[rk.int(ZINL.length)] : 'nobody';
+    e.items = [];
+    e.hid = [];
+    lootFill(e, 'z_' + e.life, rk);
+  });
 }
 function Z_inN(s, n, kind) {
   s.zin.n += n;

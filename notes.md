@@ -1078,3 +1078,13 @@ Asked through the coordinator after the version 108 report said none could be fo
 - Seeds 1 to 20: 0 to 21 rounds in a yard, 5.8 on average; 6 of the 20 yards have none. The dead that wander in later carry nothing (that is the wandering code's, unchanged).
 - The 15 m test shot of version 108 that missed (seed 7, phone): the reticle was set on the zombie's middle, but with no tag the shot goes to the top of whatever is under the reticle (aimSpot in attack.js casts down from 6 m). That was the crown of its head, so the line from his muzzle (1.37 m up, 14 m off) rose 0.027 rad and passed over the head; the round was at 2.0 m when it was past it. The aim and the round both did what the code says. Tagging the zombie aims at its middle instead. Not changed: how the reticle picks its height is aiming, not this rifle.
 - Also seen in that test: ATTACK held fires every 0.7 s until let go, as designed; the test held it too long and spent 9 rounds.
+
+## Version 113: the dead that wander in carry things
+
+Jeff, 23:15 UTC 2026-11-30: "zombies that wander in can carry different items. that's something i want". Every kind, count and share below is my choice.
+
+- Each one that comes in from outside was someone in life: a medic, guard, yard hand, cook or hunter (the yard's own kinds), or a driver or a scavenger (only from outside; drivers and scavengers twice as likely as the others). Its pockets fill from that kind's table, and it is searched once dead like the dead placed at the start; the search card says what it was.
+- Driver: a fuel can with 1 to 2 litres, cord, pliers, tape, a flare, food (1 to 3 of these). Scavenger: .300 rounds (2 to 5), .45 rounds, clotting spray, medicine, rags, tape, scrap, food (2 to 3).
+- So a horde does not flood him, in a crowd most were nobody you can tell and carry a rag at most. The share carrying anything: alone or in twos 85%, a group of 4 to 6 50%, a horde 25%.
+- Measured over 40 seeds x 5 arrivals each: one arriving alone carries on average 0.57 .300 rounds, 0.14 litres of petrol, 0.12 clotting sprays, 0.1 medicine; a horde of 14 together about 2.8 .300 rounds, 0.6 litres of petrol, 0.5 sprays, 0.4 medicine.
+- Their draws come from their own stream made from the seed and the arrival, never the game's, so replays hold. Code: zinPockets in zombie-inflow.js; tables z_driver and z_scav in craft.js.
