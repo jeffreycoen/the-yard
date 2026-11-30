@@ -1254,8 +1254,10 @@
           AB[b * 6 + 2] > AB[a * 6 + 5]
         )
           continue;
-        const ga = I[a * NI + GR];
-        if (ga !== 0 && ga === I[b * NI + GR]) continue;
+        const ga = I[a * NI + GR],
+          gb = I[b * NI + GR];
+        if (ga !== 0 && ga === gb) continue;
+        if (ga >= 851 && gb >= 851 && ga < 900 && gb < 900 && (ga === 851 || gb === 851)) continue; // (the yard, version 94) groups 852 to 899 meet each other but not group 851, the zombies' parts: what is in them meets the zombies in the zombies' own world only
         if (
           (I[a * NI + I7] !== 0 && I[a * NI + I7] === I[b * NI + GR]) ||
           (I[b * NI + I7] !== 0 && I[b * NI + I7] === ga)

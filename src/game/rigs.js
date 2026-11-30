@@ -31,6 +31,25 @@ const RIGC = {
     drum: { n: 'Drum of concrete', kg: 480, hx: 0.29, hy: 0.44, hz: 0.29 },
   },
   cut: { knife: 1.5, hatchet: 0.6, noise: 3 }, // seconds to cut a loaded rope through at Hand weapons 50
+  // what a part bears before it is crushed, newtons: my numbers, from memory of published tests on people (skull and chest about 3 to 5 kN, pelvis about 8 kN, the long
+  // bones a few kN across the shaft); give: how far the load sinks into a part that gives way, as a share of its thickness (my guess)
+  crush: {
+    N: {
+      head: 5000,
+      chest: 3300,
+      pelvis: 8000,
+      thigh: 4500,
+      shank: 3500,
+      foot: 2500,
+      uarm: 2500,
+      farm: 1500,
+      hand: 1000,
+    },
+    give: 0.4,
+    down: 0.7,
+    steps: 4,
+    rest: 60,
+  },
   near: 0.03,
   aim: 0.6,
   quiet: 3.5,
@@ -70,6 +89,11 @@ function rigRope(g, e) {
     hy = F[o + O.HY],
     P = e.P,
     C = e.C;
+  if (e.k === 'logs')
+    return [
+      [C[0], C[1], C[2], P[0], P[1], P[2]],
+      [P[0], P[1], P[2], F[o + O.PX], F[o + O.PY], F[o + O.PZ]],
+    ]; // from the stake's head down to its foot, and along the slope under the logs to the chock
   if (e.k === 'hoist') {
     const tx = F[o + O.PX] + F[r + 1] * hy,
       ty = F[o + O.PY] + F[r + 4] * hy,
@@ -115,6 +139,7 @@ function rigsPlace(g, ent, seed) {
     Math.abs(x) < R - 0.8 - r &&
     Math.abs(z) < R - 0.8 - r &&
     !M.nav[cellOf(x, z)] &&
+    !hillIn(M, x, z, r + 0.5) &&
     !occ.some((o) => x + r > o[0] && x - r < o[2] && z + r > o[1] && z - r < o[3]) &&
     !Z.some((q, i) => i !== zi && Math.hypot(q[0] - x, q[1] - z) < r + 0.6);
   const quiet = (x, z, zi) => !Z.some((q, i) => i !== zi && Math.hypot(q[0] - x, q[1] - z) < RIGC.quiet); // where he stands to cut: none of the other dead close by
@@ -270,7 +295,7 @@ function rigLoose(g, e, how) {
   e.how = how;
   e.at = g.s.steps | 0;
   w.cutJoint(e.j);
-  w.wake(e.load);
+  for (const b of rigBods(e)) w.wake(b);
   noise(g, e.C[0], e.C[2], 6, 'impact');
 }
 // the rope where it is made fast, as something to lay the sights on: the cleat's body, when the aim's point on the ground is within RIGC.aim of it
@@ -312,7 +337,7 @@ function rigCutSecs(g, e) {
 function rigUse(g, e) {
   const o = op(g),
     bl = rigBlade(g.s),
-    Ld = RIGC.load[e.lk],
+    Ld = e.kg ? { n: RIGC.load[e.lk].n, kg: e.kg } : RIGC.load[e.lk],
     prone = o.stance === STANCE.PRONE;
   return {
     eid: e.id,
@@ -401,11 +426,16 @@ function rigStep(g) {
       }
     }
     if (e.st === ST.DOWN) {
-      const o = e.load * S;
-      e.v0 =
-        I[e.load * NI + IO.FL] & FL.F_SLEEP
-          ? null
-          : [F[o + O.VX], F[o + O.VY], F[o + O.VZ], F[o + O.WX], F[o + O.WY], F[o + O.WZ]];
+      // how each of its moving bodies goes into this step (none noted once all are asleep)
+      let any = false;
+      const V = {};
+      for (const b of rigBods(e)) {
+        if (I[b * NI + IO.FL] & FL.F_SLEEP) continue;
+        const o = b * S;
+        V[b] = [F[o + O.VX], F[o + O.VY], F[o + O.VZ], F[o + O.WX], F[o + O.WY], F[o + O.WZ]];
+        any = true;
+      }
+      e.V = any ? V : null;
     }
   }
 }
@@ -469,7 +499,7 @@ function rigRounds(g) {
         if (sh > e.cutS) e.cutS = sh;
         const left = RIGC.rope.hold * (1 - e.cutS);
         w.JF[e.j * C.JS + 6] = left;
-        w.wake(e.load);
+        for (const b of rigBods(e)) w.wake(b);
         if (left < rigTension(g, e)) {
           rigLoose(g, e, 'shot');
           radio(g, 'MOTH', 'The ' + RND[p.wid].n + ' cut the rope through. ' + RIGC.load[e.lk].n + ' away.');
@@ -499,8 +529,10 @@ function rigTouch(g, zw, dt) {
   const w = g.w,
     F = w.F,
     L = rigList(g);
-  let live = null;
-  for (const e of L) if (e.st === ST.DOWN && e.v0) (live || (live = [])).push(e);
+  let live = null,
+    undo = null,
+    pressed = null;
+  for (const e of L) if (e.st === ST.DOWN && e.V) (live || (live = [])).push(e);
   if (!live) return;
   const N = (g._rigS = (g._rigS | 0) + 1);
   for (const c of zw.contacts) {
@@ -508,11 +540,28 @@ function rigTouch(g, zw, dt) {
       pr = lk === c.a ? c.b : c.a;
     if (!lk || !pr || pr.ext == null || !(c.pn > 0)) continue;
     const e = s.ents[w.I[pr.ext * NI + IO.OW]];
-    if (!e || e.t !== 'rig' || pr.ext !== e.load || !e.v0) continue;
+    if (!e || e.t !== 'rig' || !e.V || !e.V[pr.ext]) continue;
     const ze = s.ents[lk._zm.eid];
     if (!ze) continue;
-    const v0 = e.v0,
-      o = e.load * S,
+    if (c.fz) {
+      // (version 94) the part was held by rule in this solve (one standing unaware, or in the scripted walk): it met the load as a fixed thing. That touch has already
+      // handed its body to the solver (zTouch, zwTouch); what the solve did to the load against a fixed part is undone, and the two meet for real from the next step.
+      (undo || (undo = new Set())).add(pr.ext);
+      continue;
+    }
+    if (Math.abs(c.n.y) > RIGC.crush.down) {
+      // pressed from above against the ground: the push on the part this step, newtons (all its contacts added up below)
+      if (lk._cN !== N) {
+        lk._cN = N;
+        lk._cNow = 0;
+        (pressed || (pressed = [])).push(lk);
+      }
+      lk._cNow += (c.pn * MS3 * MRS) / dt;
+      lk._cAt = [c.p.x * MS, c.p.y * MS, c.p.z * MS];
+      lk._cR = e.id;
+    }
+    const v0 = e.V[pr.ext],
+      o = pr.ext * S,
       x = c.p.x * MS,
       y = c.p.y * MS,
       z = c.p.z * MS,
@@ -543,6 +592,43 @@ function rigTouch(g, zw, dt) {
       lk._rgP = [x, y, z, c.n.x * sg, c.n.y * sg, c.n.z * sg];
     }
   }
+  // CRUSHED UNDER A LOAD (version 94). A part with a load resting on it loses nothing by the count above, because the two are not closing. What the solver
+  // gives is the push on the part. Where that push has stayed above what the part can bear for RIGC.crush.steps steps running (so the spike of a blow is not
+  // counted twice), the part gives way: the load sinks RIGC.crush.give of the part's thickness into it, and the work done is that distance times the push. It is
+  // handed over as part of the same blow. The push counted is never more than the load's own weight, so the work is the load's weight sinking that far. Pressed harder later in the same press, it gives the difference; a new press starts after RIGC.crush.rest steps free.
+  if (pressed)
+    for (const lk of pressed) {
+      const CR = RIGC.crush,
+        tol = CR.N[lk.seg];
+      if (!tol) continue;
+      if (lk._cL !== N - 1) lk._cH = [];
+      lk._cL = N;
+      const H = lk._cH;
+      H.push(lk._cNow);
+      if (H.length > CR.steps) H.shift();
+      if (H.length < CR.steps) continue;
+      const er = s.ents[lk._cR],
+        Fs = Math.min(Math.min.apply(null, H), 9.81 * (er ? er.logKg || RIGC.load[er.lk].kg : 0)); // no more than the weight of the one thing lying on it: what a blow adds on top is counted as the blow
+      if (lk._cT == null || N - lk._cT > CR.rest) lk._cPaid = 0;
+      if (Fs <= tol) continue;
+      lk._cT = N;
+      if (Fs <= lk._cPaid) continue;
+      const o2 = lk.si * S,
+        thick = 2 * Math.min(F[o2 + O.HX], F[o2 + O.HY], F[o2 + O.HZ]),
+        E = CR.give * thick * (Fs - lk._cPaid);
+      lk._cPaid = Fs;
+      if (!lk._rgE) {
+        lk._rgE = 0;
+        lk._rgB = N;
+        lk._rgV = 0;
+        (g._rigP || (g._rigP = [])).push(lk);
+      }
+      lk._rgE += E;
+      lk._rgS = N;
+      lk._rgR = lk._cR;
+      lk._rgC = (lk._rgC || 0) + E;
+      if (!(lk._rgV > 0)) lk._rgP = [lk._cAt[0], lk._cAt[1], lk._cAt[2], 0, -1, 0];
+    }
   // one meeting of load and part is one blow: handed over when the part has gone a step with nothing more lost in it, or after RIGC.span steps of being pressed
   const P = g._rigP;
   if (P)
@@ -556,6 +642,8 @@ function rigTouch(g, zw, dt) {
         q = lk._rgP,
         v = Math.max(lk._rgV, 0.6);
       lk._rgE = 0;
+      if (lk._rgC && e) e.crushJ = Math.round((e.crushJ || 0) + lk._rgC);
+      lk._rgC = 0;
       if (Ej < RIGC.minJ || !e || !ze) continue;
       const cr = zCr(lk._zm),
         n0 = (cr.wounds || []).length,
@@ -583,34 +671,46 @@ function rigTouch(g, zw, dt) {
     }
   // note, for the next step, how the load and the parts near it are moving now
   const first = zw.mechs[0] && zw.mechs[0].frozen;
-  for (const e of live) {
-    const p = MPROX && MPROX.get(e.load),
-      o = e.load * S;
-    if (p && p.dyn) {
-      e.v0 = [p.v.x * MRS, p.v.y * MRS, p.v.z * MRS, p.w.x / MRS, p.w.y / MRS, p.w.z / MRS];
-      if (first) {
-        // the first zombie is held by rule, so the usual hand-back of what was touched did not run this step: the load takes its new velocity here
-        F[o + O.VX] = e.v0[0];
-        F[o + O.VY] = e.v0[1];
-        F[o + O.VZ] = e.v0[2];
-        F[o + O.WX] = e.v0[3];
-        F[o + O.WY] = e.v0[4];
-        F[o + O.WZ] = e.v0[5];
-        w.wake(e.load);
+  for (const e of live)
+    for (const bk in e.V) {
+      const lb = +bk,
+        p = MPROX && MPROX.get(lb),
+        o = lb * S;
+      if (undo && undo.has(lb)) {
+        const v0 = e.V[lb];
+        F[o + O.VX] = v0[0];
+        F[o + O.VY] = v0[1];
+        F[o + O.VZ] = v0[2];
+        F[o + O.WX] = v0[3];
+        F[o + O.WY] = v0[4];
+        F[o + O.WZ] = v0[5];
+        w.wake(lb);
+      } else if (p && p.dyn) {
+        const v0 = (e.V[lb] = [p.v.x * MRS, p.v.y * MRS, p.v.z * MRS, p.w.x / MRS, p.w.y / MRS, p.w.z / MRS]);
+        if (first) {
+          // the first zombie is held by rule, so the usual hand-back of what was touched did not run this step: the load takes its new velocity here
+          F[o + O.VX] = v0[0];
+          F[o + O.VY] = v0[1];
+          F[o + O.VZ] = v0[2];
+          F[o + O.WX] = v0[3];
+          F[o + O.WY] = v0[4];
+          F[o + O.WZ] = v0[5];
+          w.wake(lb);
+        }
+      }
+      const lx = F[o + O.PX] / MS,
+        lz = F[o + O.PZ] / MS,
+        near = 3.5 / MS;
+      for (const m of zw.mechs) {
+        if (Math.abs(m.hull.pos.x - lx) > near || Math.abs(m.hull.pos.z - lz) > near) continue;
+        for (const b of m.links) {
+          if (b._rvS === N) continue;
+          const q = b._rv || (b._rv = [0, 0, 0]);
+          q[0] = b.v.x;
+          q[1] = b.v.y;
+          q[2] = b.v.z;
+          b._rvS = N;
+        }
       }
     }
-    const lx = F[o + O.PX] / MS,
-      lz = F[o + O.PZ] / MS,
-      near = 3.5 / MS;
-    for (const m of zw.mechs) {
-      if (Math.abs(m.hull.pos.x - lx) > near || Math.abs(m.hull.pos.z - lz) > near) continue;
-      for (const b of m.links) {
-        const q = b._rv || (b._rv = [0, 0, 0]);
-        q[0] = b.v.x;
-        q[1] = b.v.y;
-        q[2] = b.v.z;
-        b._rvS = N;
-      }
-    }
-  }
 }

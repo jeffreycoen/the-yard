@@ -96,7 +96,7 @@ function tick(g) {
           k: 'hit',
           p: [EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5]],
           d: [F[pb + O.VX], F[pb + O.VY], F[pb + O.VZ]],
-          ground: I[ob * NI + IO.KD] === K.GROUND,
+          ground: isGnd(I[ob * NI + IO.KD]),
           metal: !!(ot && (ot.t === 'car' || ot.t === 'cont' || ot.t === 'locker')),
         });
       }
@@ -149,7 +149,7 @@ function tick(g) {
       mechStruck(g, a, imp, EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5], b);
     else if (kb >= K.MECH && kb <= K.MFOOT && ka !== K.SHELL)
       mechStruck(g, b, imp, EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5], a);
-    if ((ka === K.GROUND && r.movers.indexOf(b) >= 0) || (kb === K.GROUND && r.movers.indexOf(a) >= 0)) continue; // footfalls are covered by the step noise rule
+    if ((isGnd(ka) && r.movers.indexOf(b) >= 0) || (isGnd(kb) && r.movers.indexOf(a) >= 0)) continue; // footfalls are covered by the step noise rule
     if (ka === K.DECOY || kb === K.DECOY) mult = 8 * (1 + s.up.decoy);
     if (ka === K.DART || kb === K.DART) mult = 0.6;
     {
@@ -161,7 +161,7 @@ function tick(g) {
     if (r.kind === 'enemy' && r.verb === -1) continue; // what the station's own people bump into on their rounds alarms nobody
     if (rr > 2 && !(r.hush >= 0 && (I[a * NI + IO.OW] === r.hush || I[b * NI + IO.OW] === r.hush)))
       noise(g, EV[k * 6 + 3], EV[k * 6 + 5], Math.min(rr, 30), 'impact'); // a guard taken from behind is let down without a sound
-    if (r.firstHit < 0 && (a === r.actor || b === r.actor) && ka !== K.GROUND && kb !== K.GROUND)
+    if (r.firstHit < 0 && (a === r.actor || b === r.actor) && !isGnd(ka) && !isGnd(kb))
       r.firstHit = a === r.actor ? b : a;
   }
   for (let b = 0; b < w.n; b++) {
@@ -177,7 +177,7 @@ function tick(g) {
       const mover = r.movers.indexOf(b) >= 0;
       const hurts = mover
         ? sk === K.DART || sk === K.SHOT || sk === K.ESHOT || sk === K.CONT || sk === K.HAULER
-        : sk !== K.GROUND || imp > 40;
+        : !isGnd(sk) || imp > 40;
       if (hurts) hitEntity(g, b, imp, src, src >= 0 ? kindName(sk) : 'impact');
     }
     // bites: the dead touching the living
@@ -288,7 +288,8 @@ function tick(g) {
       removeFromOrder(w, e.b);
     } // a fragment that strikes the ground or a wall stays in it
     else if (e.t === 'proj' && e.st === ST.OK && e.wid && !s.old) {
-      if (++e.life > 150) {
+      if (++e.life > 150 || (e.wid === 'frag' && F[e.b * S + O.PY] < -0.3)) {
+        /* (version 92) a fragment that has gone down through the ground is gone: they were still falling, 11 m under the yard, seconds after a burst */
         if (s.zw && RND[e.wid] && !e.zdone && e.wid !== 'frag' && e.by === op(g).id)
           radio(g, 'MOTH', 'Missed: the ' + RND[e.wid].n + ' never touched it.');
         e.st = ST.GONE;

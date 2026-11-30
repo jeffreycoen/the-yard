@@ -233,12 +233,24 @@ function zDeadRest(g, e, m) {
   for (const b of m.links)
     v2 = Math.max(v2, b.v.x * b.v.x + b.v.y * b.v.y + b.v.z * b.v.z, b.w.x * b.w.x + b.w.y * b.w.y + b.w.z * b.w.z);
   e.deadStill = v2 / 4 < ZDR.v * ZDR.v ? (e.deadStill | 0) + 1 : 0;
-  if (e.deadStill >= ZDR.n || (e.deadT >= ZDR.late && v2 / 4 < ZDR.lateV * ZDR.lateV)) zFreeze(g, e, true);
+  let vt = 0;
+  for (const b of m.links)
+    if (b === m.hull || b.nm === 'pelvis' || b.nm === 'chest' || b.nm === 'head')
+      vt = Math.max(vt, b.v.x * b.v.x + b.v.y * b.v.y + b.v.z * b.v.z, b.w.x * b.w.x + b.w.y * b.w.y + b.w.z * b.w.z);
+  /* (version 92) a body with limbs torn off never came to rest: a loose foot caught between the ground and the body's other leg, or a loose shank, kept being
+     squeezed out and thrown about by the contact solver, faster and faster (a shank turning at 29 rad/s 5 s after death). That is the solver's fault, not anything
+     real. So once ZDR.late steps have passed the trunk alone is asked (pelvis, chest, head), and at ZDR.max steps it is held unless the trunk is still being thrown. */
+  if (
+    e.deadStill >= ZDR.n ||
+    (e.deadT >= ZDR.late && (v2 / 4 < ZDR.lateV * ZDR.lateV || vt / 4 < ZDR.v * ZDR.v)) ||
+    (e.deadT >= ZDR.max && vt / 4 < ZDR.maxV * ZDR.maxV)
+  )
+    zFreeze(g, e, true);
 }
 /* (version 86) at rest sooner. Measured in play, a body fell in about a second and a half and then crept for seconds more, a thigh or a forearm turning at 0.2 rad/s
    against its dead joints, so most bodies ran the whole five seconds, and again for five each time a passing foot brushed one. Now: every part under ZDR.v (m/s, or
    rad/s) for ZDR.n steps, or under ZDR.lateV once ZDR.late steps have passed. The four numbers are mine. */
-const ZDR = { v: 0.4, n: 20, late: 150, lateV: 0.8 };
+const ZDR = { v: 0.4, n: 20, late: 150, lateV: 0.8, max: 300, maxV: 2 };
 function zStirs(m) {
   const v = m.hull.v;
   return (v.x * v.x + v.y * v.y + v.z * v.z) / 4 > 0.04;

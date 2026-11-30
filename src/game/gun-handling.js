@@ -296,14 +296,30 @@ function stickStep(g) {
     st = s.stick,
     vm = STICK.v[o.stance | 0],
     rr = st ? Math.hypot(st[0], st[1]) : 0;
-  const tx = st ? st[0] * rr * vm : 0,
-    tz = st ? st[1] * rr * vm : 0,
-    vx = F[b + O.VX],
-    vz = F[b + O.VZ],
-    a = Math.min(
-      tx * vx + tz * vz >= 0 && tx * tx + tz * tz >= vx * vx + vz * vz ? STICK.acc : STICK.brake,
-      Math.sqrt((0.8 + s.up.grip) * 0.8) * C.GRAV,
-    );
+  const sl = hillSlope(g, o); // (version 94) the slope under his feet, where he stands on the hill (hills.js); null on level ground
+  let tx = st ? st[0] * rr * vm : 0,
+    tz = st ? st[1] * rr * vm : 0;
+  const vx = F[b + O.VX],
+    vz = F[b + O.VZ];
+  let a = Math.min(
+    tx * vx + tz * vz >= 0 && tx * tx + tz * tz >= vx * vx + vz * vz ? STICK.acc : STICK.brake,
+    Math.sqrt((0.8 + s.up.grip) * 0.8) * C.GRAV,
+  );
+  if (sl) {
+    // going uphill he is slower by the climb (my number: half speed where the ground rises one in 2.5 the way he is going); his feet hold him against the pull down
+    // the slope, as they do when he stands, and what grip is left over is all he has to speed up or pull up with
+    const rise = Math.max(0, (tx * sl.gx + tz * sl.gz) / (Math.hypot(tx, tz) || 1)),
+      k = 1 / (1 + 2.5 * rise),
+      grip = Math.sqrt((0.8 + s.up.grip) * 0.8) * C.GRAV * sl.cos,
+      pull = C.GRAV * sl.sin,
+      hold = Math.min(pull, grip);
+    tx *= k;
+    tz *= k;
+    a = Math.min(a, Math.max(0, grip - pull));
+    F[b + O.VX] -= sl.tx * hold * DT;
+    F[b + O.VY] -= sl.ty * hold * DT;
+    F[b + O.VZ] -= sl.tz * hold * DT;
+  }
   let dx = tx - vx,
     dz = tz - vz;
   const dv = Math.hypot(dx, dz),
@@ -315,7 +331,7 @@ function stickStep(g) {
   const nx = vx + dx,
     nz = vz + dz,
     sp = Math.hypot(nx, nz);
-  w.setVel(o.b, nx, F[b + O.VY], nz);
+  w.setVel(o.b, nx + (F[b + O.VX] - vx), F[b + O.VY], nz + (F[b + O.VZ] - vz));
   w.wakeIsland(o.b);
   if (sp > 0.3 && !s.aimd && s.faceH) {
     const l = Math.hypot(s.faceH[0], s.faceH[1]) || 1;

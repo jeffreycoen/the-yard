@@ -45,7 +45,9 @@ const K = {
   SHELL: 31,
   CACHE: 32,
   GUN: 33,
+  HILL: 34, // (version 94) the earth of a mound: ground that stands above the yard's floor and stops sight and rounds
 };
+const isGnd = (kd) => kd === K.GROUND || kd === K.HILL;
 // ---- entity states ----
 const ST = {
   CALM: 0,

@@ -5043,10 +5043,34 @@
       field: { hw: halfW || 1e9, hh: halfH || 1e9 },
     };
   }
+  // THE HILL (the yard, version 94). A mound with flat faces, given by a few numbers: its top edge at (x, z), the way downhill (ux, uz), its height H, and the
+  // lengths of its back slope, its flat top, its long front slope and its side slopes, with the half-width of the level strip across it. The ground's height is
+  // the same in both worlds because both read it here: the main world's earth is boxes whose top faces are these same planes (game/hills.js). The height is taken
+  // metre square by metre square: within a square it is the flat plane that touches the mound at the square's middle. On the faces that is the face itself; on
+  // the four corner pieces, where two slopes meet, it leaves steps of a few centimetres between squares.
+  function hillAt(h, x, z) {
+    const dx = x - h.x,
+      dz = z - h.z,
+      u = dx * h.ux + dz * h.uz,
+      v = dz * h.ux - dx * h.uz;
+    if (u <= -h.top - h.back || u >= h.run || v <= -h.half - h.side || v >= h.half + h.side) return 0;
+    const cu = Math.floor(u) + 0.5,
+      cv = Math.floor(v) + 0.5,
+      a = cu < -h.top ? (h.H * (cu + h.top + h.back)) / h.back : cu < 0 ? h.H : h.H * (1 - cu / h.run),
+      da = cu < -h.top ? h.H / h.back : cu < 0 ? 0 : -h.H / h.run,
+      av = Math.abs(cv),
+      t = av < h.half ? 1 : 1 - (av - h.half) / h.side,
+      dt = av < h.half ? 0 : (cv > 0 ? -1 : 1) / h.side,
+      y = a * t + da * t * (u - cu) + a * dt * (v - cv);
+    return y > 0 ? y : 0;
+  }
   function bindField(world) {
     // functions are not part of the saved state; put them back after a copy
     const f = world.field;
-    f.heightAt = (x, z) => (x > -f.hw && x < f.hw && z > -f.hh && z < f.hh ? 0 : -50);
+    // (the yard, version 94) f.hill: a mound of earth on the flat ground, as plain numbers (see hillAt); k: metres to one of this world's units
+    f.heightAt = f.hill
+      ? (x, z) => (x > -f.hw && x < f.hw && z > -f.hh && z < f.hh ? hillAt(f.hill, x * f.hill.k, z * f.hill.k) / f.hill.k : -50)
+      : (x, z) => (x > -f.hw && x < f.hw && z > -f.hh && z < f.hh ? 0 : -50);
     f.normalAt = (x, z, n) => {
       n.x = 0;
       n.y = 1;
@@ -5396,6 +5420,7 @@
     addHinge,
     makeWorld,
     bindField,
+    hillAt,
     strip,
     stepWorld,
     buildMech,

@@ -338,7 +338,7 @@ function yardExtras(g, ent, seed) {
     for (let k = 0; k < 400; k++) {
       const x = Math.round(rk.range(-R + 1.2, R - 1.2) * 100) / 100,
         z = Math.round(rk.range(-R + 1.2, R - 1.2) * 100) / 100;
-      if (M.nav[cellOf(x, z)]) continue;
+      if (M.nav[cellOf(x, z)] || hillIn(M, x, z, Math.max(hx, hz) + 0.5)) continue;
       if (occ.some((o) => x + hx + gap > o[0] && x - hx - gap < o[2] && z + hz + gap > o[1] && z - hz - gap < o[3]))
         continue;
       occ.push([x - hx, z - hz, x + hx, z + hz]);
