@@ -157,7 +157,7 @@ function openBox(g) {
     o = op(g);
   if (s.open == null || s.over || s.res || s.phase !== 'player' || !o || !alive(o)) return null;
   const c = s.ents[s.open];
-  if (!c || (c.t === 'car' ? sideDist(g, o, c) > 1.4 : Math.hypot(px(g, c.b) - px(g, o.b), pz(g, c.b) - pz(g, o.b)) > 2.2)) return null;
+  if (!c || (c.t === 'car' || c.t === 'jeep' ? sideDist(g, o, c) > 1.4 || g.s.drive : Math.hypot(px(g, c.b) - px(g, o.b), pz(g, c.b) - pz(g, o.b)) > 2.2)) return null;
   return c;
 }
 function applyTake(g, i) {

@@ -1826,6 +1826,53 @@
       }
       return;
     }
+    if (e && e.t === 'jeep') {
+      // (version 103) coldsnap's jeep: the hull, hood, windscreen and seat as coldsnap builds them, olive drab; the wheels as tyres on their axles
+      const OD = [0.29, 0.365, 0.227],
+        ODK = [0.2, 0.25, 0.16],
+        TYRE = [0.07, 0.07, 0.08],
+        SEAT = [0.165, 0.184, 0.153];
+      if (b === e.b) {
+        part(0, 0, 0, hx, hy, hz, 2, OD, MAT.PAINT); // the hull
+        part(0, hy - 0.02, 0.15, hx * 0.92, 0.03, hz * 0.55, 0, ODK, MAT.PAINT); // the well he sits in
+        part(0, hy + 0.12, 1.0, 0.8, 0.125, 0.5, 2, OD, MAT.PAINT); // the hood
+        part(0, hy + 0.05, -0.5, 0.7, 0.2, 0.55, 2, SEAT, MAT.GEAR); // the seats
+        for (const sx of [-1, 1]) {
+          part(
+            sx * 0.45,
+            hy + 0.12,
+            hz + 0.01,
+            0.08,
+            0.025,
+            0.08,
+            3,
+            [1, 0.95, 0.75],
+            e.on ? MAT.EMIS : MAT.METAL,
+            Math.PI / 2,
+          ); // a headlamp
+          part(sx * (hx + 0.02), 0, 1.03, 0.04, 0.1, 0.42, 2, ODK, MAT.PAINT); // a wheel arch
+          part(sx * (hx + 0.02), 0, -1.03, 0.04, 0.1, 0.42, 2, ODK, MAT.PAINT);
+        }
+        for (let i = -4; i <= 4; i++) part(i * 0.08, hy - 0.02, hz + 0.012, 0.025, 0.14, 0.01, 0, ODK, MAT.METAL); // the grille's slots
+        part(0.36, hy + 0.32, 0.12, 0.17, 0.015, 0.17, 3, [0.08, 0.08, 0.09], MAT.GEAR, -1.1); // the steering wheel
+        part(0, -hy + 0.04, -hz - 0.03, hx * 0.5, 0.04, 0.04, 0, [0.25, 0.25, 0.27], MAT.METAL); // the rear bumper
+        part(-hx * 0.55, 0.05, -hz - 0.05, 0.2, 0.24, 0.06, 2, ODK, MAT.PAINT); // the spare can on the back
+        part(hx * 0.55, 0.05, -hz - 0.09, 0.32, 0.08, 0.32, 4, TYRE, MAT.GEAR, Math.PI / 2); // the spare wheel on the back
+        return;
+      }
+      if (b === e.scr) {
+        part(0, 0, 0, hx, hy, 0.02, 0, [0.28, 0.34, 0.4], MAT.METAL, -0.15); // the glass
+        part(0, hy, 0, hx, 0.025, 0.03, 0, ODK, MAT.PAINT, -0.15); // its frame
+        for (const sx of [-1, 1]) part(sx * hx, 0, 0, 0.025, hy, 0.03, 0, ODK, MAT.PAINT, -0.15);
+        return;
+      }
+      // a wheel: the ball's own z is its axle
+      part(0, 0, 0, hx, 0.1, hx, 4, TYRE, MAT.GEAR, Math.PI / 2);
+      for (const sz of [-1, 1])
+        part(0, 0, sz * 0.1, hx * 0.58, 0.012, hx * 0.58, 4, [0.27, 0.33, 0.21], MAT.METAL, Math.PI / 2);
+      part(hx * 0.35, 0, 0.115, 0.04, 0.04, 0.012, 0, [0.12, 0.12, 0.12], MAT.METAL); // a lug, so it is seen to turn
+      return;
+    }
     if (kind === K.CRATE && e && e.t === 'rig') {
       // a rig left in the yard (game/rigs.js): steel frame, what hangs from it, and the rope that holds it, drawn 4 cm thick where the real one is 14 mm
       const STEEL = [0.3, 0.33, 0.38],
@@ -2009,6 +2056,14 @@
             part(0, -hy * 0.45, hz * sz, hx, hy * 0.5, 0.05, 2, [0.42, 0.3, 0.17], MAT.GEAR);
           for (const sx of [-0.8, -0.4, 0, 0.4, 0.8])
             part(hx * sx, hy * 0.55, 0, 0.07, hy * 0.42, hz, 2, WOOD, MAT.GEAR);
+        } else if (ce.look === 'jerry') {
+          // (version 103) a 20 litre jerry can, red, its three handles on top and the cross pressed into its sides
+          const RED = [0.55, 0.12, 0.08];
+          part(0, 0, 0, hx, hy, hz, 2, RED, MAT.METAL);
+          for (const sx of [-0.55, 0, 0.55]) part(hx * sx, hy + 0.03, 0, 0.025, 0.03, hz * 0.5, 2, RED, MAT.METAL);
+          part(hx * 0.7, hy + 0.035, 0, 0.03, 0.035, 0.03, 3, [0.2, 0.2, 0.2], MAT.METAL); // the spout
+          for (const sz of [-1, 1])
+            part(0, 0, sz * (hz + 0.004), hx * 0.7, 0.012, 0.004, 0, [0.4, 0.08, 0.05], MAT.METAL);
         } else if (ce.look === 'drum') {
           part(0, 0, 0, hx * 0.82, hy, hz, 2, [0.16, 0.3, 0.5], MAT.METAL);
           part(0, 0, 0, hx, hy, hz * 0.82, 2, [0.16, 0.3, 0.5], MAT.METAL);

@@ -187,7 +187,7 @@ function itemInfo(it) {
             ? ' · drives nails and stakes (MAKE)'
             : it.t === 'pliers'
               ? ' · cuts and twists wire (MAKE)'
-            : ' · no use yet')
+              : ' · no use yet')
     );
   if (it.k === 'mat') return it.n + ' · for making things (MAKE) · weighs nothing';
   if (it.k === 'book') return (A.g.s.know.read[it.b] ? 'Read. ' : 'Not read. ') + Gm.BOOK[it.b].txt;
@@ -206,7 +206,15 @@ function rookSide(g, sel) {
     belt = [];
   C.forEach((it, i) => {
     if (it.k === 'wpn') cells.push([it, 'c' + i]);
-    else if (it.k === 'tool' || it.k === 'ammo' || it.k === 'thr' || it.k === 'mat' || it.k === 'book' || it.k === 'trap') belt.push([it, 'c' + i]);
+    else if (
+      it.k === 'tool' ||
+      it.k === 'ammo' ||
+      it.k === 'thr' ||
+      it.k === 'mat' ||
+      it.k === 'book' ||
+      it.k === 'trap'
+    )
+      belt.push([it, 'c' + i]);
     else for (let u = 0; u < it.n; u++) cells.push([Object.assign({}, it, { n: 1 }), 'c' + i]);
   });
   let h =
@@ -293,7 +301,7 @@ function invScreen(mode) {
   chainClear();
   let p = pickedOf(g, A.isel, c);
   if (!p) A.isel = null;
-  let h = '<div class="inv">' + (c || !s.know ? '' : kitTabs('kit'));
+  let h = '<div class="inv">' + ((c && c.t !== 'jeep') || !s.know ? '' : kitTabs('kit')); // (version 103) the jeep's trunk shows MAKE beside it
   if (c) {
     const L = Gm.boxItems(c);
     h +=
@@ -324,7 +332,14 @@ function invScreen(mode) {
       acts.push([
         'T',
         p.i,
-        p.it.k === 'wpn' || p.it.k === 'tool' || p.it.k === 'ammo' || p.it.k === 'thr' || p.it.k === 'mat' || p.it.k === 'book' || p.it.k === 'trap' || p.it.n === 1
+        p.it.k === 'wpn' ||
+        p.it.k === 'tool' ||
+        p.it.k === 'ammo' ||
+        p.it.k === 'thr' ||
+        p.it.k === 'mat' ||
+        p.it.k === 'book' ||
+        p.it.k === 'trap' ||
+        p.it.n === 1
           ? 'TAKE'
           : 'TAKE ONE',
       ]);
@@ -332,7 +347,14 @@ function invScreen(mode) {
       acts.push([
         'P',
         p.i,
-        p.it.k === 'thr' || (p.it.k !== 'wpn' && p.it.k !== 'tool' && p.it.k !== 'ammo' && p.it.k !== 'mat' && p.it.k !== 'book' && p.it.k !== 'trap' && p.it.n > 1)
+        p.it.k === 'thr' ||
+        (p.it.k !== 'wpn' &&
+          p.it.k !== 'tool' &&
+          p.it.k !== 'ammo' &&
+          p.it.k !== 'mat' &&
+          p.it.k !== 'book' &&
+          p.it.k !== 'trap' &&
+          p.it.n > 1)
           ? 'PUT ONE'
           : 'PUT',
       ]);
@@ -348,7 +370,12 @@ function invScreen(mode) {
       (c ? 'Tap a thing' : 'Inventory') +
       '</b><i>' +
       (c
-        ? 'Pick it, then Take or Put. Free while it is open.' + (c.hid && c.hid.length ? ' He has not been through all of it: close and search again.' : c.seen && c.hid ? ' Nothing more is hidden here.' : '')
+        ? 'Pick it, then Take or Put. Free while it is open.' +
+          (c.hid && c.hid.length
+            ? ' He has not been through all of it: close and search again.'
+            : c.seen && c.hid
+              ? ' Nothing more is hidden here.'
+              : '')
         : 'Tap a thing to see it. Pack slots past the third slow him.') +
       '</i></div></div>';
   h +=

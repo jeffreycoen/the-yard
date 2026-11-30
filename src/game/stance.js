@@ -31,6 +31,7 @@ function canStance(g, n) {
   const s = g.s,
     o = op(g);
   return !(
+    s.drive /* (version 103) seated in the jeep */ ||
     s.over ||
     s.pick ||
     s.phase !== 'player' ||

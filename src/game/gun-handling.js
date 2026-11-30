@@ -291,6 +291,7 @@ function stickStep(g) {
     F[o.b * S + O.WY] = 0;
     F[o.b * S + O.WZ] = 0;
   }
+  if (s.drive) return; /* (version 103) in the jeep: the move stick drives it (jeep.js) */
   hillFoot(g, o); // (version 96) on the hill his legs keep his feet on the ground under him
   /* he turns to the aim; no spin is left in him */ if (!o.stk) return;
   const b = o.b * S,

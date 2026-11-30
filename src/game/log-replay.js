@@ -40,6 +40,10 @@ function cmd(g, c) {
     if (!applyTrapLift(g)) return false;
   } else if (c[0] === 'X') {
     if (!applyRigCut(g)) return false;
+  } else if (c[0] === 'J') {
+    if (!applyJeepSeat(g)) return false;
+  } else if (c[0] === 'G') {
+    if (!applyJeepFill(g)) return false;
   } else if (c[0] === 'l') {
     if (!applyLive(g, c[1])) return false;
   } else if (c[0] === 'w') {
@@ -318,6 +322,11 @@ G.game = {
   rigNear,
   rigList,
   _rigLoose: rigLoose,
+  JEEP,
+  jeepOf,
+  jeepUse,
+  jeepRel,
+  jeepSpeed,
   ZDIE,
   zAlert,
   zwFK,

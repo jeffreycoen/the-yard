@@ -127,6 +127,36 @@ const PLACE = {
       ['good', 'med', 1, 1, 1],
     ],
   },
+  // (version 103) the jeep's trunk: what the car and the van used to hold, without their petrol
+  trunk: {
+    n: 'Jeep trunk',
+    picks: [3, 5],
+    rows: [
+      ['mat', 'cord', 3, 1, 1],
+      ['mat', 'cloth', 3, 1, 2],
+      ['thr', 'flare', 2, 1, 1],
+      ['mat', 'scrap', 2, 1, 2],
+      ['tool', 'pliers', 2],
+      ['good', 'food', 2, 1, 1],
+      ['ammo', 'a45', 2, 3, 7],
+      ['tool', 'spray', 2],
+      ['mat', 'wire', 4, 1, 3],
+      ['mat', 'plank', 3, 1, 3],
+      ['mat', 'nails', 3, 6, 12],
+      ['mat', 'tape', 3, 1, 2],
+      ['tool', 'hammer', 2],
+      ['ammo', 'a556', 2, 10, 30],
+      ['book', 'trap', 2],
+      ['book', 'shop', 1],
+      ['good', 'med', 1, 1, 1],
+    ],
+  },
+  // (version 103) a 20 litre jerry can with a little left in it
+  jerry: {
+    n: 'Jerry can',
+    picks: [1, 1],
+    rows: [['mat', 'petrol', 1, 2, 5]],
+  },
   // what one of the dead had on it, by what it was in life
   z_nobody: {
     n: 'The body',
@@ -281,28 +311,18 @@ function sideDist(g, o, e) {
   return Math.sqrt(ex * ex + ez * ez);
 }
 function carNear(g) {
-  const o = op(g);
-  let best = null,
-    bd = 1.0;
-  for (const e of g.s.ents) {
-    if (e.t !== 'car' || !e.items) continue;
-    const d = sideDist(g, o, e);
-    if (d < bd) {
-      bd = d;
-      best = e;
-    }
-  }
-  return best;
+  return jeepTrunk(g); // (version 103) the jeep's trunk is the only vehicle left to search
 }
 // THE YARD'S EXTRA PLACES (version 84): a workbench, duffel bags, a pallet, oil drums and a bin, set down from their own seeded stream after
 // everything else, and the cars and the van made searchable. The dead get what they carried in life.
-const YX = { bench: 1, duffel: 2, pallet: 1, drum: 2, bin: 1 };
+const YX = { bench: 1, duffel: 2, pallet: 1, drum: 2, bin: 1, jerry: 3 };
 const YXB = {
   bench: { hx: 0.7, hy: 0.45, hz: 0.3, kg: 0 },
   duffel: { hx: 0.34, hy: 0.14, hz: 0.16, kg: 8 },
   pallet: { hx: 0.6, hy: 0.09, hz: 0.5, kg: 0 },
   drum: { hx: 0.29, hy: 0.44, hz: 0.29, kg: 0 },
   bin: { hx: 0.3, hy: 0.45, hz: 0.3, kg: 0 },
+  jerry: { hx: 0.17, hy: 0.235, hz: 0.083, kg: 0 }, // 0.34 x 0.47 x 0.165 m, a 20 litre can
 };
 function yardExtras(g, ent, seed) {
   const s = g.s,
@@ -346,19 +366,15 @@ function yardExtras(g, ent, seed) {
     }
     return null;
   };
-  for (const kind of ['bench', 'duffel', 'pallet', 'drum', 'bin'])
+  for (const kind of ['bench', 'duffel', 'pallet', 'drum', 'bin', 'jerry'])
     for (let i = 0; i < YX[kind]; i++) {
       const B = YXB[kind],
-        p = spot(B.hx, B.hz, 0.9);
+        pl = L.petrol && (kind === 'jerry' ? L.petrol[i] : kind === 'drum' ? L.petrol[3 + i] : null), // (version 103) where the map puts its petrol, when it says
+        p = pl ? [pl[0], pl[1]] : spot(B.hx, B.hz, 0.9);
       if (!p) continue;
       const b = w.addBox(p[0], B.hy, p[1], B.hx, B.hy, B.hz, B.kg, { kind: K.CACHE, friction: 0.7, restitution: 0 });
       const c = ent({ t: 'cache', b, st: ST.OK, look: kind, nm: PLACE[kind].n, bench: kind === 'bench' ? 1 : 0 });
       lootFill(c, kind, rk);
-    }
-  for (const e of s.ents)
-    if (e.t === 'car') {
-      e.nm = e.van ? 'Van' : 'Car';
-      lootFill(e, e.van ? 'van' : 'car', rk);
     }
   for (const e of s.ents)
     if (e.t === 'zdead') {
@@ -700,7 +716,9 @@ function busyStep(g) {
   else if (j.k === 'set') trapSet(g, j);
   else if (j.k === 'charge') chargeSet(g, j);
   else if (j.k === 'pick') pickDone(g, j.c);
-  else if (j.k === 'cut') rigCutDone(g, j.c); // a rig's rope (rigs.js)
+  else if (j.k === 'cut')
+    rigCutDone(g, j.c); // a rig's rope (rigs.js)
+  else if (j.k === 'fill') jeepFillDone(g, j); // petrol into the jeep (jeep.js)
 }
 
 // =============================== TRAPS =================================
@@ -1432,6 +1450,7 @@ function useInfo(g) {
     o = op(g);
   if (!s.yard || !o || !alive(o)) return null;
   if (s.busy) return { busy: 1, name: s.busy.txt, left: Math.ceil(s.busy.n / 60), frac: 1 - s.busy.n / s.busy.n0 };
+  if (s.drive) return jeepUse(g); // (version 103) in the jeep: getting out is all USE does
   const prone = o.stance === STANCE.PRONE;
   const rg = rigNear(g);
   if (rg) return rigUse(g, rg); // a rope to cut (rigs.js)
@@ -1486,6 +1505,8 @@ function useInfo(g) {
       noise: GLASS.noise,
       why: 'Break the glass first',
     };
+  const jp = jeepUse(g);
+  if (jp) return jp; // (version 103) beside the jeep: get in, or pour petrol in
   const c = cacheNear(g),
     tr = c ? null : trapNear(g);
   if (tr)

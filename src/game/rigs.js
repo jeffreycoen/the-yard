@@ -29,6 +29,7 @@ const RIGC = {
     block: { n: 'Concrete block', kg: 920, hx: 0.4, hy: 0.3, hz: 0.4 }, // 0.8 x 0.6 x 0.8 m of concrete at 2,400 kg a cubic metre
     bricks: { n: 'Pallet of bricks', kg: 780, hx: 0.55, hy: 0.42, hz: 0.45 },
     drum: { n: 'Drum of concrete', kg: 480, hx: 0.29, hy: 0.44, hz: 0.29 },
+    jeep: { n: 'Jeep', kg: 1100, hx: 0.85, hy: 0.3, hz: 1.6 }, // (version 103) never hung: rigTouch works out what the jeep does to the dead it meets (jeep.js)
   },
   cut: { knife: 1.5, hatchet: 0.6, noise: 3 }, // seconds to cut a loaded rope through at Hand weapons 50
   // what a part bears before it is crushed, newtons: my numbers, from memory of published tests on people (skull and chest about 3 to 5 kN, pelvis about 8 kN, the long
@@ -552,8 +553,9 @@ function rigRounds(g) {
 }
 // each step of the zombies' world: what a loose load presses on, how hard, and how fast the two met
 function rigTouch(g, zw, dt) {
-  const s = g.s;
-  if (!s.rigs) return;
+  const s = g.s,
+    je = jeepOf(g); /* (version 103) the jeep meets the dead as a loose load does */
+  if (!s.rigs && !(je && je.V)) return;
   const w = g.w,
     F = w.F,
     L = rigList(g);
@@ -561,6 +563,7 @@ function rigTouch(g, zw, dt) {
     undo = null,
     pressed = null;
   for (const e of L) if (e.st === ST.DOWN && e.V) (live || (live = [])).push(e);
+  if (je && je.V) (live || (live = [])).push(je);
   if (!live) return;
   const N = (g._rigS = (g._rigS | 0) + 1);
   for (const c of zw.contacts) {
@@ -568,7 +571,7 @@ function rigTouch(g, zw, dt) {
       pr = lk === c.a ? c.b : c.a;
     if (!lk || !pr || pr.ext == null || !(c.pn > 0)) continue;
     const e = s.ents[w.I[pr.ext * NI + IO.OW]];
-    if (!e || e.t !== 'rig' || !e.V || !e.V[pr.ext]) continue;
+    if (!e || (e.t !== 'rig' && e.t !== 'jeep') || !e.V || !e.V[pr.ext]) continue;
     const ze = s.ents[lk._zm.eid];
     if (!ze) continue;
     if (c.fz) {

@@ -125,7 +125,9 @@ function yardLayout(M, rng, R) {
         hx = rot ? D.hz : D.hx,
         hz = rot ? D.hx : D.hz,
         p = spot(hx, hz, YGEN.gap, YGEN.startClear);
-      if (p) L.cov.push({ t, x: p[0], z: p[1], rot, col: YCOL[t][rng.int(YCOL[t].length)] });
+      const col = YCOL[t][rng.int(YCOL[t].length)];
+      if (p && t === 'cont') L.cov.push({ t, x: p[0], z: p[1], rot, col });
+      /* (version 103) the car and the van are gone from the yard: their draws are still made so everything else stands where it stood for the seed */
     }
   }
   L.shelf = spot(0.45, 0.2, 0.8, 3) || [R - 3, 0];
@@ -226,7 +228,12 @@ function yardLayout(M, rng, R) {
       Math.round(rng.range(-Math.PI, Math.PI) * 1000) / 1000,
     ]);
   }
-  L.hill = hillSpot(M, occ.slice(1), L, R); /* (version 94) the mound and its log pile (hills.js): its own stream, so everything above stands where it stood before */
+  L.hill = hillSpot(
+    M,
+    occ.slice(1),
+    L,
+    R,
+  ); /* (version 94) the mound and its log pile (hills.js): its own stream, so everything above stands where it stood before */
   L.z.sort(
     (a, b) => Math.hypot(a[0] - S0[0], a[1] - S0[1]) - Math.hypot(b[0] - S0[0], b[1] - S0[1]),
   ); /* the nearest first: the opening shot goes to it */
