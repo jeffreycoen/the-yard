@@ -653,14 +653,14 @@ function wallBlast(g, x, y, z, imp, far, kpa) {
 function wallTouch(g, zw) {
   const s = g.s,
     w = g.w;
-  if (!s.walls) return;
+  if (!s.walls && !s.stones) return;
   let hit = null;
   for (const c of zw.contacts) {
     const pr = c.b,
       lk = c.a;
     if (!pr || pr.ext == null || !c.rv || !(c.pn > 0) || !lk || !lk._zm) continue;
     const be = s.ents[w.I[pr.ext * NI + IO.OW]];
-    if (!be || (be.t !== 'wallb' && be.t !== 'wslab')) continue;
+    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'stone')) continue;
     const nx = c.n.x,
       ny = c.n.y,
       nz = c.n.z,
@@ -739,7 +739,13 @@ function wallTell(g) {
     if (!T || !T.n || (s.steps | 0) - T.at < 60) continue;
     radio(
       g,
-      'MOTH', 'The wall came down on one. ' + (e.st === ST.DOWN ? (e.cause === 'head' ? 'Its skull is crushed. It is dead.' : 'It is dead.') : 'It is still moving.'),
+      'MOTH',
+      'The wall came down on one. ' +
+        (e.st === ST.DOWN
+          ? e.cause === 'head'
+            ? 'Its skull is crushed. It is dead.'
+            : 'It is dead.'
+          : 'It is still moving.'),
     );
     e.crushed = (e.crushed | 0) + T.n;
     e.crush = null;
@@ -884,10 +890,7 @@ function shoveStep(g) {
   s.shove = null;
   const went = !wallUp(g, W);
   noise(g, W.x, W.z, went ? 30 : SHOVE.noise, 'impact');
-  radio(
-    g,
-    'YOU', went ? 'It went over.' : p.moved > 0.02 ? 'It rocked but stayed up.' : 'It held. I cannot move it.',
-  );
+  radio(g, 'YOU', went ? 'It went over.' : p.moved > 0.02 ? 'It rocked but stayed up.' : 'It held. I cannot move it.');
 }
 function shoveInfo(g) {
   const N = wallNear(g),
