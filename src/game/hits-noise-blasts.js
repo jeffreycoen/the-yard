@@ -246,7 +246,10 @@ function noise(g, x, z, r, why) {
 // 0.4 kg ball and goes off GREN.fuse steps after it leaves his hand. Two things then happen, both physical: GREN.n fragments fly out in every direction as real rounds,
 // each worked out through flesh and bone like any other round; and the blast wave pushes on everything near by its specific impulse (pascal seconds) times the area it
 // shows, falling off with distance. The charge, fragment count, impulse at 1 m and its fall-off are my numbers, not measured (a real grenade throws far more fragments).
-const GREN = { crr: 0.3, fuse: 270, n: 300, i1: 60, fall: 1.6, far: 8, err: 0.08 };
+const GREN = { crr: 0.3, fuse: 270, n: 1200, i1: 60, fall: 1.6, far: 8, err: 0.08, reach: 20, cap: 300 };
+// (version 78) GREN.n 1200 fragments (was 300; my number). Only the fragments whose straight line passes near a moving body within GREN.reach m (a zombie's part,
+// Rook, a loose prop) are made as real rounds and flown; the rest would only strike the ground or a wall, where nothing is drawn for them, so they are counted
+// and dropped. At most GREN.cap are made per blast, so the blast frame costs what 300 did.
 function grenBlast(g, x, y, z, by) {
   const s = g.s,
     w = g.w,
@@ -258,6 +261,26 @@ function grenBlast(g, x, y, z, by) {
   const rng = new RNG(s.rngFx);
   s.rngFx = (rng.u32() ^ 0x6a09) >>> 0;
   const R = RND.frag;
+  const near = [];
+  for (let b = 0; b < w.n; b++) {
+    const fl = I[b * NI + IO.FL];
+    if (!(fl & FL.F_ACTIVE) || fl & FL.F_STATIC || I[b * NI + IO.KD] === K.SHOT) continue;
+    const o = b * S,
+      cx = F[o + O.PX] - x,
+      cy = F[o + O.PY] - y,
+      cz = F[o + O.PZ] - z,
+      rr = 1.2 * Math.hypot(F[o + O.HX], F[o + O.HY], F[o + O.HZ]) + 0.05;
+    if (cx * cx + cy * cy + cz * cz < (GREN.reach + rr) ** 2) near.push(cx, cy, cz, rr);
+  }
+  for (const zm of s.zw ? s.zw.mechs : [])
+    for (const lb of zm.links) {
+      const cx = lb.pos.x * 0.25 - x,
+        cy = lb.pos.y * 0.25 - y,
+        cz = lb.pos.z * 0.25 - z,
+        rr = 1.2 * 0.25 * Math.hypot(lb.hx, lb.hy, lb.hz) + 0.05;
+      if (cx * cx + cy * cy + cz * cz < (GREN.reach + rr) ** 2) near.push(cx, cy, cz, rr);
+    } /* what a fragment could strike: every moving body near enough, and every part of every zombie (0.25: the yard's machine scale), as a sphere round it */
+  let made = 0;
   for (let i = 0; i < GREN.n; i++) {
     const u = 2 * rng.f() - 1,
       a = 2 * Math.PI * rng.f(),
@@ -265,6 +288,15 @@ function grenBlast(g, x, y, z, by) {
       ux = r * Math.cos(a),
       uy = u,
       uz = r * Math.sin(a);
+    let hit = false;
+    for (let k = 0; k < near.length && !hit; k += 4) {
+      const t = near[k] * ux + near[k + 1] * uy + near[k + 2] * uz;
+      if (t <= 0) continue;
+      const q = near[k] * near[k] + near[k + 1] * near[k + 1] + near[k + 2] * near[k + 2] - t * t;
+      hit = q < near[k + 3] * near[k + 3];
+    }
+    if (!hit || made >= GREN.cap) continue;
+    made++;
     const b = w.addSphere(x + ux * 0.05, y + uy * 0.05, z + uz * 0.05, 0.003, R.m, {
       kind: K.SHOT,
       bullet: true,
