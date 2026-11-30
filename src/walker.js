@@ -596,6 +596,27 @@
     V.add(_h1, a.pos, j._rAw);
     V.add(_h2, b.pos, j._rBw);
     V.sub(j._C, _h2, _h1);
+    // (the yard, version 76) the locks' effective masses depend only on the anchors and inertias fixed for this tick: worked out once here, by the same
+    // arithmetic iterHinge used to repeat in every pass, so every result is bit for bit as before
+    {
+      const kL = j._kL || (j._kL = [0, 0, 0]);
+      for (let ai = 0; ai < 3; ai++) {
+        const ax = ai === 0 ? _AX : ai === 1 ? _AY : _AZ;
+        let k = a.invM + b.invM;
+        V.cross(_h1, j._rAw, ax);
+        iMulVec(a.invIw, _h1, _h2);
+        V.cross(_h1, _h2, j._rAw);
+        k += V.dot(_h1, ax);
+        V.cross(_h1, j._rBw, ax);
+        iMulVec(b.invIw, _h1, _h2);
+        V.cross(_h1, _h2, j._rBw);
+        k += V.dot(_h1, ax);
+        kL[ai] = k;
+      }
+      j._kA0 = projK(a, b, j._p1);
+      j._kA1 = projK(a, b, j._p2);
+      j._kS = projK(a, b, a1);
+    }
     // motor: implicit damper (spec §6) — compute the velocity target once per tick
     V.sub(_h1, b.w, a.w);
     const wRel = j.wPre != null ? j.wPre : V.dot(_h1, a1); // a body's motors read the true joint speed, taken before the ground's carried-over push is put back on the light parts
@@ -643,50 +664,81 @@
       b = j.b,
       a1 = j._a1;
     // --- 3 linear locks (weld-style, tight: no slop)
+    // (the yard, version 76) written out in plain numbers, the same operations in the same order as the vector helpers they replace (results bit for bit the same)
+    const av = a.v,
+      aw = a.w,
+      bv = b.v,
+      bw = b.w,
+      rA = j._rAw,
+      rB = j._rBw,
+      IA = a.invIw,
+      IB = b.invIw,
+      nAm = -a.invM,
+      bIm = b.invM,
+      kL = j._kL,
+      wk = j.weldK || 1.5; // weld stiffness knob (C4 bake 1.5: stronger welds — smoother and +8k shove)
     for (let ai = 0; ai < 3; ai++) {
-      const ax = ai === 0 ? _AX : ai === 1 ? _AY : _AZ;
-      V.cross(_h1, a.w, j._rAw);
-      V.add(_h1, _h1, a.v);
-      V.cross(_h2, b.w, j._rBw);
-      V.add(_h2, _h2, b.v);
-      V.sub(_h2, _h2, _h1);
-      const vRel = V.dot(_h2, ax);
-      let k = a.invM + b.invM;
-      V.cross(_h1, j._rAw, ax);
-      iMulVec(a.invIw, _h1, _h2);
-      V.cross(_h1, _h2, j._rAw);
-      k += V.dot(_h1, ax);
-      V.cross(_h1, j._rBw, ax);
-      iMulVec(b.invIw, _h1, _h2);
-      V.cross(_h1, _h2, j._rBw);
-      k += V.dot(_h1, ax);
+      const ax = ai === 0 ? _AX : ai === 1 ? _AY : _AZ,
+        axx = ax.x,
+        axy = ax.y,
+        axz = ax.z;
+      const h1x = aw.y * rA.z - aw.z * rA.y + av.x,
+        h1y = aw.z * rA.x - aw.x * rA.z + av.y,
+        h1z = aw.x * rA.y - aw.y * rA.x + av.z;
+      const h2x = bw.y * rB.z - bw.z * rB.y + bv.x - h1x,
+        h2y = bw.z * rB.x - bw.x * rB.z + bv.y - h1y,
+        h2z = bw.x * rB.y - bw.y * rB.x + bv.z - h1z;
+      const vRel = h2x * axx + h2y * axy + h2z * axz;
+      const k = kL[ai]; // worked out once per tick in prepHinge
       const cAx = ai === 0 ? j._C.x : ai === 1 ? j._C.y : j._C.z;
-      const wk = j.weldK || 1.5; // weld stiffness knob (C4 bake 1.5: stronger welds — smoother and +8k shove)
       const bias = clamp(((0.2 * wk) / dt) * cAx, -4 * wk, 4 * wk);
       const P = -(vRel + bias) / Math.max(1e-9, k);
       if (ai === 0) j._shX += P;
       else if (ai === 1) j._shY += P;
       else j._shZ += P;
-      V.scale(_h3, ax, P);
-      V.addScaled(a.v, a.v, _h3, -a.invM);
-      V.cross(_h1, j._rAw, _h3);
-      iMulVec(a.invIw, _h1, _h2);
-      V.addScaled(a.w, a.w, _h2, -1);
-      V.addScaled(b.v, b.v, _h3, b.invM);
-      V.cross(_h1, j._rBw, _h3);
-      iMulVec(b.invIw, _h1, _h2);
-      V.addScaled(b.w, b.w, _h2, 1);
+      const h3x = axx * P,
+        h3y = axy * P,
+        h3z = axz * P;
+      av.x = av.x + h3x * nAm;
+      av.y = av.y + h3y * nAm;
+      av.z = av.z + h3z * nAm;
+      let cx = rA.y * h3z - rA.z * h3y,
+        cy = rA.z * h3x - rA.x * h3z,
+        cz = rA.x * h3y - rA.y * h3x;
+      aw.x = aw.x + (IA[0] * cx + IA[3] * cy + IA[6] * cz) * -1;
+      aw.y = aw.y + (IA[1] * cx + IA[4] * cy + IA[7] * cz) * -1;
+      aw.z = aw.z + (IA[2] * cx + IA[5] * cy + IA[8] * cz) * -1;
+      bv.x = bv.x + h3x * bIm;
+      bv.y = bv.y + h3y * bIm;
+      bv.z = bv.z + h3z * bIm;
+      cx = rB.y * h3z - rB.z * h3y;
+      cy = rB.z * h3x - rB.x * h3z;
+      cz = rB.x * h3y - rB.y * h3x;
+      bw.x = bw.x + (IB[0] * cx + IB[3] * cy + IB[6] * cz) * 1;
+      bw.y = bw.y + (IB[1] * cx + IB[4] * cy + IB[7] * cz) * 1;
+      bw.z = bw.z + (IB[2] * cx + IB[5] * cy + IB[8] * cz) * 1;
     }
     // --- 2 angular locks (full projected inverse inertia — spec insists)
+    const wk2 = j.weldK || 1.5,
+      eA = j._eAng;
     for (let pi = 0; pi < 2; pi++) {
-      const n = pi === 0 ? j._p1 : j._p2;
-      V.sub(_h1, b.w, a.w);
-      const Cdot = V.dot(_h1, n);
-      const wk2 = j.weldK || 1.5;
-      const bias = clamp(((0.2 * wk2) / dt) * V.dot(j._eAng, n), -6 * wk2, 6 * wk2);
-      const k = projK(a, b, n);
+      const n = pi === 0 ? j._p1 : j._p2,
+        nx = n.x,
+        ny = n.y,
+        nz = n.z;
+      const Cdot = (bw.x - aw.x) * nx + (bw.y - aw.y) * ny + (bw.z - aw.z) * nz;
+      const bias = clamp(((0.2 * wk2) / dt) * (eA.x * nx + eA.y * ny + eA.z * nz), -6 * wk2, 6 * wk2);
+      const k = pi === 0 ? j._kA0 : j._kA1;
       const lam = -(Cdot + bias) / Math.max(1e-9, k);
-      angImpulse(a, b, n, lam);
+      const sx = nx * lam,
+        sy = ny * lam,
+        sz = nz * lam;
+      aw.x = aw.x + (IA[0] * sx + IA[3] * sy + IA[6] * sz) * -1;
+      aw.y = aw.y + (IA[1] * sx + IA[4] * sy + IA[7] * sz) * -1;
+      aw.z = aw.z + (IA[2] * sx + IA[5] * sy + IA[8] * sz) * -1;
+      bw.x = bw.x + (IB[0] * sx + IB[3] * sy + IB[6] * sz) * 1;
+      bw.y = bw.y + (IB[1] * sx + IB[4] * sy + IB[7] * sz) * 1;
+      bw.z = bw.z + (IB[2] * sx + IB[5] * sy + IB[8] * sz) * 1;
     }
     if (locksOnly) return;
     // --- end stops: one-sided, finite compliance; impulse tracked for damage
@@ -696,7 +748,7 @@
       if (over > 0 || under > 0) {
         V.sub(_h1, b.w, a.w);
         const wCur = V.dot(_h1, a1);
-        const k = projK(j.a, j.b, a1) + j.stopAlpha / (dt * dt);
+        const k = j._kS + j.stopAlpha / (dt * dt);
         let dLam;
         if (over > 0) {
           // push angle down: negative lam only

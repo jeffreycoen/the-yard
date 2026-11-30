@@ -804,3 +804,9 @@ When: moans when unaware (within 25 m); growls and shouts while searching; growl
 - The thrown grenade is drawn with a ring of the same size on screen at any zoom, a trail, a line down to the ground while in the air, and on the ground a red warning disc with the fuse left as a shrinking arc that pulses faster near the end.
 - The blast looks bigger (drawn only): a white core flash, a larger fireball, sparks, snow and earth thrown out and falling back, a dark smoke column lasting several seconds, a shock ring over the ground, a full-screen flash and harder shake the closer he is, and a sharp crack before a longer boom. Counts, sizes and colours are my choices.
 - Measured, not changed: the blast wave pushes a zombie 1.5 m away by roughly 0.2 m/s across its whole body, about what a real hand grenade's wave does to a person; the harm comes from fragments: 7 to 11 hits at 1.5 m, 3 to 4 at 3 m, 0 or 1 at 5 m (seeds 12345, 4242, 777). It fell in 1 of 3 runs at 1.5 m and none farther; none were killed, since only a brain wound kills one.
+
+## Version 76: the joint solver does the same work faster
+
+- With three zombies down and flailing near him the game needed about 400 ms of work per second of game time on the test machine (seed 12345, four zombies), so a phone fell behind real time. 60% was the joint solver.
+- Each joint's effective masses are now worked out once per tick instead of in every one of its 20+ passes, and the joint locks are written out as plain arithmetic instead of calls to small vector helpers. Same operations in the same order: play is bit for bit the same (tools/same-play.cjs identical line for line before and after, reference run hash unchanged). The downed case dropped from about 400 to about 300 ms per game second.
+- Tried and not used: fewer solver passes for downed bodies. At 8 passes instead of 20 the crawl stopped working (on two of three seeds it crawled away from him instead of toward him).
