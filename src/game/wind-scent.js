@@ -126,7 +126,7 @@ function zSense(g, e, o) {
     return e.know;
   }
   if (
-    (d < R && inCone && (o.hidden < 0 || s.ents[o.hidden].t === 'box') && los(g, e, o)) ||
+    (d < R && inCone && (o.hidden < 0 || s.ents[o.hidden].t === 'box') && hideLos(g, e, o)) /* (version 110) held open a crack, it sees his face at the gap (hide.js) */ ||
     zSeesBox(g, e, o) /* (version 109) the box he wears, seen moving (hide.js) */
   ) {
     e.know = [ox, oz];

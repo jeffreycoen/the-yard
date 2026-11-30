@@ -646,7 +646,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     if (this.nOps > 0) {
       gl.useProgram(this.prog);
       gl.uniform1f(U.uFlat, 1);
-      gl.uniform4f(U.uFlatC, 0.3, 0.9, 1.0, 0.5);
+      gl.uniform4f(U.uFlatC, 0.3, 0.9, 1.0, this.silA == null ? 0.5 : this.silA);
       gl.depthFunc(gl.GREATER);
       gl.depthMask(false);
       gl.enable(gl.BLEND);

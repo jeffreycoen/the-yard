@@ -77,9 +77,9 @@ const T = Gm.HIDEK[kind],
   cz = zz + fz * d;
 Gm.hideBuild(g, e, cx, 0, cz, -fx, -fz); // saw: its door toward it; lost: behind it, its door away from it
 const A = Gm.hideAt(g, e),
-  dd = T.D / 2 + 0.42;
-w.setPos(o.b, A.x + A.fx * dd, 0.852, A.z + A.fz * dd);
-if (o.gun) w.setPos(o.gun.b, A.x + A.fx * (dd + 0.4), 1.2, A.z + A.fz * (dd + 0.4));
+  P0 = Gm.hideSpot(e, A); // where he stands to get in
+w.setPos(o.b, P0[0], 0.852, P0[1]);
+if (o.gun) w.setPos(o.gun.b, P0[0] + A.fx * 0.4, 1.2, P0[1] + A.fz * 0.4);
 console.log(
   'seed',
   seed,

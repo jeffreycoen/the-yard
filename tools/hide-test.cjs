@@ -33,9 +33,10 @@ if (kind !== 'box' && !e) {
 const T = Gm.HIDEK[e ? e.k : 'carton'];
 let A0 = e ? Gm.hideAt(g, e) : null;
 if (e) {
-  const d = e.k === 'carton' ? T.W / 2 + 0.5 : T.D / 2 + 0.42;
-  w.setPos(o.b, A0.x + A0.fx * d, 0.852, A0.z + A0.fz * d);
-  if (o.gun) w.setPos(o.gun.b, A0.x + A0.fx * (d + 0.5), 1.2, A0.z + A0.fz * (d + 0.5));
+  const d = e.k === 'carton' ? T.W / 2 + 0.5 : T.D / 2 + 0.42,
+    P0 = e.k === 'carton' ? [A0.x + A0.fx * d, A0.z + A0.fz * d] : Gm.hideSpot(e, A0); // where he stands to get in
+  w.setPos(o.b, P0[0], 0.852, P0[1]);
+  if (o.gun) w.setPos(o.gun.b, P0[0] + A0.fx * 0.5, 1.2, P0[1] + A0.fz * 0.5);
   if (process.env.SEE) {
     let best = null,
       bd = 1e9;
@@ -81,6 +82,14 @@ console.log(
 );
 console.log('use', JSON.stringify(Gm.useInfo(g)));
 const he = s.hide ? s.ents[s.hide.id] : null;
+if (process.env.CRACK && he) {
+  console.log('open a crack', Gm.cmd(g, ['Y', 1]));
+  for (let i = 0; i < 40; i++) {
+    Gm.cmd(g, ['w', 1]);
+    Gm.runToRest(g);
+  }
+  console.log('open', Gm.hideOpen(g, he).toFixed(2), 'use', JSON.stringify(Gm.useInfo(g)));
+}
 A0 = he ? Gm.hideAt(g, he) : null;
 let tms = 0,
   worst = 0,
@@ -125,8 +134,10 @@ console.log(
 );
 if (s.hide) {
   console.log('get out', Gm.cmd(g, s.hide.worn ? ['Z'] : ['Y']));
-  Gm.cmd(g, ['w', 1]);
-  Gm.runToRest(g);
+  for (let i = 0; i < 150 && s.hide; i++) {
+    Gm.cmd(g, ['w', 1]);
+    Gm.runToRest(g);
+  }
   console.log(
     'him at',
     F[o.b * S].toFixed(2),

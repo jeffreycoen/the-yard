@@ -75,6 +75,7 @@ function setupTwin() {
   });
   press('tstn', () => {
     const o = Gm.op(A.g);
+    if (A.g.s.hide && !A.g.s.hide.worn) return doCmd(['Y', 1]); // (version 110) in a place to hide: open it a crack to look out, or shut it
     setStance(((o.stance | 0) + 1) % 3);
   });
   A.cv.addEventListener(

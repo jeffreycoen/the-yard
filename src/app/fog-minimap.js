@@ -27,7 +27,7 @@ function fogDraw(g) {
   const w = g.w,
     F = w.F,
     E = Gm.eyeOf(g, o),
-    f = Gm.fwdOf(w, o.b),
+    f = Gm.sightFwd(g, o),
     y0 = Math.atan2(f[0], f[2]),
     half = Gm.OSEE.cone / 2,
     n = 72,

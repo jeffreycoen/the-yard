@@ -3047,7 +3047,10 @@
         }
         drawBody(g, w, b, t, opt);
       }
-      if (pass === 0) R.nOps = R.n;
+      if (pass === 0) {
+        R.nOps = R.n;
+        R.silA = g.s.hide ? 0.14 : 0.5; // (version 110) under the box or shut in, his see-through shape is faint, so the box or the place shows
+      }
     }
     for (const d of SC.decor)
       R.push(d[0], d[1], d[2], 0, 0, 0, 1, d[3], d[4], d[5], d[6], d[7], d[8], d[9], d[10], d[11]);

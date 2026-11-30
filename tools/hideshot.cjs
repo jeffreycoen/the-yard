@@ -40,8 +40,9 @@ const path = require('path');
       const A = Gm.hideAt(g, e),
         T = Gm.HIDEK[kind],
         d = kind === 'carton' ? T.W / 2 + 0.5 : T.D / 2 + 0.42,
-        x = A.x + A.fx * d,
-        z = A.z + A.fz * d;
+        P0 = kind === 'carton' ? [A.x + A.fx * d, A.z + A.fz * d] : Gm.hideSpot(e, A),
+        x = P0[0],
+        z = P0[1];
       w.setPos(o.b, x, F[o.b * S + 1], z);
       w.setVel(o.b, 0, 0, 0);
       if (o.gun) w.setPos(o.gun.b, x + A.fx * 0.5, 1.2, z + A.fz * 0.5), w.setVel(o.gun.b, 0, 0, 0);
