@@ -8,7 +8,7 @@ function applyAction(g, verb, qx, qz, part) {
   const ax = qx / Q,
     az = qz / Q;
   const len = Math.sqrt(ax * ax + az * az);
-  const wslot = verb === VERB.W1 || verb === VERB.W2 ? verb - VERB.W1 : -1,
+  const wslot = wSlot(verb),
     thr = verb >= VERB.BOTTLE && verb <= VERB.PIPEB ? THRV[verb - VERB.BOTTLE] : verb === VERB.GREN ? 'gren' : null;
   const needAim =
     verb !== VERB.LOOT &&
@@ -409,16 +409,7 @@ function applyAction(g, verb, qx, qz, part) {
           }
           radio(
             g,
-            nm,
-            LOOTN[c.loot] +
-              ', ' +
-              n +
-              '. Pack ' +
-              o.load +
-              ' of ' +
-              PACK.cap +
-              '.' +
-              (o.load > PACK.free ? ' It slows me.' : ''),
+            nm, LOOTN[c.loot] + (n > 1 ? ', ' + n + ' of them.' : '.') + (o.load >= PACK.cap ? ' My pack is full now.' : o.load > PACK.free ? ' My pack is heavy. It slows me down.' : ''),
           );
         }
       }

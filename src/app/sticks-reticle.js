@@ -126,7 +126,7 @@ function twinTarget(g, dir) {
 }
 // THE CARRIED RETICLE, after coldsnap's direct control of a unit: the aim is a point held as an offset from Rook. The right stick steers it at up to 14 m/s and it stays put when let go, so walking carries it along;
 // the mouse sets it where it points. It keeps within 25 m. Within 4 m of one of the dead it locks on, and the lock holds until the raw point moves more than 4 m off it.
-const RET = { speed: 14, r: 25, snap: 4 };
+const RET = { speed: 14, r: 25, snap: 4, scope: 45, look: 0.6 }; // (version 108) scope: the reticle's reach with the silenced rifle in his hands; look: how far toward it the view slides (my numbers)
 function retDead(g, x, z) {
   const s = g.s,
     w = g.w;
@@ -173,10 +173,11 @@ function retStep(g, dt) {
     A.ret = [m[0] - ox, m[2] - oz];
   }
   const r0 = [A.ret[0], A.ret[1]]; /* (version 97) where the stick or mouse put it, before it is kept on the screen */
-  const l = Math.hypot(A.ret[0], A.ret[1]);
-  if (l > RET.r) {
-    A.ret[0] *= RET.r / l;
-    A.ret[1] *= RET.r / l;
+  const l = Math.hypot(A.ret[0], A.ret[1]),
+    rr = heldId(g) === 'snp' ? RET.scope : RET.r; /* (version 108) through the silenced rifle's scope the reticle reaches farther */
+  if (l > rr) {
+    A.ret[0] *= rr / l;
+    A.ret[1] *= rr / l;
   }
   for (let i = 0; i < 40; i++) {
     const q = c.project(ox + A.ret[0], 0, oz + A.ret[1]);
@@ -249,7 +250,7 @@ function laserLine(g, t) {
     v = twinVerb(g),
     dir = twinAimDir(g);
   if (!o || !v || !dir || isThr(v)) return null;
-  const wp = g.s.kit.ready[v - VERB.W1],
+  const wp = g.s.kit.ready[Gm.wSlot(v)],
     W = Gm.WPN[wp.id];
   if (W.c !== 'gun') return null;
   const w = g.w,

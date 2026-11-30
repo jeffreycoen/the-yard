@@ -15,6 +15,7 @@ const RND = {
   frag: { n: 'grenade fragment', m: 0.0006, v: 1400, d: 0.0055, cd: 1.6, wr: 1.5 }, // a notched-wire or cast-body fragment: weight and speed are my numbers in the published range
   p45: { n: '.45 round', m: 0.0149, v: 253, d: 0.01148, cd: 0.8, wr: 1.2 }, // 230 grain full metal jacket at about 830 ft/s, the common published load; drag in flesh and crush width as the .38's (my numbers)
   ar: { n: '5.56 round', m: 0.0036, v: 990, d: 0.0057, cd: 1.1, wr: 2.5 }, // 55 grain at 990 m/s, as the published load; its drag in flesh (it yaws and breaks up) is my number
+  snp: { n: '.300 subsonic round', m: 0.0123, v: 320, d: 0.00782, cd: 0.9, wr: 2.5 }, // (version 108) 190 grain at about 1050 ft/s, the published subsonic hunting load; it is made to open in flesh, so its drag and crush width are the hunting round's and the 5.56's (my numbers)
   xbow: { n: 'bolt', m: 0.026, v: 100, d: 0.0124, db: 0.006, cd: 0.5, wr: 1.3 }, // db: the width of its point, which is all that meets bone
 };
 // (version 77) DEATH FROM WOUNDS: when the rounds have left ZDIE.J joules in it (head, chest and belly counted in full, arms and legs at ZDIE.limb) it dies, still,
@@ -31,6 +32,30 @@ const ZMUS = {
   shank: ['ankle', 'ankR', 'knee'],
   foot: ['ankle', 'ankR'],
 }; // the joints each limb part's muscle works
+// (version 105) one plain line for a hit: where it struck and the worst it did. The measured account goes along as the radio line's hidden detail.
+function hitWords(lead, out, e) {
+  const all = out.join(' '),
+    part = (out.find((q) => q.indexOf(':') > 0) || '').split(':')[0].trim();
+  if (!part) return /glanced/.test(all) ? 'It glanced off its skull.' : lead.replace(/ its $/, ' it.');
+  const res = /brain destroyed/.test(all)
+    ? 'Through the brain. It is dead.'
+    : /finished it/.test(all)
+      ? 'That finished it.'
+      : /cut off/.test(all)
+        ? 'It came clean off.'
+        : /spine cut/.test(all)
+          ? 'Its spine is cut. Its legs are useless.'
+          : /skull broken/.test(all)
+            ? 'The skull cracked.'
+            : /bone broken|rib broken/.test(all)
+              ? 'The bone broke.'
+              : /cracked/.test(all)
+                ? 'The bone is cracked.'
+                : e.st === ST.DOWN
+                  ? 'It was already dead.'
+                  : 'It keeps coming.';
+  return lead + part + '. ' + res;
+}
 const ZPARTN = {
   head: 'head',
   chest: 'chest',
@@ -324,7 +349,7 @@ function zRound(g, e, cr, pe, x, y, z) {
     pe.thru = 1;
   };
   if (!hits.length) {
-    radio(g, 'MOTH', R.n + ' went past it: close, but its line touched nothing.');
+    radio(g, 'MOTH', 'Close, but it missed.');
     ball(x + d[0] * 0.4, y + d[1] * 0.4, z + d[2] * 0.4, d, v);
     return;
   } // its line clears every part: it flies on
@@ -548,7 +573,7 @@ function zRound(g, e, cr, pe, x, y, z) {
     out.push('its wounds have finished it');
   } /* (version 77) dead from its wounds: enough of the rounds' energy left in its body ends it as a brain shot does */
   cr.hp = zHealth(cr);
-  radio(g, 'MOTH', R.n + ' at ' + Math.round(v0) + ' m/s. ' + out.join('. ') + '.');
+  radio(g, 'MOTH', hitWords('The ' + R.n + ' hit its ', out, e), R.n + ' at ' + Math.round(v0) + ' m/s. ' + out.join('. ') + '.');
   if (glanced) return;
   if (stopped) {
     pe.st = ST.GONE;

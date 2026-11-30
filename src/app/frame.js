@@ -242,7 +242,7 @@ function frame(t) {
   if (A.focus) {
     const tf = s.ents[A.focus.t],
       o2 = Gm.op(g);
-    if (s.over || !tf || !Gm.alive(tf) || tf.st === ST.DOWN || !o2 || !Gm.alive(o2) || !s.kit.ready[A.verb - VERB.W1]) {
+    if (s.over || !tf || !Gm.alive(tf) || tf.st === ST.DOWN || !o2 || !Gm.alive(o2) || !s.kit.ready[Gm.wSlot(A.verb)]) {
       focusClose(false);
       showRadio('ROOK', 'Lost the shot.');
     }

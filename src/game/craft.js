@@ -13,7 +13,7 @@ const MATN = {
   cord: 'Cord',
   spirits: 'Spirits',
   scrap: 'Scrap metal',
-  petrol: 'Petrol, litres',
+  petrol: 'Petrol (litres)',
 };
 Object.assign(TOOL, {
   hammer: { n: 'Hammer', dur: 30, unit: 'jobs left' },
@@ -608,13 +608,13 @@ function craftDone(g, id) {
       W = WPN[wp.id],
       add = Math.max(1, Math.round((W.dur | 0) * (0.25 + 0.25 * ((o.sk.mech | 0) / 100))));
     wp.dur = Math.min(W.dur | 0, wp.dur + add);
-    return radio(g, 'YOU', 'Taped the ' + W.n.toLowerCase() + '. ' + wp.dur + ' of ' + W.dur + ' swings in it.');
+    return radio(g, 'YOU', 'Taped up the ' + W.n.toLowerCase() + '. ' + (wp.dur >= W.dur * 0.75 ? 'Nearly as good as new.' : 'It will hold a while longer.'));
   } else if (id === 'fixbar') k.tools.crowbar = Math.min(TOOL.crowbar.dur, k.tools.crowbar + 8);
   else if (R.trap) {
     const t = R.cord ? 'cordwire' : R.trap;
     k.traps[t] = (k.traps[t] | 0) + 1;
   }
-  radio(g, 'YOU', 'Made: ' + R.gives.toLowerCase() + '.');
+  radio(g, 'YOU', 'Made ' + R.gives.toLowerCase() + '.');
 }
 
 // =============================== WHAT HE KNOWS =================================
@@ -653,11 +653,7 @@ function readDone(g, id) {
   if (B.sk) o.sk[B.sk[0]] = Math.min(100, (o.sk[B.sk[0]] | 0) + B.sk[1]);
   radio(
     g,
-    'YOU',
-    'Read it. Now I can make: ' +
-      B.rcp.map((r) => RCP[r].n.toLowerCase()).join(', ') +
-      '.' +
-      (B.sk ? ' ' + SKW[B.sk[0]] + ' ' + o.sk[B.sk[0]] + '.' : ''),
+    'YOU', 'Read it. Now I know how to make ' + B.rcp.map((r) => RCP[r].n.toLowerCase()).join(' and ') + '.' + (B.sk ? ' It taught me something about ' + SKW[B.sk[0]].toLowerCase() + ' too.' : ''),
   );
 }
 function studyT(g) {
@@ -685,15 +681,13 @@ function studyDone(g, cid) {
   if (s.know.dead === 1)
     radio(
       g,
-      'YOU',
-      'Cut it open. I can see what it takes to finish one now: the damage left to do shows beside the nearest.',
+      'YOU', 'Cut it open. Now I know where to hit them, and I can tell how close one is to dropping.',
     );
   else {
     o.sk.med = Math.min(100, (o.sk.med | 0) + 10);
     radio(
       g,
-      'YOU',
-      'A second one, slower. Nothing in it works but the brain and the muscle. Medicine ' + o.sk.med + '.',
+      'YOU', 'Cut open another. I understand what keeps them going a little better now.',
     );
   }
 }
@@ -704,7 +698,7 @@ function busyStep(g) {
     j = s.busy;
   if (!o || !alive(o) || o.hp < j.hp || Math.hypot(px(g, o.b) - j.x, pz(g, o.b) - j.z) > 0.35) {
     s.busy = null;
-    if (o && alive(o)) radio(g, 'YOU', 'Stopped: ' + j.txt.toLowerCase() + '. Nothing used.');
+    if (o && alive(o)) radio(g, 'YOU', 'Stopped ' + j.txt.charAt(0).toLowerCase() + j.txt.slice(1) + '. Nothing was used up.');
     return;
   }
   const R = j.k === 'craft' ? RCP[j.id] : j.k === 'set' ? TRAP[j.id] : j.k === 'study' ? STUDY : null; // lifting a trap makes no noise
@@ -856,8 +850,7 @@ function trapSet(g, j) {
     s.traps = 1;
     return radio(
       g,
-      'YOU',
-      T.L + ' litres on the ground, ' + Math.round(poolR(P) * 200) / 100 + ' m across. It needs a flame.',
+      'YOU', 'Petrol poured out on the ground. It needs a flame to light it.',
     );
   }
   if (--k.traps[id] <= 0) delete k.traps[id];
@@ -889,7 +882,7 @@ function trapSet(g, j) {
       q: yawQ(-p.fx, -p.fz), // its long side across his way (yawQ turns +z onto what it is given)
     });
     own(b, ent({ t: 'trap', k: id, b, st: ST.OK, hits: 0 }));
-    radio(g, 'YOU', 'Jaws open, pan set. ' + T.pan + ' N on the pan lets them go.');
+    radio(g, 'YOU', 'Jaws open and set. Whatever steps on it gets caught.');
   } else if (id === 'rattle') {
     const b = w.addBox(p.x, 0.5, p.z, 0.02, 0.5, 0.02, 0, { kind: K.CRATE, friction: 0.6 });
     own(b, ent({ t: 'trap', k: id, b, st: ST.OK, at: s.steps | 0 }));
@@ -931,12 +924,7 @@ function trapSet(g, j) {
     const tw = ends.filter((q) => q.tie).map((q) => q.what.toLowerCase() || 'something solid');
     radio(
       g,
-      'YOU',
-      'Wire set at shin height' +
-        (tw.length ? ', tied to ' + tw.join(' and ') + (tied ? '' : ' at one end') : '') +
-        '. It holds about ' +
-        hold +
-        ' N.',
+      'YOU', 'Wire set at shin height' + (tw.length ? ', tied to ' + tw.join(' and ') + (tied ? '' : ' at one end') : '') + (tied ? '. It should hold.' : '. It may pull loose.'),
     );
   }
   noise(g, p.x, p.z, T.noise || 0, 'work');
@@ -1089,7 +1077,7 @@ function opOnTraps(g, o) {
       if (s.walk && s.walk.b === o.b) walkEnd(g);
       setStanceBody(g, o, STANCE.PRONE);
       opWound(g, o, s.steps & 1 ? 'Larm' : 'Rarm', TREAD.fall, 0, 'fall');
-      radio(g, 'YOU', 'My own wire. ' + N + ' N on it at ' + Math.round(v * 10) / 10 + ' m/s, and I am down.');
+      radio(g, 'YOU', 'Tripped on my own wire. I am down.');
       noise(g, x, z, 8, 'impact');
     } else if (fall && !prone && (e.k === 'spikes' || e.k === 'jaw')) {
       const T = TRAP[e.k],
@@ -1215,7 +1203,7 @@ function trapStep(g) {
         6,
         'impact',
       );
-      radio(g, 'YOU', 'The tripwire tore out at ' + e.peak + ' N.');
+      radio(g, 'YOU', 'The tripwire tore loose.');
     } else if (e.k === 'rattle' && ((s.steps | 0) - e.at) % TRAP.rattle.every === 0) {
       const wd = windAt(g),
         v = wd ? Math.hypot(wd[0], wd[1]) : 0;
@@ -1311,16 +1299,7 @@ function applySpray(g) {
   const now = bleedRate(o);
   radio(
     g,
-    'YOU',
-    'Sprayed ' +
-      n +
-      (n > 1 ? ' wounds' : ' wound') +
-      '. Bleeding ' +
-      Math.round(was * 600) / 10 +
-      ' down to ' +
-      Math.round(now * 600) / 10 +
-      ' litres a minute.' +
-      (s.kit.tools.spray ? '' : ' The can is empty.'),
+    'YOU', 'Sprayed ' + (n > 1 ? n + ' wounds' : 'the wound') + '.' + (now <= 0 ? ' The bleeding has stopped.' : now < was * 0.5 ? ' The bleeding has slowed a lot.' : ' The bleeding has slowed a little.') + (s.kit.tools.spray ? '' : ' The can is empty.'),
   );
   return true;
 }
@@ -1396,6 +1375,14 @@ function usables(g) {
 }
 // TREATING HIMSELF (version 90): the spray if a wound has not had it, else a bandage, else medicine for a bite or a hurt. It has its own button
 // while there is something to treat; USE goes to what is in reach first and only treats him when nothing is.
+// how fast he bleeds, said plainly for the card (version 105)
+function bleedWords(bl, secs) {
+  const m = Math.floor(secs / 60);
+  return (
+    (bl * 60 > 0.5 ? 'Losing blood fast.' : bl * 60 > 0.15 ? 'Losing blood.' : 'A slow bleed.') +
+    (secs < 3600 ? ' ' + (m < 1 ? 'Under a minute' : 'About ' + m + (m > 1 ? ' minutes' : ' minute')) + ' before he bleeds out.' : '')
+  );
+}
 function healInfo(g) {
   const s = g.s,
     o = op(g);
@@ -1405,44 +1392,38 @@ function healInfo(g) {
     const L = lifeInfo(g),
       sp = s.kit.tools.spray | 0,
       bd = s.kit.tools.bandage | 0,
-      rate =
-        Math.round(bl * 600) / 10 +
-        ' L a minute · ' +
-        Math.floor(L.secs / 60) +
-        ':' +
-        ('0' + Math.floor(L.secs % 60)).slice(-2) +
-        ' left';
+      rate = bleedWords(bl, L.secs);
     if (sp > 0 && o.wounds.some((w) => w.bl > 0 && !w.cl))
       return {
         cmd: ['H'],
-        name: 'Bleeding, ' + L.wounds + (L.wounds > 1 ? ' wounds' : ' wound'),
+        name: 'Bleeding from ' + (L.wounds > 1 ? L.wounds + ' wounds' : 'a wound'),
         act: 'SPRAY',
-        tool: 'Clotting spray · ' + sp + ' left',
+        tool: 'Clotting spray, ' + sp + (sp > 1 ? ' cans left.' : ' can left.'),
         skill: 'Medicine ' + o.sk.med,
         note: rate,
-        noise: 0,
+        noise: null,
       };
     if (bd > 0)
       return {
         verb: VERB.BAND,
-        name: 'Bleeding, ' + L.wounds + (L.wounds > 1 ? ' wounds' : ' wound'),
+        name: 'Bleeding from ' + (L.wounds > 1 ? L.wounds + ' wounds' : 'a wound'),
         act: 'BANDAGE',
         p: Math.round((0.5 + (o.sk.med | 0) / 200) * 100),
-        tool: 'Bandages · ' + bd + ' left · the worst wound',
+        tool: 'Binds the worst wound. ' + bd + (bd > 1 ? ' bandages left.' : ' bandage left.'),
         skill: 'Medicine ' + o.sk.med,
         note: rate,
-        noise: 0,
+        noise: null,
       };
   }
   if (s.loot.med > 0 && (o.sick >= 0 || o.hp < 3))
     return {
       verb: VERB.MED,
-      name: o.sick >= 0 ? 'Bitten, infected' : 'Hurt',
+      name: o.sick >= 0 ? 'The bite is infected' : 'Hurt',
       act: 'MEDICINE',
-      tool: 'Medicine · ' + s.loot.med + ' left',
+      tool: s.loot.med + (s.loot.med > 1 ? ' doses of medicine left.' : ' dose of medicine left.'),
       skill: '',
-      note: o.sick >= 0 ? 'Clears the bite' : 'Patches him up',
-      noise: 0,
+      note: o.sick >= 0 ? 'Clears the infection.' : 'Patches up his wounds.',
+      noise: null,
     };
   return null;
 }
@@ -1464,11 +1445,11 @@ function useInfo(g) {
       name: 'Crate under a shelf',
       act: 'LIFT',
       p: c.p,
-      tool: 'Bare hands',
+      tool: 'With his bare hands.',
       skill: 'Brawn ' + o.sk.brawn,
-      note: c.f + ' N under ' + c.kg + ' kg',
+      note: 'The shelf is heavy' + (c.p < 50 ? ' and he may not manage it.' : ', but he can shift it.'),
       noise: LIFT.noise,
-      why: prone ? 'Not while prone' : '',
+      why: prone ? 'He has to get up first.' : '',
     };
   }
   const lat = pryT(g);
@@ -1481,12 +1462,12 @@ function useInfo(g) {
       name: placeName(lat),
       act: 'PRY',
       p: c ? c.p : null,
-      tool: 'Crowbar' + (has ? ' · ' + s.kit.tools.crowbar + ' pulls' : ''),
+      tool: has ? 'With the crowbar. It is good for ' + s.kit.tools.crowbar + ' more.' : 'It needs a crowbar.',
       lack: !has,
       skill: 'Brawn ' + o.sk.brawn + ' · Mechanics ' + o.sk.mech,
-      note: c ? c.tip + ' N of ' + c.latch + ' at the tip' : 'Latched',
+      note: !c ? 'It is locked shut.' : c.tip >= c.latch ? 'He is strong enough to force it.' : 'The latch is stiff. It may take a few tries.',
       noise: PRY.noiseOk,
-      why: !has ? 'Needs a crowbar' : prone ? 'Not while prone' : '',
+      why: !has ? 'Find a crowbar first.' : prone ? 'He has to get up first.' : '',
     };
   }
   const ch = chargeInfo(g);
@@ -1500,11 +1481,11 @@ function useInfo(g) {
       verb: null,
       name: placeName(gl),
       act: 'BREAK THE GLASS',
-      tool: 'A shove, a thrown thing or a round',
+      tool: 'Shove it, throw something at it or shoot it.',
       skill: '',
-      note: 'Glass holds ' + GLASS.hold + ' N',
+      note: 'The glass is in the way.',
       noise: GLASS.noise,
-      why: 'Break the glass first',
+      why: 'Break the glass first.',
     };
   const jp = jeepUse(g);
   if (jp) return jp; // (version 103) beside the jeep: get in, or pour petrol in
@@ -1514,18 +1495,15 @@ function useInfo(g) {
     return {
       eid: tr.id,
       cmd: ['U'],
-      name: TRAP[tr.k].n + (tr.sprung ? ', sprung' : tr.hold ? ', holds ' + tr.hold + ' N' : ''),
+      name: TRAP[tr.k].n + (tr.sprung ? ', sprung' : ', set'),
       act: 'LIFT IT',
-      tool: 'Bare hands',
+      tool: 'Takes ' + pickSecs(tr) + ' seconds and goes back in the pack.',
       skill: '',
-      note:
-        pickSecs(tr) +
-        ' s, back into the kit' +
-        (tr.hits
-          ? ' · ' + tr.hits + (tr.k === 'spikes' ? ' trod on it' : ' caught')
-          : tr.peak
-            ? ' · took ' + tr.peak + ' N'
-            : ''),
+      note: tr.hits
+        ? (tr.k === 'spikes' ? 'Stepped on ' : 'Caught ') + (tr.hits > 1 ? tr.hits + ' times.' : 'once.')
+        : tr.peak
+          ? 'Something hit it.'
+          : 'Nothing has touched it.',
       noise: 0,
     };
   if (c) {
@@ -1537,9 +1515,12 @@ function useInfo(g) {
       name: placeName(c) + (c.t === 'zdead' && c.life && seen ? ', once ' + LIFEN[c.life] : ''),
       act: seen ? 'SEARCH AGAIN' : 'SEARCH',
       p: seen && !n ? null : Math.round(scavChance(o, c) * 100),
-      tool: 'Bare hands',
+      tool: '',
       skill: 'Scavenging ' + o.sk.scav,
-      note: seen ? boxItems(c).length + ' in sight' + (n ? '' : ', nothing hidden') : 'Not searched',
+      note: !seen
+        ? 'Not searched yet.'
+        : (boxItems(c).length ? boxItems(c).length + (boxItems(c).length > 1 ? ' things' : ' thing') + ' in it.' : 'Nothing left in it.') +
+          (n ? ' There may be more.' : ''),
       noise: PACK.searchNoise,
       study: !!studyT(g),
     };

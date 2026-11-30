@@ -191,12 +191,7 @@ function jeepPlace(g, ent) {
 function jeepBrief(g) {
   radio(
     g,
-    'MOTH',
-    'Your jeep is running on fumes: ' +
-      JEEP.fuel0 +
-      ' of a litre in the tank. The run home takes ' +
-      JEEP.need +
-      ' litres. Find petrol in the yard, pour it in, and drive out through the gate in the north wall.',
+    'MOTH', 'Your jeep is almost out of petrol. You need ' + JEEP.need + ' litres to get home. Find petrol in the yard, pour it into the tank, and drive out through the gate in the north wall.',
   );
 }
 function jeepFwd(g, e) {
@@ -382,12 +377,7 @@ function jeepAfter(g) {
     e.outSaid = 1;
     radio(
       g,
-      'MOTH',
-      'Not on ' +
-        e.fuel.toFixed(1) +
-        ' litres. You need ' +
-        JEEP.need +
-        ' to get home. Go back in and find more petrol.',
+      'MOTH', 'There is not enough petrol to get home. You need ' + JEEP.need + ' litres. Go back and find more.',
     );
   }
 }
@@ -475,10 +465,7 @@ function applyJeepSeat(g) {
   w.wake(e.b);
   radio(
     g,
-    'YOU',
-    e.fuel > 0
-      ? 'In. The engine catches. ' + e.fuel.toFixed(2) + ' litres in the tank.'
-      : 'In. The engine turns over and will not catch: the tank is dry.',
+    'YOU', e.fuel > 0 ? 'In. The engine catches.' + (e.fuel < JEEP.need ? ' Not enough petrol to get home yet.' : ' Enough petrol to get home.') : 'In. The engine turns over but will not catch. The tank is empty.',
   );
   return true;
 }
@@ -556,15 +543,7 @@ function jeepFillDone(g, j) {
   e.fuel = Math.min(JEEP.tankL, e.fuel + L);
   radio(
     g,
-    'YOU',
-    L +
-      (L === 1 ? ' litre' : ' litres') +
-      ' in. ' +
-      e.fuel.toFixed(1) +
-      ' in the tank' +
-      (e.fuel >= JEEP.need
-        ? ': enough to get home. The gate is in the north wall.'
-        : ', ' + JEEP.need + ' to get home.'),
+    'YOU', 'Poured in ' + L + (L === 1 ? ' litre.' : ' litres.') + (e.fuel >= JEEP.need ? ' That is enough to get home. The gate is in the north wall.' : ' I need about ' + Math.ceil(JEEP.need - e.fuel) + ' more to get home.'),
   );
 }
 // the USE card for the jeep: get out when in it; beside it, pour petrol if he has some, else get in
@@ -573,7 +552,10 @@ function jeepUse(g) {
     e = jeepOf(g),
     o = op(g);
   if (!e || !o) return null;
-  const note = 'Fuel ' + e.fuel.toFixed(2) + ' of ' + JEEP.tankL + ' L · ' + JEEP.need + ' L gets him home';
+  const fl = Math.floor(e.fuel + 0.05),
+    note =
+      (e.fuel < 0.05 ? 'The tank is empty.' : e.fuel < 1 ? 'Less than a litre in the tank.' : 'About ' + fl + (fl > 1 ? ' litres' : ' litre') + ' in the tank.') +
+      (e.fuel >= JEEP.need ? ' Enough to get home.' : ' He needs ' + JEEP.need + ' to get home.');
   if (s.drive) {
     const fast = Math.abs(jeepSpeed(g, e)) > JEEP.outV;
     return {
@@ -581,11 +563,11 @@ function jeepUse(g) {
       cmd: fast ? null : ['J'],
       name: JEEPN,
       act: 'GET OUT',
-      tool: e.on ? 'Engine running' : 'Engine off',
+      tool: e.on ? 'The engine is running.' : 'The engine is off.',
       skill: '',
       note,
-      noise: 0,
-      why: fast ? 'Slow down first' : '',
+      noise: null,
+      why: fast ? 'Slow down first.' : '',
     };
   }
   if (jeepTrunk(g)) return null; // the trunk is searched like a place (cacheNear)
@@ -598,10 +580,10 @@ function jeepUse(g) {
       cmd: ['G'],
       name: JEEPN,
       act: 'FILL TANK',
-      tool: L + ' L of petrol · ' + L * JEEP.pour + ' s',
+      tool: 'Pours in ' + L + (L > 1 ? ' litres' : ' litre') + ' of petrol. Takes ' + L * JEEP.pour + ' seconds.',
       skill: '',
       note,
-      noise: 0,
+      noise: null,
     };
   }
   const prone = o.stance === STANCE.PRONE;
@@ -610,10 +592,10 @@ function jeepUse(g) {
     cmd: prone ? null : ['J'],
     name: JEEPN,
     act: 'GET IN',
-    tool: e.fuel > 0 ? 'Drive with the move stick' : 'The tank is dry',
+    tool: e.fuel > 0 ? 'Drive with the move stick.' : 'It will not go without petrol.',
     skill: '',
     note,
-    noise: 0,
-    why: prone ? 'Not while prone' : '',
+    noise: null,
+    why: prone ? 'He has to get up first.' : '',
   };
 }

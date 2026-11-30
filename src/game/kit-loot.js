@@ -89,14 +89,7 @@ function lootEnt(g, o, e) {
     }
   radio(
     g,
-    'ROOK',
-    (got.length ? 'Took ' + got.join(', ') + '.' : 'Nothing I can carry.') +
-      (left.length ? ' No room for the ' + left.join(', ') + '.' : '') +
-      ' Pack ' +
-      (o.load | 0) +
-      ' of ' +
-      PACK.cap +
-      '.',
+    'ROOK', (got.length ? 'Took ' + got.join(', ') + '.' : 'Nothing I can carry.') + (left.length ? ' No room for the ' + left.join(', ') + '.' : '') + (o.load >= PACK.cap ? ' My pack is full.' : o.load > PACK.free ? ' My pack is heavy. It slows me down.' : ''),
   );
 }
 // ---- CONTAINERS AS INVENTORIES (the yard): Search opens a container (1 point, a little noise) and shows what is in it beside what Rook
@@ -251,7 +244,7 @@ function kitOk(g) {
 function applyKitSwap(g, slot, pi) {
   const s = g.s,
     o = op(g);
-  if (!kitOk(g) || !(slot === 0 || slot === 1) || !(pi >= 0 && pi < s.kit.pack.length) || s.ap < 1) return false;
+  if (!kitOk(g) || !(slot === 0 || slot === 1 || (slot === 2 && s.kit.ready.length > 2)) || !(pi >= 0 && pi < s.kit.pack.length) || s.ap < 1) return false;
   const a = s.kit.ready[slot],
     b = s.kit.pack[pi];
   s.kit.ready[slot] = b;
@@ -271,7 +264,7 @@ function applyKitDrop(g, where, i) {
     o = op(g);
   if (!kitOk(g)) return false;
   if (where === 0) {
-    if (!(i === 0 || i === 1) || !s.kit.ready[i]) return false;
+    if (!(i === 0 || i === 1 || i === 2) || !s.kit.ready[i]) return false;
     s.kit.ready[i] = null;
   } else {
     if (!(i >= 0 && i < s.kit.pack.length)) return false;

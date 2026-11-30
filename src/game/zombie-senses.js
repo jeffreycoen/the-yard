@@ -216,6 +216,33 @@ function planZ(g, e) {
     } /* nothing of him for ZG.give seconds: it gives up where it is (version 68) */
     e.zst = !e.noticed ? 'unaware' : now - (e.senseT | 0) < ZG.hunt * 60 ? 'hunting' : 'searching';
     const fallen = Mx.mechFallen(mech);
+    if (!e.noticed && e.wander && !fallen) {
+      const Wt = e.wander;
+      if (e.wanderAt != null && (s.steps | 0) < e.wanderAt) return { ty: 'zgo', tx: x, tz: z, ex: x, ez: z }; /* waiting its turn in the column */
+      if (Math.hypot(Wt[0] - x, Wt[1] - z) > 1.2) {
+        let W = Wt;
+        const Ry = g.M.yard,
+          rd = g.M.road;
+        if (rd && Ry && Math.abs(z) > Ry - 1.5 && Math.sign(z) !== Math.sign(Wt[1] - z)) {
+          let lo = rd.x - rd.hw + 0.9,
+            hi = rd.x + rd.hw - 0.9;
+          const gz = Math.sign(z) * (Ry - 3),
+            jp = s.ents.find((q) => q.t === 'jeep' && q.b != null);
+          if (jp && Math.hypot(px(g, jp.b) - rd.x, pz(g, jp.b) - gz) < 6) {
+            if (px(g, jp.b) > rd.x) hi = Math.min(hi, rd.x - 0.6);
+            else lo = Math.max(lo, rd.x + 0.6);
+          } /* the jeep standing in the road near the gap: in by the other half of the road */
+          W = [Math.max(lo, Math.min(hi, x)), gz];
+        } /* still at or beyond the wall: first in through the gap, along the road */
+        else if (!lineFree(g.M, x, z, Wt[0], Wt[1])) {
+          const wp = stepToward(g.M, x, z, Wt[0], Wt[1], 40);
+          if (wp) W = [wp[0], wp[1]];
+        }
+        if (mech.frozen && !mech.zwA) zFreeze(g, e, false);
+        return { ty: 'zgo', tx: W[0], tz: W[1], ex: Wt[0], ez: Wt[1] };
+      }
+      e.wander = null;
+    } /* (version 106) one come in from outside, still unaware: it walks on to the spot it makes for, round what stands between, then stands there */
     if (!e.noticed) {
       if (!mech.frozen && !zStirs(mech) && (fallen || mech.state.mode !== 'FALLEN') && (fallen || !zwIdle(g, e, mech)))
         zFreeze(g, e, true);

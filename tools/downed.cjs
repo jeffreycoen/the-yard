@@ -54,7 +54,7 @@ for (let k = 0; k < 120 && !(e.noRise || e.st === Gm.ST.DOWN); k++) {
     Gm.runToRest(g);
   }
   shots += a0 - s.kit.ammo[Gm.WPN[wid].a];
-  for (const r of s.radio.slice(r0)) if (/ round at /.test(r.txt)) struck++;
+  for (const r of s.radio.slice(r0)) if (/ round at /.test(r.d || r.txt)) struck++;
 }
 const M = Gm.zOf(g, e);
 console.log(

@@ -71,6 +71,27 @@ function camOnRook(al) {
     k = al == null ? 1 : al,
     o = b * S,
     p = P && k < 1 ? [P[o] + (F[o] - P[o]) * k, P[o + 2] + (F[o + 2] - P[o + 2]) * k] : [F[o], F[o + 2]];
+  {
+    // (version 108) THE SCOPE'S VIEW: with the silenced rifle in his hands the view slides toward the reticle (RET.look of the way), so a far target is on the
+    // screen, but never so far that Rook leaves it. Without it the view eases back onto him.
+    const cm = A.cam,
+      t = [0, 0];
+    if (A.g.s.live === 2 && A.ret && heldId(A.g) === 'snp') {
+      const r0 = cm.project(p[0], 0, p[1]),
+        q = cm.project(p[0] + A.ret[0], 0, p[1] + A.ret[1]),
+        sx = Math.max(-(cm.w * 0.5 - 56), Math.min(cm.w * 0.5 - 56, (q[0] - r0[0]) * RET.look)),
+        sy = Math.max(-(cm.h * 0.5 - 130), Math.min(cm.h * 0.5 - 130, (q[1] - r0[1]) * RET.look)),
+        a = cm.unproject(cm.w / 2, cm.h / 2, 0),
+        b2 = cm.unproject(cm.w / 2 + sx, cm.h / 2 + sy, 0);
+      t[0] = b2[0] - a[0];
+      t[1] = b2[2] - a[2];
+    }
+    const so = A.scopeOff || (A.scopeOff = [0, 0]);
+    so[0] += (t[0] - so[0]) * 0.12;
+    so[1] += (t[1] - so[1]) * 0.12;
+    p[0] += so[0];
+    p[1] += so[1];
+  }
   const c = camAt(p);
   /* where he is drawn this frame, between steps */ A.cam.tx = c[0];
   A.cam.tz = c[1];

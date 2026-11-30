@@ -83,7 +83,7 @@ function draw(alpha, t, dt) {
   /* each zombie he cannot see is hidden on its own */ fogDraw(g);
   {
     const kv = twinVerb(g),
-      kw = kv && !isThr(kv) ? s.kit.ready[kv - VERB.W1] : s.kit.ready[0];
+      kw = kv && !isThr(kv) ? s.kit.ready[Gm.wSlot(kv)] : s.kit.ready[0];
     const og = Gm.op(g) && Gm.op(g).gun;
     SCN.setGun(kw ? kw.id : 'r22', Gm.gunProf(og && og.wid), og && og.wid);
   }
@@ -861,7 +861,7 @@ function draw(alpha, t, dt) {
         vname(PG(), A.verb) +
         (aimPart() ? ' · ' + Gm.PARTN[aimPart()] : '') +
         (ch ? ' · <b class="pct">' + ch.p + '% to hit</b>' : '') +
-        ' · ' +
+        (A.g.s.live === 2 ? (extra ? ' <i>· ' + extra + '</i>' : '') + cv : ' · ' + /* (version 105) in the yard time runs, so no action points are shown */
         '◆'.repeat(c) +
         ' ' +
         c +
@@ -870,7 +870,7 @@ function draw(alpha, t, dt) {
         ' left after' +
         (extra ? ' · ' + extra : '') +
         '</i>' +
-        cv;
+        cv);
       if (h !== A.tagH) {
         A.tagH = h;
         tag.innerHTML = h;
