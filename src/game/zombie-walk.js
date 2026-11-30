@@ -33,6 +33,10 @@ const ZW = {
   sway: 0.025, // (version 102) m its hips drift side to side when it stands (a little less fore and aft); my choice, a person standing sways 1 to 3 cm
   swayT: 3.5, // s for one side-to-side sway, each zombie between 0.8 and 1.2 times this
   swayIn: 1.0, // s to ease into the sway once it stands
+  gapR: 1.1, // (version 112) m between hips within which it steers away from another zombie (my choice: a little more than a shoulder's width each)
+  gapMin: 0.6, // m short of one squarely ahead where it has slowed to a stop
+  gapP: 1.6, // m it keeps from one in its physics body (arms out, reaching, swaying)
+  gapK: 1.2, // how hard it steers away, against its pull toward where it is going
   crawl: 1, // (version 100) a downed zombie that cannot get up crawls by a scripted crawl, handed to physics at any touch
   crawlIn: 0.8, // s to ease from how it lies into lying face down
   crawlT: 1.4, // s for one full cycle of its two arms (each reaches once)
@@ -792,9 +796,43 @@ function zwStep(g, e, m) {
   if (close || (e.act && e.act.ty === 'zgo')) {
     const tx = close ? px(g, oh.b) : e.act.tx,
       tz = close ? pz(g, oh.b) : e.act.tz; /* hunting him within 4 m: straight at him */
-    const dx = tx / MS - A.x,
-      dz = tz / MS - A.z,
-      d = Math.hypot(dx, dz);
+    let dx = tx / MS - A.x,
+      dz = tz / MS - A.z;
+    const d = Math.hypot(dx, dz);
+    // (version 112) KEEPING CLEAR OF THE OTHERS. A person walking in a crowd steers round the one ahead and waits behind it rather than walk into it;
+    // so does the cycle, by where the others are (walking, standing in their bodies, or lying): within ZW.gapR of another's hips it turns away in
+    // proportion to how close, and one squarely ahead of it within ZW.gapR slows it to a stop ZW.gapMin short. Walking into another hands both to
+    // physics (zwTouch); in a horde that happened at every gate and corner and was most of what a horde cost.
+    let slow = 1;
+    if (ZW.gapR) {
+      let rx = 0,
+        rz = 0;
+      const R = ZW.gapR / MS,
+        hx = C.fm.sin(A.yaw),
+        hz = C.fm.cos(A.yaw);
+      for (const q of s.zw.mechs) {
+        if (q === m || !q.zd) continue;
+        const Q = q._zwA,
+          qx = Q ? Q.x : q.hull.pos.x,
+          qz = Q ? Q.z : q.hull.pos.z,
+          ox = A.x - qx,
+          oz = A.z - qz,
+          od = Math.hypot(ox, oz),
+          Rq = Q ? R : ZW.gapP / MS; /* one in its physics body reaches and sways with its arms out: kept further from */
+        if (od >= Rq || od < 1e-6) continue;
+        const w = 1 - od / Rq;
+        rx += (ox / od) * w;
+        rz += (oz / od) * w;
+        const ahead = -(ox * hx + oz * hz),
+          side = Math.abs(ox * hz - oz * hx);
+        if (ahead > 0 && side < 0.45 / MS) slow = Math.min(slow, Math.max(0, (ahead * MS - ZW.gapMin * Rq / R) / ((Rq - ZW.gapMin * Rq / R) * MS)));
+      }
+      if (rx || rz) {
+        const dl = Math.hypot(dx, dz) || 1;
+        dx = dx / dl + rx * ZW.gapK;
+        dz = dz / dl + rz * ZW.gapK;
+      }
+    }
     const rch = !close && e.act && e.act.corner ? ZCORNER : ZD.reach; /* (version 104) a corner of its route: walked right up to */
     if (close || d * MS > rch) {
       let err = C.fm.atan2(dx, dz) - A.yaw;
@@ -813,6 +851,7 @@ function zwStep(g, e, m) {
               1,
               (d * MS - rch) / 0.5,
             )); /* (version 76) as fast as its legs have strength left; near him it slows to a stop ZW.stopD away */
+      v *= slow; /* (version 112) one squarely ahead: it waits behind it */
     }
   }
   if (A.halt) v = 0;

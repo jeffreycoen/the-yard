@@ -126,7 +126,9 @@ function yardLine(s, o) {
             ? ' None are on their feet.'
             : up === ZK.length
               ? ZK.length > 1
-                ? ' All ' + up + ' are on their feet.'
+                ? up === 2
+                  ? ' Both are on their feet.'
+                  : ' All ' + up + ' are on their feet.'
                 : ''
               : ' ' + up + (up > 1 ? ' are' : ' is') + ' on ' + (up > 1 ? 'their' : 'its') + ' feet.') +
         (nH > 1 ? ' <b class="sick">' + nH + ' are coming for you.</b>' : ''),
@@ -178,7 +180,9 @@ function yardLine(s, o) {
     const L = [hp, bl > 0 ? '<b class="sick">You are bleeding.</b>' : '', bw].filter(Boolean);
     if (L.length) you = '<br>' + L.join(' ');
   }
+  const gl = goalLine(A.g);
   $('obj').innerHTML =
+    (gl ? gl + '<br>' : '') +
     zl +
     (s.peace ? ' &nbsp;<b class="peace">peaceful</b>' : '') +
     (o.sickT != null ? '' /* the red countdown shows it now */ : o.sick >= 0 ? ' &nbsp;<b class="sick">You are infected.</b>' : '') +
@@ -465,7 +469,7 @@ function refreshAct() {
         ? s.hide.crack
           ? 'SHUT IT'
           : 'LOOK OUT'
-        : ['STAND', 'CROUCH', 'PRONE'][Gm.op(g).stance | 0]; /* (version 112) shut in a place to hide, this button holds the door or lid open a crack to see out */
+        : ['STAND', 'CROUCH', 'PRONE'][Gm.op(g).stance | 0]; /* (version 120) shut in a place to hide, this button holds the door or lid open a crack to see out */
     const ui = Gm.useInfo(g),
       hi = Gm.healInfo(g);
     $('tuse').disabled = !ui || ui.busy || (ui.verb == null && !ui.cmd);

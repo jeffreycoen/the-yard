@@ -286,6 +286,106 @@
       part(Hd[0], Hd[1], Hd[2], 0.045 * k, 0.05 * k, 0.05 * k, SOFT, L.gloves, MAT.GEAR);
     }
   }
+  // (version 119) PLANTED LEGS, any way he goes: crouched, each foot set down and kept still on the ground while he passes over it, along whatever way he
+  // is going (forward, sideways, backward), then lifted and carried on; lying flat, each knee drawn up beside him, set on the ground and kept there while
+  // it pushes him along, then drawn up again (the belly drags on the ground, as it does in a low crawl). Thigh and shin reach the planted point through
+  // the hip and knee in three dimensions, drawn as limbs from point to point. The cycle is the gait's own count of ground covered, so nothing planted slides.
+  function legs3(L, k, H, hipY, hipZ, ph, pose, st) {
+    const cw = bqw,
+      cx = -bqx,
+      cy = -bqy,
+      cz2 = -bqz,
+      vx = pose.vw[0],
+      vz = pose.vw[1];
+    // his speed in the frame being drawn: the body's turn undone (q* v q)
+    const tx = 2 * (cy * vz - cz2 * 0),
+      ty = 2 * (cz2 * vx - cx * vz),
+      tz = 2 * (cx * 0 - cy * vx),
+      lx = vx + cw * tx + (cy * tz - cz2 * ty),
+      lz = vz + cw * tz + (cx * ty - cy * tx),
+      lsp = Math.hypot(lx, lz),
+      ux = lsp > 1e-3 ? lx / lsp : 0,
+      uz = lsp > 1e-3 ? lz / lsp : 1,
+      go = Math.min(1, (pose.sp || 0) / 0.2),
+      sL = pose.sL || 1.0,
+      T1 = 0.384,
+      S1 = 0.344,
+      gy = -H;
+    const prone = pose.stance === 2,
+      share = prone ? 0.6 : 0.62,
+      cyc = prone ? 0.5 : sL, // ground covered per cycle: a knee's push is shorter than a step
+      d = ((share * cyc) / 2) * go,
+      phc = ph * (sL / cyc);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1,
+        hx = side * 0.095 * k;
+      let u = (phc / (2 * Math.PI) + (i ? 0.5 : 0)) % 1;
+      if (u < 0) u += 1;
+      let s0, lift;
+      if (u < share) {
+        s0 = d - (2 * d * u) / share;
+        lift = 0;
+      } else {
+        const q = (u - share) / (1 - share);
+        s0 = -d + 2 * d * (q * q * (3 - 2 * q));
+        lift = (prone ? 0.05 : 0.09) * go * Math.sin(Math.PI * q);
+      }
+      if (!prone) {
+        const ax = side * 0.11 + ux * s0,
+          ay = gy + 0.085 + lift,
+          az = hipZ + 0.1 + uz * s0; // the ankle, over the sole set down
+        let dx = ax - hx,
+          dy = ay - hipY,
+          dz = az - hipZ;
+        let r = Math.hypot(dx, dy, dz);
+        const rm = T1 + S1 - 1e-3;
+        if (r > rm) {
+          dx *= rm / r;
+          dy *= rm / r;
+          dz *= rm / r;
+          r = rm;
+        }
+        dx /= r;
+        dy /= r;
+        dz /= r;
+        // the knee bends forward: the part of "forward" across the hip-to-ankle line
+        let px = 0 - dz * 0 - dx * dz,
+          py = -dy * dz,
+          pz = 1 - dz * dz;
+        const pl = Math.hypot(px, py, pz) || 1;
+        px /= pl;
+        py /= pl;
+        pz /= pl;
+        const a = (T1 * T1 - S1 * S1 + r * r) / (2 * r),
+          h = Math.sqrt(Math.max(0, T1 * T1 - a * a)),
+          kx = hx + dx * a + px * h,
+          ky = hipY + dy * a + py * h,
+          kz = hipZ + dz * a + pz * h,
+          Ax = hx + dx * r,
+          Ay = hipY + dy * r,
+          Az = hipZ + dz * r;
+        seg(hx, hipY, hipZ, kx, ky, kz, 0.1 * k, L.suit2, L.m2, CYL + 0.24);
+        part(kx, ky, kz, 0.08 * k, 0.08 * k, 0.085 * k, ELL, L.suit2, L.m2, 0);
+        seg(kx, ky, kz, Ax, Ay, Az, 0.084 * k, L.suit2, L.m2, CYL + 0.3);
+        part(Ax, Ay - 0.04, Az + 0.04, 0.076 * k, 0.05, 0.13 * k, SOFT, L.boots, MAT.GEAR, 0);
+      } else {
+        // the knee: set on the ground beside him and pushed back, as far out to the side as the thigh's length leaves it
+        const kz = hipZ - 0.2 + uz * s0,
+          ky = gy + 0.06 + lift,
+          dzk = kz - hipZ,
+          dyk = ky - hipY,
+          out = Math.sqrt(Math.max(0.0025, T1 * T1 - dzk * dzk - dyk * dyk)),
+          kx = hx + side * out + ux * s0 * 0.5;
+        const Ax = hx + side * out * 0.55,
+          Ay = gy + 0.06,
+          Az = kz - Math.sqrt(Math.max(0, S1 * S1 - (kx - Ax) * (kx - Ax))); // the shin trailing back along the ground
+        seg(hx, hipY, hipZ, kx, ky, kz, 0.1 * k, L.suit2, L.m2, CYL + 0.24);
+        part(kx, ky, kz, 0.08 * k, 0.08 * k, 0.085 * k, ELL, L.suit2, L.m2, 0);
+        seg(kx, ky, kz, Ax, Ay, Az, 0.084 * k, L.suit2, L.m2, CYL + 0.3);
+        part(Ax, Ay, Az - 0.06, 0.076 * k, 0.05, 0.13 * k, SOFT, L.boots, MAT.GEAR, HPI); // the boot, toes down, heel up
+      }
+    }
+  }
   function rookAim(L, k, hipY, hipZ, lean, la, lb, st, pose) {
     const TH = 0.6,
       c = Math.cos(TH),
@@ -300,11 +400,13 @@
     bqx = yq[1];
     bqy = yq[2];
     bqz = yq[3]; // the bladed frame
-    for (let i = 0; i < 2; i++) {
-      const side = i ? 1 : -1;
-      fr(side * 0.095 * k, hipY, hipZ, 0);
-      leg(L, k, 0.8, la[i], lb[i], side, st);
-    }
+    if (pose.legs3) legs3(L, k, pose.H, hipY, hipZ, pose.ph, pose, st);
+    else
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1;
+        fr(side * 0.095 * k, hipY, hipZ, 0);
+        leg(L, k, 0.8, la[i], lb[i], side, st);
+      }
     fr(0, hipY, hipZ, lean);
     torso(L, k, 1, st, pose);
     bqw = sw;
@@ -817,6 +919,31 @@
       ab = [-0.4, -0.4];
       ht = -1.05;
     }
+    // (version 119) going from one stance to another takes its time (game.js STN_T): the figure is eased from the stance it left into this one
+    pose.legs3 = st === 'rook' && pose.vw && (pose.stance === 1 || pose.stance === 2) && !pose.trans && !pose.off;
+    pose.H = H;
+    pose.ph = ph;
+    if (pose.trans && st === 'rook') {
+      const f0 = pose.trans.from,
+        B = [
+          { y: 0.803, z: 0, le: 0.05, la: [0, 0], lb: [0, 0], aa: [0, 0], ab: [-0.2, -0.2], ht: 0 },
+          { y: 0.47, z: -0.12, le: 0.55, la: [-1.25, -1.05], lb: [1.9, 1.75], aa: [-0.5, -0.7], ab: [-0.9, -0.8], ht: -0.35 },
+          { y: 0.13, z: -0.25, le: HPI - 0.1, la: [HPI - 0.02, HPI - 0.02], lb: [0.05, 0.05], aa: [-1.3, -1.3], ab: [-0.4, -0.4], ht: -1.05 },
+        ][f0],
+        q = Math.max(0, Math.min(1, pose.trans.k)),
+        f = q * q * (3 - 2 * q),
+        mix = (a0, a1) => a0 + (a1 - a0) * f;
+      hipY = mix(-H + B.y, hipY);
+      hipZ = mix(B.z, hipZ);
+      lean = mix(B.le, lean);
+      ht = mix(B.ht, ht);
+      for (let i = 0; i < 2; i++) {
+        la[i] = mix(B.la[i], la[i]);
+        lb[i] = mix(B.lb[i], lb[i]);
+        aa[i] = mix(B.aa[i], aa[i]);
+        ab[i] = mix(B.ab[i], ab[i]);
+      }
+    }
     if (st === 'dead') {
       aa = [-1.35 + 0.14 * Math.sin(ph * 0.5), -1.15 - 0.14 * Math.sin(ph * 0.5)];
       ab = [-0.2, -0.3];
@@ -866,11 +993,13 @@
       );
       return;
     }
-    for (let i = 0; i < 2; i++) {
-      const side = i ? 1 : -1;
-      fr(side * 0.095 * k, hipY, hipZ, 0);
-      leg(L, k, 0.8, la[i], lb[i], side, st);
-    }
+    if (pose.legs3) legs3(L, k, H, hipY, hipZ, ph, pose, st);
+    else
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1;
+        fr(side * 0.095 * k, hipY, hipZ, 0);
+        leg(L, k, 0.8, la[i], lb[i], side, st);
+      }
     fr(0, hipY, hipZ, lean);
     torso(L, k, u, st, pose);
     if (pose.gun && !pose.off) {
@@ -1323,6 +1452,11 @@
       const pose = {
         sp,
         sL,
+        vw: [F[o + O.VX], F[o + O.VZ]],
+        trans:
+          kind === K.OP && e && e.stDur > 0 && g && (g.s.steps | 0) - (e.stT0 | 0) < e.stDur
+            ? { from: e.stFrom | 0, k: ((g.s.steps | 0) - (e.stT0 | 0)) / e.stDur }
+            : null,
         aim: (e && e.st === ST.ALERT) || (kind === K.OP && opt && opt.opAim && e === Gm.op(g)),
         stance: kind === K.OP && e ? e.stance | 0 : 0,
         bound: e && e.st === ST.BOUND,
@@ -1827,6 +1961,13 @@
           );
         }
       }
+      return;
+    }
+    if (kind === K.CRATE && e && e.t === 'stone') {
+      // (version 110) a block of the stone field wall: pale weathered limestone, each a little different, with the mortar that clings to it set back from its faces
+      const v = ((b * 2654435761) >>> 0) / 4294967296;
+      part(0, 0, 0, hx - 0.006, hy - 0.006, hz, SOFT, [0.6 + v * 0.1, 0.57 + v * 0.08, 0.5 + v * 0.06], MAT.GEAR);
+      part(0, 0, 0, hx + 0.004, hy + 0.004, hz * 0.9, BOXS, [0.66, 0.63, 0.57], MAT.GEAR, 0);
       return;
     }
     if (kind === K.CRATE && e && e.t === 'wallb') {
@@ -3081,7 +3222,7 @@
       }
       if (pass === 0) {
         R.nOps = R.n;
-        R.silA = g.s.hide ? 0.14 : 0.5; // (version 112) under the box or shut in, his see-through shape is faint, so the box or the place shows
+        R.silA = g.s.hide ? 0.14 : 0.5; // (version 120) under the box or shut in, his see-through shape is faint, so the box or the place shows
       }
     }
     for (const d of SC.decor)

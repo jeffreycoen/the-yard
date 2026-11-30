@@ -98,7 +98,9 @@ function icoOf(it) {
     : it.k === 'tool'
       ? it.t
       : it.k === 'ammo'
-        ? 'ammo'
+        ? ICO['a_' + it.a]
+          ? 'a_' + it.a
+          : 'ammo'
         : it.k === 'thr'
           ? it.t
           : it.k === 'mat'
@@ -111,7 +113,10 @@ function icoOf(it) {
 }
 function svgI(n) {
   if (!document.getElementById('st-steel')) document.body.insertAdjacentHTML('beforeend', ICODEFS);
-  return '<svg viewBox="0 0 64 64" class="ic"><g filter="url(#st-grime)">' + (ICO[n] || '') + '</g></svg>';
+  if (typeof IADEFS === 'string' && !document.getElementById('ia-gm')) document.body.insertAdjacentHTML('beforeend', IADEFS);
+  const I = ICO[n];
+  if (I && I.v) return '<svg viewBox="' + I.v + '" class="ic ia">' + I.d + '</svg>'; // (version 115) the redrawn pictures (item-art.js)
+  return '<svg viewBox="0 0 64 64" class="ic"><g filter="url(#st-grime)">' + (I || '') + '</g></svg>';
 }
 function catOf(it) {
   return it.k === 'wpn'

@@ -51,9 +51,9 @@ const GUNP = {
     ],
   },
 };
-// (version 108) the silenced rifle: the long body's size (it is drawn as the scoped, suppressed rifle), at 3.9 kg: a short bolt rifle of about 2.8 kg, its scope
-// 0.6 kg and suppressor 0.5 kg (from memory of such rifles)
-GUNP.snp = { kg: 3.9 };
+// (version 117) the silenced rifle: the long body's size (it is drawn as the scoped, suppressed rifle), at 4.7 kg: a short .458 rifle of about 3.6 kg, a scope
+// and a suppressor (from memory)
+GUNP.snp = { kg: 4.7 };
 const _gunProf = {};
 function gunProf(wid) {
   const k = wid && GUNP[wid] ? wid : '';
@@ -300,7 +300,7 @@ function stickStep(g) {
   /* he turns to the aim; no spin is left in him */ if (!o.stk) return;
   const b = o.b * S,
     st = s.stick,
-    vm = STICK.v[o.stance | 0],
+    vm = stanceBusy(g, o) ? 0 : STICK.v[o.stance | 0], // (version 119) getting up or down: he does not set off until it is done
     rr = st ? Math.hypot(st[0], st[1]) : 0;
   const sl = hillSlope(g, o); // (version 94) the slope under his feet, where he stands on the hill (hills.js); null on level ground
   let tx = st ? st[0] * rr * vm : 0,

@@ -7,11 +7,11 @@ const OSEE = { cone: (120 * Math.PI) / 180, far: 40, near: 1.2, eye: 0.65 };
 function eyeOf(g, o) {
   const F = g.w.F,
     b = o.b * S,
-    he = o === op(g) && hideEye(g); // (version 112) in a place held open a crack, he looks out from the gap (hide.js)
+    he = o === op(g) && hideEye(g); // (version 120) in a place held open a crack, he looks out from the gap (hide.js)
   if (he) return he;
   return [F[b + O.PX], F[b + O.PY] + F[b + O.HY] * OSEE.eye, F[b + O.PZ]];
 }
-// the way he looks: the way his body faces, or, his face at the gap of a place held open a crack, out of its front (version 112, hide.js)
+// the way he looks: the way his body faces, or, his face at the gap of a place held open a crack, out of its front (version 120, hide.js)
 function sightFwd(g, o) {
   if (o === op(g) && hideEye(g)) {
     const A = hideAt(g, g.s.ents[g.s.hide.id]);
@@ -45,7 +45,7 @@ function seesPt(g, o, x, y, z, own) {
     dy = y - E[1],
     dz = z - E[2];
   const d = Math.hypot(dx, dy, dz) || 1e-6;
-  if (Math.hypot(dx, dz) < OSEE.near && !(o === op(g) && g.s.hide && !g.s.hide.worn)) return true; // (version 112) shut in, nothing is sensed through the walls
+  if (Math.hypot(dx, dz) < OSEE.near && !(o === op(g) && g.s.hide && !g.s.hide.worn)) return true; // (version 120) shut in, nothing is sensed through the walls
   if (d > OSEE.far) return false;
   const f = sightFwd(g, o),
     c = (dx * f[0] + dz * f[2]) / (Math.hypot(dx, dz) || 1e-6);

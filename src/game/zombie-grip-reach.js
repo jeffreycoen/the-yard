@@ -10,7 +10,7 @@ function zHold(g, cw, m) {
     ob = o.b * S,
     hand = { 19: 'L', 20: 'R' };
   m.hold = m.hold || {};
-  const inP = zAtHide(g, e); // (version 112) the place he is shut in, if it knows he is in there: its hands take hold of that too (hide.js)
+  const inP = zAtHide(g, e); // (version 120) the place he is shut in, if it knows he is in there: its hands take hold of that too (hide.js)
   for (const c of cw.contacts) {
     const b = c.b;
     if (!b) continue;
@@ -72,7 +72,7 @@ function zHold(g, cw, m) {
     const h = m.hold[sd];
     if (!h) continue;
     if (h.tb != null && h.tb !== o.b) {
-      // (version 112) a hand on a panel of the place he is in: the same grip, pulling hand and panel together (hide.js)
+      // (version 120) a hand on a panel of the place he is in: the same grip, pulling hand and panel together (hide.js)
       if (!inP || inP.parts.indexOf(h.tb) < 0 || !zHoldPanel(g, m, h, dts)) {
         m.hold[sd] = null;
         m['free' + sd] = s.steps + 30;
@@ -199,14 +199,14 @@ function zReach(g, e, m) {
       const hp = m.hold && m.hold[sd],
         pe = hp && hp.tb != null && hp.tb !== o.b ? zAtHide(g, e) : null;
       if (pe) {
-        // (version 112) its hand on the place he is in: it heaves a lid (or the box's top) up, and pulls a door or a wall back toward itself, with all
+        // (version 120) its hand on the place he is in: it heaves a lid (or the box's top) up, and pulls a door or a wall back toward itself, with all
         // the arm has (hide.js). The arm angles are my choice; what comes of them is the joints' strength against what holds the panel
         const up = hp.tb === pe.door ? HIDEK[pe.k].hg === 'lid' : hp.tb === pe.parts[0] && pe.k === 'carton';
         j.tauMax = ZC.sh;
         j.target = up ? -2.4 : -0.5;
         if (el && !el.torn) el.target = up ? -0.2 : -1.6;
       } else {
-        // (version 112) knowing he is under a lid, it reaches over the top for it rather than at the front (my angle)
+        // (version 120) knowing he is under a lid, it reaches over the top for it rather than at the front (my angle)
         const pl = zAtHide(g, e);
         if (pl && HIDEK[pl.k].hg === 'lid') j.target -= 0.45;
         if (el && !el.torn) el.target = -0.35;

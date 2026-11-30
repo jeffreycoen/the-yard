@@ -1079,7 +1079,64 @@ Asked through the coordinator after the version 108 report said none could be fo
 - The 15 m test shot of version 108 that missed (seed 7, phone): the reticle was set on the zombie's middle, but with no tag the shot goes to the top of whatever is under the reticle (aimSpot in attack.js casts down from 6 m). That was the crown of its head, so the line from his muzzle (1.37 m up, 14 m off) rose 0.027 rad and passed over the head; the round was at 2.0 m when it was past it. The aim and the round both did what the code says. Tagging the zombie aims at its middle instead. Not changed: how the reticle picks its height is aiming, not this rifle.
 - Also seen in that test: ATTACK held fires every 0.7 s until let go, as designed; the test held it too long and spent 9 rounds.
 
-## Version 112: hiding, round two (the dead get at him, doors that swing, looking out, cupboards in the kiosk and garage)
+## Version 113: the goal on screen, and tips for a first game
+
+Asked for: "we need to tell the player to search around for gas. we need a brief tutorial for how to play the game".
+
+The goal. The first line at the top, in amber, while the tank is short: "Find petrol for the jeep: 0 of 8 litres in the tank." When he carries some it adds "You carry 2 litres. Pour them in at the jeep." Once the tank has enough: "The tank has enough. Get in and drive out through the gate in the north wall." (goalLine in src/app/tips.js.)
+
+The tutorial. Short tips, one card at a time just under the top lines, each shown when its moment comes in the first game: the goal; the left stick; the right stick, ATTACK and tagging; USE to search purple-outlined things; taking petrol to the jeep; the sight cones and crouching; one noticing him (SWAP, the silenced rifle, head shots); hiding places and the carried box; treating wounds; MAKE; the dead wandering in (after two minutes); and driving out once the tank has enough. A card goes when he does the thing, taps OK (on finger landing), or after 9 to 15 seconds. "No more tips" turns them off. Seen tips are kept in this browser, so they do not come back next game; How to play has "Show the tips again". The opening card is shorter: the goal and the two sticks, then the tips take over. How to play has a paragraph on hiding. Wording, order and timings are my choices.
+
+Not done: tips do not point at the button they talk about. On a computer the tips still say "stick" first and the computer keys second. Quick tests 34 of 35 (the long-standing seed 777 preview hash).
+## Version 114: the dead that wander in carry things
+
+Jeff, 23:15 UTC 2026-11-30: "zombies that wander in can carry different items. that's something i want". Every kind, count and share below is my choice.
+
+- Each one that comes in from outside was someone in life: a medic, guard, yard hand, cook or hunter (the yard's own kinds), or a driver or a scavenger (only from outside; drivers and scavengers twice as likely as the others). Its pockets fill from that kind's table, and it is searched once dead like the dead placed at the start; the search card says what it was.
+- Driver: a fuel can with 1 to 2 litres, cord, pliers, tape, a flare, food (1 to 3 of these). Scavenger: .300 rounds (2 to 5), .45 rounds, clotting spray, medicine, rags, tape, scrap, food (2 to 3).
+- So a horde does not flood him, in a crowd most were nobody you can tell and carry a rag at most. The share carrying anything: alone or in twos 85%, a group of 4 to 6 50%, a horde 25%.
+- Measured over 40 seeds x 5 arrivals each: one arriving alone carries on average 0.57 .300 rounds, 0.14 litres of petrol, 0.12 clotting sprays, 0.1 medicine; a horde of 14 together about 2.8 .300 rounds, 0.6 litres of petrol, 0.5 sprays, 0.4 medicine.
+- Their draws come from their own stream made from the seed and the arrival, never the game's, so replays hold. Code: zinPockets in zombie-inflow.js; tables z_driver and z_scav in craft.js.
+## Version 115: pumps and canopy that come down
+
+Asked for (from the shortfall list, Jeff "start"): pumps and a canopy that can be knocked down instead of fixed in place. In src/game/station.js each pump (280 kg) is a real body bolted to the ground at its foot, each canopy post (160 kg) likewise, and the roof (about 1,600 kg) is bolted to the head of each post; a bolt is a lock that gives way when what it must hold passes its strength (pump 160 kN, post foot and head 120 kN each: my numbers). All start asleep. Measured on seed 7: kept awake 10 s they do not drift and lose no bolt; the jeep tears a pump loose when it hits at about 7 m/s (not at 4); a post hit at 7 m/s loses one bolt and stops the jeep; SET CHARGE now works at a pump or a canopy post too (masonry.js chargeInfo, stationNear): at a pump it threw three pumps and three posts down and the roof came down on what was left. A grenade does not move them. A pump torn loose spills 6 litres of petrol (my number) as a pool that spreads and that fire lights. Falling pumps, posts and roof wound the dead as falling masonry does (wallTouch).
+
+Burst on bolts: the solver spreads a burst's push over one step and asks the bolts to hold a sixtieth of it, which lets a bolt stand a burst that would shear it. So stationBlast reckons the push from the nearest point of the body (a post is 4.4 m long), and the bolts go when the body's energy from it is more than their strength times the 3 mm they give (my number).
+
+Not done: the islands are still painted, not a kerb; the tank under the ground is not reached; a falling wall onto them is not measured (it meets them by contact as the jeep does). Quick tests 34 of 35 (the old seed 777 failure).
+## Version 116: a refresh no longer shows a dead old screen
+
+Jeff, 23:14 UTC 2026-11-30: "sometime when refreshing page i get this screen and sometime i get the old ui", with a phone picture of TURN 1, UNSEEN, Stand / Crouch / Prone and END TURN over a black page, build 870f165.
+
+Cause: the save is the seed plus every input given, and a refresh plays the whole game again from the start, all in one go inside the page's start-up, before anything is drawn. Until that finishes the page shows the bare page layout, whose default text is the old turn-based top bar and buttons. The longer the game played, the longer that lasts: 90 s of play here gave a 6.7 s dead screen; in node the replay costs about 2 ms per game step, so ten minutes of play is over a minute on a fast computer and longer on a phone. A save that throws on a newer build would have left the same screen for good.
+
+Changed (src/app/start.js, src/shell.html): a loading card covers the page from the first moment until the game is ready. A saved game is replayed in pieces of 40 ms, so the card shows "Restoring your game" with a bar, and a button "Start a new game instead". If the replay or start-up throws, the card says so with the error and where it stopped, with Try again and Start a new game; the save that failed is kept aside under silentthaw.save.failed. Nothing is saved while a restore runs. The replay is the same inputs in the same order, so the restored game is the same.
+
+Not done: the restore is as slow as before, now only visible; a quicker restore needs the save to hold the world itself instead of the inputs. A stale cached older build was not reproduced (the picture's label is the newest build).
+
+## Version 117: the silenced rifle first, and a heavier round
+
+Jeff, 23:22 UTC 2026-11-30: "we're still getting bogged down with physics occasionally. maybe our character should start with silenced rifle as first weapon and it kills in 1-2 shots".
+
+- He starts with the silenced rifle in his hands; SWAP goes silenced rifle, .45, assault rifle, grenade, petrol bomb.
+- The round is now a 500 grain .458 SOCOM subsonic hollow point at 320 m/s (32.4 g, about 1,660 J; published loads, from memory), opening to about 19 mm in flesh (df, a new field: the width in flesh where it differs from the width in the air). Still slower than sound, so no crack in flight. The rifle's held body is 4.7 kg. Rounds keep their ammo key a300, now named .458 subsonic rounds.
+- Noise: about 133 dB, my estimate with no published figure; noise 10, heard about 14 m away (was 11 m).
+- Measured (node, Rook moved to a clear line, the others out of play, seeds 555, 777, 4242, 12345, 31337, 2024 at 10, 20 and 30 m): chest hits mostly stop inside (all 1,660 J left in it) and cut the spine or drop it; a few pass out slow. 1,660 J is under the 2,000 J kill line, so one body hit drops it and a second kills it; a head shot kills. Tried and not kept: the 12.7x55 subsonic (76 g, 3,200 J) and the .510 Whisper (48.6 g, 2,490 J): both are full metal jacket or match bullets that pass through a body keeping most of their speed, so they killed in one hit less often than the .458.
+- Not shown: the tool here could not land a second shot on a body lying down (its aim is for standing ones), so "a second hit kills" is from the energy count, not a measured kill.
+
+## Version 118: a quieter start, the jeep running dry, petrol on the map, and real item pictures
+
+Asked for: "too many popup instructions at the start. give the mission and a general overview of the gameplay. maybe show where the jerry cans are on the map and show the jeep running out of gas", and earlier "did you every improve the artwork? make it more realistic?"
+
+The start. The tips from version 113 are gone. The opening card is the mission (the jeep has run dry; find 8 litres, fill it, drive out the north gate; the cans are marked red on the map) and one paragraph on how the game plays. After Begin, the view starts on the jeep with "The jeep coughs and dies. Its tank is all but empty.", then visits each place that holds petrol (a caption names each), then comes back to him; about nine seconds, and any tap or key skips it. The jeep does not drive in: it stands where the game puts it, and nothing is moved or run for the opening. The amber goal line stays.
+
+Petrol on the map. Every jerry can and fuel drum that still holds petrol is a red can-shaped mark with a slow pulse on the minimap while the tank is short; a place drops off once its petrol is taken, and all marks go once the tank has enough (petrolSpots in src/app/tips.js). This is my choice: they stay marked through the game, not only at the start.
+
+Pictures. The item pictures are drawn again in src/app/item-art.js at real proportions with no outlines: shading for metal, wood, glass, brass and cloth, and long guns drawn wide so they fill the ready slots. Redrawn: .45 pistol, assault rifle, silenced rifle, the bolt rifles, shotgun, every kind of round (.45, .38, .22, 5.56, rifle, .458 subsonic, shotgun shells), knife, hatchet, crowbar, pipe, hammer, pliers, bandages, clotting spray, medicine, jerry can (red for petrol, olive for fuel), petrol bomb, bottle, grenade, brick, flare, food tin, papers, manuals, rags, duct tape, wire, nails, plank, tin cans, cord, spirits, scrap, demolition charge, and the traps. Not redrawn: crossbow and pipe bomb (not in the yard), and the carton is not in the kit, so it has no picture.
+
+Quick tests 34 of 35 (the long-standing seed 777 preview hash).
+
+## Version 120: hiding, round two (the dead get at him, doors that swing, looking out, cupboards in the kiosk and garage)
 
 Asked for: "start", on the list of what version 109 left out (places inside the kiosk and garage, doors and lids that really swing, a view out, the outline over the box on the phone). Then, after playing 109: "haha zombies can't get me in a box…we should fix that". Done first of the two.
 

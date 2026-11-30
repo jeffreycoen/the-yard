@@ -653,14 +653,14 @@ function wallBlast(g, x, y, z, imp, far, kpa) {
 function wallTouch(g, zw) {
   const s = g.s,
     w = g.w;
-  if (!s.walls) return;
+  if (!s.walls && !s.stones) return;
   let hit = null;
   for (const c of zw.contacts) {
     const pr = c.b,
       lk = c.a;
     if (!pr || pr.ext == null || !c.rv || !(c.pn > 0) || !lk || !lk._zm) continue;
     const be = s.ents[w.I[pr.ext * NI + IO.OW]];
-    if (!be || (be.t !== 'wallb' && be.t !== 'wslab')) continue;
+    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'stone' && be.t !== 'pump' && be.t !== 'canopy')) continue; /* (version 115) and the gas station's pumps and canopy */
     const nx = c.n.x,
       ny = c.n.y,
       nz = c.n.z,
@@ -739,7 +739,13 @@ function wallTell(g) {
     if (!T || !T.n || (s.steps | 0) - T.at < 60) continue;
     radio(
       g,
-      'MOTH', 'The wall came down on one. ' + (e.st === ST.DOWN ? (e.cause === 'head' ? 'Its skull is crushed. It is dead.' : 'It is dead.') : 'It is still moving.'),
+      'MOTH',
+      'The wall came down on one. ' +
+        (e.st === ST.DOWN
+          ? e.cause === 'head'
+            ? 'Its skull is crushed. It is dead.'
+            : 'It is dead.'
+          : 'It is still moving.'),
     );
     e.crushed = (e.crushed | 0) + T.n;
     e.crush = null;
@@ -884,10 +890,7 @@ function shoveStep(g) {
   s.shove = null;
   const went = !wallUp(g, W);
   noise(g, W.x, W.z, went ? 30 : SHOVE.noise, 'impact');
-  radio(
-    g,
-    'YOU', went ? 'It went over.' : p.moved > 0.02 ? 'It rocked but stayed up.' : 'It held. I cannot move it.',
-  );
+  radio(g, 'YOU', went ? 'It went over.' : p.moved > 0.02 ? 'It rocked but stayed up.' : 'It held. I cannot move it.');
 }
 function shoveInfo(g) {
   const N = wallNear(g),
@@ -926,13 +929,15 @@ function chargeInfo(g) {
     o = op(g),
     n = s.kit && s.kit.tools ? s.kit.tools.charge | 0 : 0;
   if (!n) return null;
-  const N = wallNear(g);
-  if (!N || !N.W.tied) return null;
+  let N = wallNear(g);
+  if (N && !N.W.tied) N = null;
+  const Q = N ? null : stationNear(g); /* (version 115) or at the foot of a pump or a canopy post */
+  if (!N && !Q) return null;
   const prone = o.stance === STANCE.PRONE;
   return {
-    eid: g.w.I[(N.W.slab >= 0 ? N.W.slab : N.W.bs[0]) * NI + IO.OW],
+    eid: Q ? Q.eid : g.w.I[(N.W.slab >= 0 ? N.W.slab : N.W.bs[0]) * NI + IO.OW],
     cmd: prone ? null : ['E'],
-    name: 'Brick wall',
+    name: Q ? Q.nm : 'Brick wall',
     act: 'SET CHARGE',
     tool: n + (n > 1 ? ' demolition charges left.' : ' demolition charge left.'),
     skill: 'Mechanics ' + o.sk.mech,
@@ -952,8 +957,15 @@ function applyCharge(g) {
   const s = g.s,
     o = op(g);
   if (!busyOk(g) || !(s.kit.tools.charge > 0) || o.stance === STANCE.PRONE) return false;
-  const N = wallNear(g);
-  if (!N || !N.W.tied) return false;
+  let N = wallNear(g);
+  if (N && !N.W.tied) N = null;
+  const Q = N ? null : stationNear(g);
+  if (!N && !Q) return false;
+  if (Q)
+    return (
+      busyStart(g, { k: 'charge', n: Math.round(chargeSecs(o) * 60), txt: 'Setting the charge', at: Q.at, yaw: Q.yaw }),
+      true
+    ); /* (version 115) at a pump's or a post's foot */
   busyStart(g, {
     k: 'charge',
     n: Math.round(chargeSecs(o) * 60),
@@ -967,11 +979,11 @@ function applyCharge(g) {
 function chargeSet(g, j) {
   const s = g.s,
     w = g.w,
-    W = s.walls[j.wall];
+    W = j.at ? null : s.walls[j.wall];
   if (!(s.kit.tools.charge > 0)) return radio(g, 'YOU', 'Lost the charge.');
   if (--s.kit.tools.charge <= 0) delete s.kit.tools.charge;
-  const at = wallAt(W, j.along, -j.side * (BRICK.hz + CHARGE.hz + 0.02)),
-    q = yawQ(-W.az, W.ax),
+  const at = j.at || wallAt(W, j.along, -j.side * (BRICK.hz + CHARGE.hz + 0.02)),
+    q = j.at ? yawQ(Math.sin(j.yaw), Math.cos(j.yaw)) : yawQ(-W.az, W.ax),
     b = w.addBox(at[0], CHARGE.hy, at[1], CHARGE.hx, CHARGE.hy, CHARGE.hz, CHARGE.kg, {
       kind: K.CRATE,
       friction: 0.7,

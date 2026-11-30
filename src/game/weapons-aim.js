@@ -66,11 +66,12 @@ const WPN = {
     gap: 5,
   }, // burst: three rounds a pull, gap steps apart (750 a minute)
   hunt: { n: 'Hunting rifle', c: 'gun', a: 'rf', ap: 2, noise: 36, r: 0.035, m: 0.6, v: 100, edge: 3.5, dmg: 2 },
-  // (version 108) the silenced rifle: a bolt-action .300 Blackout with a suppressor and a scope, firing heavy subsonic rounds. Slower than sound, so there is no
-  // crack along its path; the suppressor takes the muzzle blast down to about 128 dB at the shooter, against about 157 dB for the .45 (published figures
-  // for such rifles). On the game's own hearing scale (the .45 heard at 39 m, the 5.56 at 56 m) that is heard about 11 m away: noise 8 (my fit). ap 2: the
-  // bolt is worked between shots, 0.7 s (the hunting rifle's; a called shot needs a point spare, so 3 would forbid Focus).
-  snp: { n: 'Silenced rifle', c: 'gun', a: 'a300', ap: 2, noise: 8, r: 0.035, m: 0.6, v: 100, edge: 3.5, dmg: 2 },
+  // (version 117) the silenced rifle: a bolt-action .458 SOCOM with a suppressor and a scope, firing 500 grain subsonic hollow points (rounds-in-flesh.js RND.snp),
+  // slower than sound, so there is no crack along their path. A chest hit stops inside and leaves about 1,660 J, so two body hits kill (ZDIE.J 2000) and the first
+  // usually drops it. (Version 108 was a .300 Blackout, about 128 dB and heard about 11 m away, but four body hits to kill.) The bigger charge is louder: about
+  // 133 dB at the shooter, my estimate with no published figure, which on the game's hearing scale (the .45 heard at 39 m from about 157 dB, the 5.56 at 56 m; each dB about
+  // 4.6% farther) is noise 10, heard about 14 m away. ap 2: the bolt is worked between shots, 0.7 s (a called shot needs a point spare, so 3 would forbid Focus).
+  snp: { n: 'Silenced rifle', c: 'gun', a: 'a300', ap: 2, noise: 10, r: 0.035, m: 0.6, v: 100, edge: 3.5, dmg: 2 },
   brick: { n: 'Brick', c: 'thrown', m: 2.5, edge: 1, dmg: 1 },
 };
 const AMMON = {
@@ -81,7 +82,7 @@ const AMMON = {
   shell: 'shells',
   rf: 'rifle rounds',
   a556: '5.56 rounds',
-  a300: '.300 subsonic rounds',
+  a300: '.458 subsonic rounds', // (version 117) the key stays a300 so saves keep their rounds
 };
 const THRV = ['bottle', 'brick', 'petrol', 'flare', 'pipeb'],
   THRN = {

@@ -55,7 +55,7 @@ function draw(alpha, t, dt) {
   }
   {
     const live = !!(s.yard && !A.replay && !A.debug && Gm.op(g) && Gm.alive(Gm.op(g))),
-      on = !!((A.fog || (s.hide && !s.hide.worn)) && live), // (version 112) shut in a place to hide, he sees only what he sees out of it now
+      on = !!((A.fog || (s.hide && !s.hide.worn)) && live), // (version 120) shut in a place to hide, he sees only what he sees out of it now
       first = !!(A.zFirst && live && !on);
     /* (version 97) LIKE A FOG OF WAR AT FIRST: a zombie is not drawn until he has seen it once, inside his own sight cone with a clear line (Gm.seesZ, the same
        sight the fog of war uses); once seen it stays shown, wherever it goes. Seen ones are kept for this game only (a game picked up from a save starts with none

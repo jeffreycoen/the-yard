@@ -50,7 +50,7 @@ function tick(g) {
   else if (s.live && r.slice) stickStep(g);
   if (s.yard) jeepStep(g); /* (version 103) the driver, the engine and the fuel (jeep.js) */
   if (s.hide) hideStep(g); /* (version 109) in a place to hide, or under the box (hide.js) */
-  if (s.yard) hideDoors(g); /* (version 112) doors and lids moved at a hand's pace (hide.js) */
+  if (s.yard) hideDoors(g); /* (version 120) doors and lids moved at a hand's pace (hide.js) */
   if (s.yard) gunStep(g);
   if (s.burst && (s.steps | 0) >= s.burst.at) {
     const B = s.burst,
@@ -74,6 +74,7 @@ function tick(g) {
   if (s.walls) wallPre(g); /* (version 106) how each piece of wall moves before the step (masonry.js) */
   w.step();
   if (s.walls) wallStep(g); /* (version 106) and what the step did to its mortar */
+  if (s.yard) stationStep(g); /* (version 115) a pump torn loose spills its petrol */
   r.steps++;
   s.steps++;
   if (s.yard) rigRounds(g); /* a round across a rig's rope (rigs.js) */

@@ -103,7 +103,7 @@ function covering(g, e, w) {
       dx = F[q + O.PX] - F[o + O.PX],
       dz = F[q + O.PZ] - F[o + O.PZ],
       dy = F[q + O.PY] - top;
-    if (dx * dx + dz * dz < 0.8 * 0.8 && dy > -0.2 && dy < 0.6 && w.AB[b * 6 + 1] > top - 0.15) return b; // (version 112) lying on it: its underside up at the top of it. A wall standing beside a can used to count, and the kiosk's petrol can read as a crate under a shelf
+    if (dx * dx + dz * dz < 0.8 * 0.8 && dy > -0.2 && dy < 0.6 && w.AB[b * 6 + 1] > top - 0.15) return b; // (version 120) lying on it: its underside up at the top of it. A wall standing beside a can used to count, and the kiosk's petrol can read as a crate under a shelf
   }
   return -1;
 }

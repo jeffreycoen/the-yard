@@ -97,7 +97,7 @@ const HIDEK = {
     what: 'Stand in it, door shut',
   },
   cupboard: {
-    // (version 112) stood inside the kiosk and the garage, where the roof's rafters (1.78 m up) leave no room for the tall cabinet or a lid to swing up
+    // (version 120) stood inside the kiosk and the garage, where the roof's rafters (1.78 m up) leave no room for the tall cabinet or a lid to swing up
     hg: 'side', // what opens: a lid hinged along the back's top edge, or a door hinged down one side
     open: 1.6, // how far it opens to get in or out (radians)
     n: 'Steel cupboard',
@@ -187,7 +187,7 @@ function hidePanels(T) {
   P.push([-(W - h), T.H / 2, 0, h, T.H / 2, D, 'side'], [W - h, T.H / 2, 0, h, T.H / 2, D, 'side']);
   P.push(
     [0, T.H / 2, -(D - h), W - t, T.H / 2, h, 'back'],
-    [0, T.H / 2 + 0.01, D - h, W + 0.03, T.H / 2 - 0.01, h, 'door'], // (version 112) the front laps 3 cm over the sides' front edges, as an overlay door does, so no line of sight slips down the seam where a shut door meets a frame a little out of true
+    [0, T.H / 2 + 0.01, D - h, W + 0.03, T.H / 2 - 0.01, h, 'door'], // (version 120) the front laps 3 cm over the sides' front edges, as an overlay door does, so no line of sight slips down the seam where a shut door meets a frame a little out of true
   );
   let A = 0;
   for (const p of P) A += p[3] * p[4] + p[4] * p[5] + p[3] * p[5];
@@ -241,7 +241,7 @@ function hideBuild(g, e, x, y0, z, fx, fz) {
   // where long ones to one panel would let it lean out of true under a load
   const opens = T.hg === 'lid' ? 'lid' : T.hg === 'side' ? 'door' : '',
     nm = P.map((p) => (p[6] === opens ? 'hinged' : p[6])),
-    weld = (a, b2) => e.welds.push(w.weld(e.parts[a], e.parts[b2], 1e12)), // (version 112) each seam its own; it splits by what it carries for a while (hideDoors), not at one step's jolt
+    weld = (a, b2) => e.welds.push(w.weld(e.parts[a], e.parts[b2], 1e12)), // (version 120) each seam its own; it splits by what it carries for a while (hideDoors), not at one step's jolt
     walls = [];
   nm.forEach((n, i) => {
     if (n === 'side' || n === 'back' || n === 'door') walls.push(i);
@@ -277,7 +277,7 @@ function hideBuild(g, e, x, y0, z, fx, fz) {
   for (const b of e.parts) w.wake(b);
 }
 // set where his hand (or the catch) is taking the door or lid: to (0 shut, 1 open, or a crack), with how much turning force
-// (version 112) what he holds it shut with from inside: no handle in there, only his fingers hooked round the inner edge of the door or lid, about 150 N
+// (version 120) what he holds it shut with from inside: no handle in there, only his fingers hooked round the inner edge of the door or lid, about 150 N
 // (my number) at its far edge. Pushing it open he has his shoulder in it (HIDEC.arm)
 function hideGrip(e) {
   const T = HIDEK[e.k];
@@ -289,7 +289,7 @@ function hideDoor(g, e, to, tq) {
     T = HIDEK[e.k],
     a = to === 'crack' ? HIDEC.crack : to * T.open,
     o = e.hg * C.HS;
-  // (version 112) the hand moves it at a hand's pace, not at once: the target is carried toward where he wants it in hideDoors. Swung shut at once,
+  // (version 120) the hand moves it at a hand's pace, not at once: the target is carried toward where he wants it in hideDoors. Swung shut at once,
   // a door struck its stop hard enough to split the seam its hinge is on
   if (e.tgt == null) e.tgt = w.hingeAngle(e.hg);
   e.goal = e.sg * a;
@@ -302,7 +302,7 @@ function hideDoors(g) {
   for (const e of g.s.ents) {
     if (e.t !== 'hide') continue;
     if (e.welds && HIDEK[e.k].seam < 1e6) {
-      // (version 112) A SEAM SPLITS under a load it carries for a while: the force on it, eased over a quarter of a second, past what its make holds
+      // (version 120) A SEAM SPLITS under a load it carries for a while: the force on it, eased over a quarter of a second, past what its make holds
       // (HIDEK seam). The solver's force on a weld in one step jumps far past any real load when a lid or door strikes its stop (12000 N and more
       // measured), which would split a place each time it is shut; a pull, a shove or a weight is carried for longer and splits it. The quarter second
       // is my number.
@@ -373,7 +373,7 @@ function hidePlace(g, ent, seed) {
     [0, -1],
     [-1, 0],
   ];
-  // (version 112) INSIDE THE KIOSK AND THE GARAGE: a steel cupboard stood against the back wall, right of the middle as you come in (the petrol can sits
+  // (version 120) INSIDE THE KIOSK AND THE GARAGE: a steel cupboard stood against the back wall, right of the middle as you come in (the petrol can sits
   // in the middle of the kiosk's back wall and left in the garage's), its door to the doorway. Walk-round marks as below, and left out if that would cut one
   // of the dead off from him. Where it stands is my choice.
   for (const Bo of L.bldgs || []) {
@@ -560,7 +560,7 @@ function applyBox(g) {
   return true;
 }
 // which of the dead see him right now: the same test as their own sight (wind-scent.js zSense), changing nothing
-// (version 112) HELD OPEN A CRACK: his face is at the gap. Sight both ways is taken from one point just inside the gap: where he looks out from, and the
+// (version 120) HELD OPEN A CRACK: his face is at the gap. Sight both ways is taken from one point just inside the gap: where he looks out from, and the
 // one point on him the dead can see in at. Inside the side of a door's free edge at his eye height, or under the front edge of a lid. Shut, or the place
 // over on its side, there is none, and the panels stop every line as before. The point's place inside is my choice.
 function hideEye(g) {
@@ -608,7 +608,7 @@ function zSeesHim(g, e, o) {
     (Math.sin(V.yaw) * (ox - V.x) + Math.cos(V.yaw) * (oz - V.z)) / (d || 1) > Math.cos(V.half);
   return inCone && hideLos(g, e, o);
 }
-// (version 112) GETTING AT HIM IN THERE. One of the dead that knows he is in a place (it saw him get in, saw him through the crack, or saw the box move)
+// (version 120) GETTING AT HIM IN THERE. One of the dead that knows he is in a place (it saw him get in, saw him through the crack, or saw the box move)
 // goes to it and puts its hands on it. A hand that touches a panel takes hold as it takes hold of him: the same grip (OPB.gripN times the arm's strength),
 // the same spring pulling hand and panel together, the same tiring and slipping. With hold of a door or a wall it pulls back, of a lid it heaves up
 // (zReach). What gives is the physics: a door pulled harder than he holds it (HIDEC.arm) swings open; a seam pulled past what it holds (HIDEK seam)
@@ -957,7 +957,7 @@ function hideStep(g) {
     o = op(g);
   if (!H) return;
   {
-    // (version 112) a seam of the place he is in has split: said once for each
+    // (version 120) a seam of the place he is in has split: said once for each
     const e = s.ents[H.id];
     let n = 0;
     for (const j of e.welds || []) if (!w.JI[j * C.JNI + 2]) n++;
@@ -994,7 +994,7 @@ function hideStep(g) {
     tug = hideTug(g, H, e);
   H.tug = Math.round(tug);
   if (tug > HIDEC.hold || (e.split | 0) * 2 >= (e.welds || []).length) {
-    // (version 112) or torn in pieces: nothing left to hold over himself
+    // (version 120) or torn in pieces: nothing left to hold over himself
     // knocked out of his hands: it goes where the knock sent it
     const gb = o.gun ? o.gun.b : -1;
     if (gb >= 0) {

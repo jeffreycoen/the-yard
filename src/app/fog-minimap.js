@@ -187,6 +187,24 @@ function minimap() {
       c.stroke();
     }
   }
+  {
+    // (version 116) petrol still to be found, marked in red while the jeep needs it: a can-shaped mark with a slow pulse
+    const je = Gm.jeepOf ? Gm.jeepOf(g) : null;
+    if (s.yard && je && je.fuel < Gm.JEEP.need)
+      for (const e of petrolSpots(g)) {
+        const x = X(F[e.b * S]),
+          z = Z(F[e.b * S + 2]);
+        c.fillStyle = '#e0412c';
+        c.fillRect(x - 4, z - 5, 8, 10);
+        c.fillStyle = '#5a1209';
+        c.fillRect(x - 2.5, z - 3, 5, 1.5);
+        c.strokeStyle = 'rgba(255,110,80,.75)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.arc(x, z, 9 + 2.5 * Math.sin(performance.now() / 350), 0, 7);
+        c.stroke();
+      }
+  }
   if (Gm.alive(Gm.op(g))) {
     const p = opPos();
     c.fillStyle = '#5fe0f5';
@@ -282,4 +300,5 @@ G.app = {
   mgFire,
   invScreen,
   makeScreen,
+  svgI,
 };

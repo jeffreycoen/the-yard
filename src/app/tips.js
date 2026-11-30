@@ -1,0 +1,57 @@
+// app.js, part: the goal line and the first-game tips (version 110). The parts are joined in the order src/sources.json lists and share one scope.
+// THE GOAL LINE: the first line at the top while the jeep needs petrol, in plain words, with how much is in the tank and how much he carries.
+function goalLine(g) {
+  const s = g.s,
+    e = Gm.jeepOf ? Gm.jeepOf(g) : null;
+  if (!s.yard || !e || s.over) return '';
+  const need = Gm.JEEP.need,
+    inT = Math.floor(e.fuel + 0.05),
+    carry = s.kit && s.kit.mats ? s.kit.mats.petrol | 0 : 0;
+  if (e.fuel >= need) return '<b class="goal">The tank has enough. ' + (s.drive ? 'Drive out' : 'Get in and drive out') + ' through the gate in the north wall.</b>';
+  return (
+    '<b class="goal">Find petrol for the jeep: ' +
+    inT +
+    ' of ' +
+    need +
+    ' litres in the tank.' +
+    (carry ? ' You carry ' + carry + (carry > 1 ? ' litres. Pour them in at the jeep.' : ' litre. Pour it in at the jeep.') : '') +
+    '</b>'
+  );
+}
+// (version 116) the places that still hold petrol: jerry cans and drums, searched or not, with petrol left in them
+function petrolSpots(g) {
+  return g.s.ents.filter(
+    (e) => e.t === 'cache' && (e.look === 'jerry' || e.look === 'drum') && e.b != null && (e.items || []).concat(e.hid || []).some((it) => it.k === 'mat' && it.m === 'petrol' && it.n > 0),
+  );
+}
+// THE OPENING (version 116, replacing the tips): after the opening card, the view starts on the jeep as its engine dies, then visits each place with petrol,
+// then comes back to him. A caption says what each stop is. Any tap or key ends it. The tank's petrol and the cans are the game's own; nothing is moved.
+function tourStops(g) {
+  const F = g.w.F,
+    e = Gm.jeepOf ? Gm.jeepOf(g) : null,
+    L = [];
+  if (e) L.push({ p: [F[e.b * S], F[e.b * S + 2]], dur: 2600, zoom: 0.7, txt: 'The jeep coughs and dies. Its tank is all but empty.' });
+  const P = petrolSpots(g);
+  P.forEach((c, i) =>
+    L.push({
+      p: [F[c.b * S], F[c.b * S + 2]],
+      dur: 1500,
+      zoom: 0.8,
+      txt: (i === 0 ? 'Petrol: ' : 'More petrol: ') + (c.look === 'drum' ? 'a fuel drum' : 'a jerry can') + '. Marked in red on the map.',
+    }),
+  );
+  return L;
+}
+function tourCap(txt) {
+  const el = $('tip');
+  if (!el) return;
+  if (!txt) {
+    el.style.display = 'none';
+    return;
+  }
+  if (el.dataset.t !== txt) {
+    el.dataset.t = txt;
+    el.innerHTML = '<p>' + txt + '</p><p class="sk">Tap to skip</p>';
+  }
+  el.style.display = 'block';
+}
