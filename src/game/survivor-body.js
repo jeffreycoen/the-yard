@@ -68,10 +68,13 @@ function opWound(g, o, part, dmg, bleed, cause) {
     killEnt(g, o, cause);
     return;
   }
+  if (cause === 'ears') return radio(g, 'YOU', 'The blast burst my ears.');
   radio(
     g,
     'YOU',
-    (cause === 'bite'
+    (cause === 'blast'
+      ? 'The blast crushed my '
+      : cause === 'bite'
       ? 'It bit my '
       : cause === 'scratch'
         ? 'It scratched my '

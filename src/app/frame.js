@@ -208,7 +208,19 @@ function frame(t) {
     const key = A.verb + ':' + A.aim[0] + ':' + A.aim[1] + ':' + aimPart() + ':' + (s.live ? s.steps >> 4 : 0); // with time running it is taken again about four times a second, as things move
     if (A.sticky && isShot(A.verb) && Gm.aimExtra(PG(), A.verb, A.aim[0], A.aim[1], 1) >= 0 && t - A.prevAt > 100)
       partWords(t);
-    if (key !== A.prevKey && t - A.prevAt > 45) {
+    const idle2 =
+      s.live === 2 &&
+      A.lastPT !== 'mouse' &&
+      !(A.aimS || A.fire || A.fireHeld || A.focus || A.slow || A.sticky || (A.fq && A.fq.length) || performance.now() - (A.readyT || -1e9) < 1200);
+    /* (version 84) in the two-stick game on a touch screen the shot is worked out ahead only while he is readying one (aim stick held, firing, focus, or within 1.2 s of
+       those). Worked out about four times a second all the time, it cost as much as every game step put together, in hitches of several steps' worth each. */
+    if (idle2) {
+      if (A.prev || A.ch) {
+        A.prev = null;
+        A.ch = null;
+        A.prevKey = '';
+      }
+    } else if (key !== A.prevKey && t - A.prevAt > 45) {
       const t0 = performance.now();
       try {
         A.prev = Gm.preview(PG(), A.verb, A.aim[0], A.aim[1], aimPart());

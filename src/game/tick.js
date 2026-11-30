@@ -96,6 +96,14 @@ function tick(g) {
     } /* (version 81) a round or fragment on a vehicle: a hole, and what lies behind it (vehicles.js) */
     {
       const ea = entOfBody(g, a),
+        eb = entOfBody(g, b),
+        fr = ea && ea.t === 'proj' && ea.wid === 'frag' ? ea : eb && eb.t === 'proj' && eb.wid === 'frag' ? eb : null,
+        ot = fr === ea ? eb : ea;
+      if (fr && ot && ot.t === 'op' && !fr.at) fr.at = [EV[k * 6 + 3], EV[k * 6 + 4], EV[k * 6 + 5]];
+    } /* (version 83) where a fragment struck him, from the contact itself. By the time the wound is counted the fragment has bounced a metre or more away, and its place
+         then put most wounds on his head and none on his chest */
+    {
+      const ea = entOfBody(g, a),
         eb = entOfBody(g, b);
       if (ea && eb) {
         if (ea.t === 'glass' && eb.t === 'proj' && eb.wid && RND[eb.wid]) glassRound(g, a, eb);
@@ -234,7 +242,7 @@ function tick(g) {
       const ov = entOfBody(g, I[e.b * NI + IO.HIT]),
         fo = e.b * S;
       if (alive(ov) && !s.peace)
-        opWound(g, opBody(ov), opPart(g, ov, F[fo + O.PX], F[fo + O.PY], F[fo + O.PZ]), 12, OPB.bFrag, 'fragment');
+        opWound(g, opBody(ov), e.at ? opPart(g, ov, e.at[0], e.at[1], e.at[2]) : opPart(g, ov, F[fo + O.PX], F[fo + O.PY], F[fo + O.PZ]), 12, OPB.bFrag, 'fragment');
       e.st = ST.GONE;
       w.remove(e.b);
       removeFromOrder(w, e.b);
