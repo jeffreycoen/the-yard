@@ -1024,6 +1024,11 @@
     ]);
     return (_zLook[seed] = {
       hs: Math.floor(r() * 4) /* hair: 0 short, 1 nearly bald, 2 long, 3 a knitted cap */,
+      cl: Math.floor(
+        r() * 4,
+      ) /* clothes: 0 an open coat, 1 a hooded top, 2 a yard worker's bright vest over the shirt, 3 shirt and braces */,
+      ls: r() < 0.5 /* long sleeves, torn at the wrist, or torn off at the elbow */,
+      SHD: sc(shirt, 0.72),
       CAP: cap,
       CAPD: sc(cap, 0.7),
       SK,
@@ -1292,6 +1297,13 @@
           PK = [0.24, 0.27, 0.2],
           DK = [0.04, 0.03, 0.03],
           TH = [0.62, 0.57, 0.42];
+        // WHAT IT WEARS (drawn only, picked with its look): BC the body's outer layer, AC its sleeves
+        const cl = LK.cl | 0,
+          VEST = [0.86, 0.42, 0.06],
+          BC = cl === 2 ? VEST : cl === 3 ? SH : CT,
+          BCD = cl === 2 ? [0.62, 0.3, 0.05] : cl === 3 ? LK.SHD : CTD,
+          AC = cl >= 2 ? SH : CT,
+          ACD = cl >= 2 ? LK.SHD : CTD;
         tint = dead ? 0.6 : 1;
         if (!ghost) {
           // STUMPS (drawn only): where one of its joints has really torn, both ends show raw flesh with the bone standing out, at the joint's own place on each part
@@ -1423,11 +1435,66 @@
           // torso: a stained shirt under an open coat, a bite torn into the shoulder, ribs showing through, the neck
           part(0, -hy * 0.05, hz * 0.05, hx * 0.86, hy * 0.92, hz * 0.85, SOFT, SH, MAT.CLOTH);
           for (const sd of [-1, 1]) {
-            part(sd * hx * 0.7, 0, hz * 0.05, hx * 0.28, hy * 0.98, hz * 0.94, SOFT, sd < 0 ? CT : CTD, MAT.CLOTH);
-            part(sd * hx * 0.42, hy * 0.2, hz * 0.95, hx * 0.06, hy * 0.75, hz * 0.03, BOXS, CTD, MAT.CLOTH);
+            part(sd * hx * 0.7, 0, hz * 0.05, hx * 0.28, hy * 0.98, hz * 0.94, SOFT, sd < 0 ? BC : BCD, MAT.CLOTH);
+            if (cl < 2)
+              part(sd * hx * 0.42, hy * 0.2, hz * 0.95, hx * 0.06, hy * 0.75, hz * 0.03, BOXS, BCD, MAT.CLOTH);
+            else if (cl === 3) {
+              part(
+                sd * hx * 0.45,
+                hy * 0.1,
+                hz * 0.93,
+                hx * 0.07,
+                hy * 0.85,
+                hz * 0.03,
+                BOXS,
+                [0.13, 0.1, 0.08],
+                MAT.GEAR,
+              ); // braces, front and back
+              part(
+                sd * hx * 0.45,
+                hy * 0.1,
+                -hz * 0.97,
+                hx * 0.07,
+                hy * 0.85,
+                hz * 0.03,
+                BOXS,
+                [0.13, 0.1, 0.08],
+                MAT.GEAR,
+              );
+            } else
+              for (const fb of [-1, 1])
+                part(
+                  sd * hx * 0.7,
+                  hy * 0.25,
+                  fb * hz * 0.98 + (fb > 0 ? hz * 0.03 : 0),
+                  hx * 0.09,
+                  hy * 0.7,
+                  hz * 0.03,
+                  BOXS,
+                  [0.8, 0.8, 0.72],
+                  MAT.GEAR,
+                ); // the vest's pale bands
           }
-          part(0, 0, -hz * 0.35, hx * 0.97, hy * 0.98, hz * 0.62, SOFT, CT, MAT.CLOTH);
-          part(0, hy * 0.82, -hz * 0.15, hx * 0.62, hy * 0.18, hz * 0.62, SOFT, CTD, MAT.CLOTH);
+          part(0, 0, -hz * 0.35, hx * 0.97, hy * 0.98, hz * 0.62, SOFT, BC, MAT.CLOTH);
+          if (cl !== 3) part(0, hy * 0.82, -hz * 0.15, hx * 0.62, hy * 0.18, hz * 0.62, SOFT, BCD, MAT.CLOTH);
+          if (cl === 2)
+            part(0, -hy * 0.45, -hz * 0.98, hx * 0.9, hy * 0.09, hz * 0.03, BOXS, [0.8, 0.8, 0.72], MAT.GEAR); // a band across the back
+          if (cl === 1) {
+            part(0, hy * 0.78, -hz * 0.75, hx * 0.6, hy * 0.3, hz * 0.5, ELL, CTD, MAT.CLOTH); // the hood, down on its back
+            part(0, -hy * 0.5, hz * 0.9, hx * 0.5, hy * 0.2, hz * 0.06, SOFT, CTD, MAT.CLOTH); // front pocket
+            for (const sd of [-1, 1])
+              part(
+                sd * hx * 0.14,
+                hy * 0.45,
+                hz * 0.95,
+                hx * 0.02,
+                hy * 0.3,
+                hz * 0.02,
+                BOXS,
+                [0.7, 0.68, 0.6],
+                MAT.CLOTH,
+              ); // hood cords
+          }
           part(hx * 0.15, hy * 0.1, hz * 0.9, hx * 0.16, hy * 0.6, hz * 0.04, ELL, SKD, MAT.SKIN);
           for (let r = 0; r < 3; r++)
             part(hx * 0.15, hy * (0.42 - r * 0.25), hz * 0.93, hx * 0.13, hy * 0.035, hz * 0.03, ELL, BN, MAT.SKIN);
@@ -1439,10 +1506,10 @@
           part(0, hy * 0.86, hz * 0.12, hx * 0.2, hy * 0.14, hz * 0.2, 3, SK, MAT.SKIN);
           part(hx * 0.1, hy * 0.86, hz * 0.3, hx * 0.04, hy * 0.12, hz * 0.03, ELL, VN, MAT.SKIN);
         } else if ((i === 14 || i === 15) && e.parts.length > 19) {
-          const cs = i === 14 ? CT : CTD;
+          const cs = i === 14 ? AC : ACD;
           part(0, hy * 0.8, 0, hx, hy * 0.2, hz * 0.96, ELL, cs, MAT.CLOTH);
           part(0, 0, 0, hx * 0.95, hy * 0.95, hz * 0.9, 3.15, cs, MAT.CLOTH);
-          part(0, -hy * 0.85, 0, hx * 0.98, hy * 0.14, hz * 0.94, SOFT, CTD, MAT.CLOTH);
+          part(0, -hy * 0.85, 0, hx * 0.98, hy * 0.14, hz * 0.94, SOFT, ACD, MAT.CLOTH);
           if (i === 15) part(0, -hy * 0.2, hz * 0.9, hx * 0.42, hy * 0.3, hz * 0.04, ELL, BR, MAT.CLOTH);
         } // upper arm: a coat sleeve torn off at the elbow
         else if (i === 19 || i === 20) {
@@ -1467,6 +1534,12 @@
             );
           part(hx * 0.55, -hy * 0.8, hz * 0.62, hx * 0.3, hy * 0.08, hz * 0.14, 3, SKD, MAT.SKIN);
           if (i === 20) part(0, hy * 0.3, hz * 0.76, hx * 0.42, hy * 0.25, hz * 0.04, ELL, BR, MAT.SKIN);
+          if (LK.ls) {
+            // a long sleeve: down to a ragged cuff on one arm, torn half away on the other
+            const sl = i === 19 ? 0.62 : 0.34;
+            part(0, hy * (1 - sl), 0, hx * 0.9, hy * sl, hz * 0.88, 3.25, i === 19 ? AC : ACD, MAT.CLOTH);
+            part(0, hy * (1 - 2 * sl), 0, hx * 0.95, hy * 0.07, hz * 0.92, SOFT, ACD, MAT.CLOTH);
+          }
         } else if (i === 14 || i === 15) {
           // arms: a coat sleeve torn off at the elbow, then grey skin with dark veins; the hand hangs open, fingers curled
           const cs = i === 14 ? CT : CTD;
@@ -1495,7 +1568,7 @@
         } else if (i === 23) {
           /* the waist's bend: hidden inside the coat at the hips */
         } else if (i === 21 || i === 22)
-          part(0, 0, 0, hx * 0.95, hy * 0.95, hz * 0.95, ELL, i === 21 ? CT : CTD, MAT.CLOTH); // the shoulder's second joint: a round shoulder in the coat
+          part(0, 0, 0, hx * 0.95, hy * 0.95, hz * 0.95, ELL, i === 21 ? AC : ACD, MAT.CLOTH); // the shoulder's second joint: a round shoulder in the coat
         else if (i === 16) {
           // head: a grey skull under thin skin, milky eyes in dark sockets, the jaw hanging open on broken teeth, patchy hair, blood down the chin
           part(0, hy * 0.18, -hz * 0.05, hx * 0.9, hy * 0.8, hz * 0.9, ELL, SK, MAT.SKIN);
@@ -1545,8 +1618,8 @@
             part(hx * 0.3, hy * 0.8, hz * 0.2, hx * 0.4, hy * 0.2, hz * 0.4, ELL, HR, MAT.CLOTH);
           }
         } else {
-          part(0, 0, 0, hx * 0.97, hy * 0.96, hz * 0.97, ELL, CTD, MAT.CLOTH);
-          part(0, -hy * 0.2, -hz * 0.2, hx * 0.8, hy * 0.7, hz * 0.8, SOFT, CT, MAT.CLOTH);
+          part(0, 0, 0, hx * 0.97, hy * 0.96, hz * 0.97, ELL, BCD, MAT.CLOTH);
+          part(0, -hy * 0.2, -hz * 0.2, hx * 0.8, hy * 0.7, hz * 0.8, SOFT, BC, MAT.CLOTH);
         } // the two tanks on its back: rounded into the back of the coat, so they read as hunched shoulders and not as armour
         return;
       }
