@@ -83,6 +83,16 @@ function aimSpot(g, dir) {
   ];
 }
 function twinSlice(g, sv) {
+  const c = twinSlice0(g, sv),
+    slot = (A.wsel | 0) >= 2 ? A.heldSent : A.wsel | 0; /* a thing to throw selected: the gun in his hands stays */
+  if (c && slot != null && slot !== A.heldSent && g.s.kit.ready[slot]) {
+    while (c.length < 14) c.push(0);
+    c[14] = slot + 1;
+    A.heldSent = slot;
+  } /* (version 84) the weapon he holds goes to the game with the slice in which it changes, so the body in his hands is that weapon's */
+  return c;
+}
+function twinSlice0(g, sv) {
   const dir = twinAimDir(g),
     fast = true || (Gm.op(g) && Gm.op(g).stk) || A.aimS || A.slow || A.fire || A.fireHeld;
   const rdy =

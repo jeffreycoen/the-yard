@@ -661,9 +661,11 @@
     p2(0, 0.065, 0.104, 0.016, 0.016, 0.004, ELL, [0.4, 0.75, 0.9], MAT.GEAR);
     p2(0, -0.05, 0.02, 0.014, 0.035, 0.03, SOFT, GUN, MAT.METAL); // scope, magazine
   }
-  let GUNID = 'r22';
-  function setGun(id) {
-    GUNID = id;
+  let GUNID = 'r22',
+    GUNPR = null; // (version 84) the held body's own sizes (game.js gunProf): where its middle and its grips are
+  function setGun(id, prof, wid) {
+    GUNPR = prof || Gm.GUNB;
+    GUNID = wid === 'p45' ? 'p45' : id === 'p45' ? 'r22' : id; /* the pistol is drawn when the body in his hands is the pistol's */
   }
   function pistol45() {
     // the .45: a dark steel slide and frame, the grip under his front hand, the muzzle at z 0.36 where its rounds leave (game.js MUZ)
@@ -950,10 +952,10 @@
       return [v[0] + 2 * (ay * cz - az * cy), v[1] + 2 * (az * cx - ax * cz), v[2] + 2 * (ax * cy - ay * cx)];
     };
     const loc = (lx, ly, lz) => {
-      const wv = qm(gb[3], gb[4], gb[5], gb[6], [lx, ly, lz - Gm.GUNB.cz]);
+      const wv = qm(gb[3], gb[4], gb[5], gb[6], [lx, ly, lz - (GUNPR || Gm.GUNB).cz]);
       return qm(bqw, -bqx, -bqy, -bqz, [gb[0] + wv[0] - bx, gb[1] + wv[1] - by, gb[2] + wv[2] - bz]);
     };
-    const G0 = Gm.GUNB.grip,
+    const G0 = (GUNPR || Gm.GUNB).grip,
       f = qm(bqw, -bqx, -bqy, -bqz, qm(gb[3], gb[4], gb[5], gb[6], [0, 0, 1]));
     return { gR: loc(G0[0][0], G0[0][1], G0[0][2]), gL: loc(G0[1][0], G0[1][1], G0[1][2]), up: f[1] > -0.35 };
   }
@@ -1189,7 +1191,7 @@
       }
     }
     if (kind === K.GUN) {
-      fr(0, 0, -Gm.GUNB.cz, 0);
+      fr(0, 0, -(GUNPR || Gm.GUNB).cz, 0);
       if (GUNID === 'ar') assaultRifle();
       else if (GUNID === 'p45') pistol45();
       else longRifle();

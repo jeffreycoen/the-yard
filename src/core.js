@@ -336,6 +336,22 @@
   W.addBox = function (x, y, z, hx, hy, hz, mass, opt) {
     return this.add(BOX, x, y, z, hx, hy, hz, mass, opt);
   };
+  // (the yard, version 84) a box body given new half-sizes and mass where it is: the same sums as W.add makes for a new box
+  W.reshape = function (i, hx, hy, hz, mass) {
+    const F = this.F,
+      o = i * S;
+    F[o + HX] = hx;
+    F[o + HY] = hy;
+    F[o + HZ] = hz;
+    F[o + MASS] = mass;
+    F[o + IM] = 1 / mass;
+    F[o + IIX] = 1 / ((mass / 3) * (hy * hy + hz * hz));
+    F[o + IIY] = 1 / ((mass / 3) * (hx * hx + hz * hz));
+    F[o + IIZ] = 1 / ((mass / 3) * (hx * hx + hy * hy));
+    quatToR(F, o);
+    worldInertia(F, o);
+    computeAABB(this, i);
+  };
   W.addSphere = function (x, y, z, r, mass, opt) {
     return this.add(SPHERE, x, y, z, r, r, r, mass, opt);
   };

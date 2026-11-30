@@ -71,6 +71,7 @@ function startGame(seed, log, brief) {
   A.trails.length = 0;
   A.saveAt = 0;
   A.behind = 0;
+  A.heldSent = null;
   A.prevF = new Float64Array(A.g.w.F.length);
   A.prevF.set(A.g.w.F);
   const p = opPos();
