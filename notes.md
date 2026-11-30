@@ -1034,3 +1034,16 @@ Not done or not measured: frame rate on a phone; pumps, canopy and islands are n
 Asked for: "i think we can remove the drop traps". No hung load is set out any more: no engine, pallet or block on a frame, no rope, cleat or far stake (rigsPlace in src/game/rigs.js sets out none). Nothing had been posted for them: each was built over one of the dead where it already stood, so the dead and the ground are exactly as the layout leaves them. The hill and its log pile stay. The code for hung and swinging loads stays in rigs.js unused; tools/rig-test.cjs and tools/rope-shot.cjs find no hung load now.
 
 Fixed with it: since version 104 none of the dead stood at the hill's foot, so the logs rolled over nobody. Two functions in hills.js were both named hillFoot (the one moving the dead to the foot, and the one keeping his feet on the slope) and the later one won. His is now hillFeet. Seeds 1 to 6: two of the dead at the foot again; seed 3: rope cut, two killed. Quick tests 34 of 35 (the long-standing seed 777 preview hash).
+
+## Version 106: a silenced rifle as well
+
+Jeff, 22:23 UTC 2026-11-30: "let's give the player a silent sniper rifle as well". He starts with it besides the .45 and the assault rifle; nothing was taken away.
+
+- What it is (my choice): a bolt-action .300 Blackout with a suppressor and a scope, firing 190 grain subsonic hunting rounds at 320 m/s (12.3 g, 7.8 mm, made to open in flesh). Subsonic, so there is no crack along the round's path. 15 rounds (three magazines of 5). 3.9 kg held body, drawn as the long scoped rifle with the suppressor.
+- Noise: about 128 dB at the shooter against about 157 dB for the .45 (published figures for such rifles). Fitted to the game's own hearing scale (the .45 heard at 39 m, the 5.56 at 56 m), it is noise 8, heard about 11 m away. Quiet, not silent.
+- Aim: spread 0.004 (the hunting rifle is 0.007, the .45 0.018), rifle skill. A shot every 0.7 s (the bolt). Focus and called shots work with it.
+- Scope: with it in his hands the reticle reaches 45 m (25 m for the others) and the view slides 0.6 of the way toward the reticle, never so far that Rook leaves the screen. It is a view, not a magnified picture.
+- How it plays (node, Rook moved to a clear line, the others out of play): called head shot at 20 m, seeds 555, 777, 4242, 12345, 31337: first shot killed 3 of 5 (assault rifle 1 of 5, hunting rifle 1 of 5 by the head; the hunting rifle kills by wounds). A body hit leaves about 450 to 600 J against the 2000 J kill line, so four or so body hits; it is a head-shot gun.
+- Code: a third ready slot, VERB.W3 (33); wSlot(v) and wVerb(i) in base.js map actions and slots; SWAP cycles .45, assault rifle, silenced rifle, grenade, petrol bomb (A.wsel 4 is the third slot). Old saves have two ready slots and are unchanged.
+- Also: his own loud guns now play the loud shot sound; until now every shot of his played the soft "pfft" whatever the gun. Only the silenced rifle keeps the pfft.
+- Not done: no .300 rounds in any loot table; no reloading (rounds are a count, as for every gun); the suppressor does not wear.

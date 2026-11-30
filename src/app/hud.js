@@ -32,6 +32,7 @@ const VICON = [
   '⚒',
   '⤒',
 ];
+VICON[VERB.W3] = '⌖'; // (version 106) the third ready weapon
 const VHINT = [
   'Tap where Moth should dash.',
   'Tap a guard to dart. Armor stops darts.',
@@ -208,23 +209,23 @@ function refreshHUD() {
   const ammo = {},
     K2 = s.kit,
     quietV = {};
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     const wp = K2.ready[i];
     if (!wp) continue;
     const W = Gm.WPN[wp.id];
-    ammo[21 + i] =
+    ammo[Gm.wVerb(i)] =
       W.c === 'gun' ? K2.ammo[W.a] + (wp.id === 'r22' ? ' · ' + Gm.wpnNoise(wp) + ' m' : '') : wp.dur + ' left';
-    quietV[21 + i] = Gm.wpnNoise(wp) < 14;
+    quietV[Gm.wVerb(i)] = Gm.wpnNoise(wp) < 14;
   }
   Gm.THRV.forEach((k, i) => {
     ammo[23 + i] = K2.thr[k];
   });
   const bar = $('verbs');
   bar.innerHTML = '';
-  for (const v of [20, 18, 29, 30, 28, 19, 11, 12, 13, 14, 0, 21, 22, 16, 2, 23, 24, 25, 26, 27, 6, 7, 8, 9]) {
+  for (const v of [20, 18, 29, 30, 28, 19, 11, 12, 13, 14, 0, 21, 22, 33, 16, 2, 23, 24, 25, 26, 27, 6, 7, 8, 9]) {
     if (
       av.indexOf(v) < 0 &&
-      !((v === 0 || v === 2 || ((v === 21 || v === 22) && K2.ready[v - 21])) && s.phase === 'player' && !RB(s))
+      !((v === 0 || v === 2 || (Gm.wSlot(v) >= 0 && K2.ready[Gm.wSlot(v)])) && s.phase === 'player' && !RB(s))
     )
       continue;
     const b = document.createElement('button');
@@ -241,7 +242,7 @@ function refreshHUD() {
       '<span class="cost">' +
       '◆'.repeat(Math.min(3, Gm.vcost(g, v))) +
       '</span><span class="ic">' +
-      ((v === 21 || v === 22) && K2.ready[v - 21] && Gm.WPN[K2.ready[v - 21].id].c === 'melee' ? '†' : VICON[v]) +
+      (Gm.wSlot(v) >= 0 && K2.ready[Gm.wSlot(v)] && Gm.WPN[K2.ready[Gm.wSlot(v)].id].c === 'melee' ? '†' : VICON[v]) +
       '</span><span class="nm">' +
       (v === VERB.HIDE && o.hidden >= 0 ? (s.ents[o.hidden].t === 'box' ? 'Box off' : 'Leave') : vname(g, v)) +
       (ammo[v] !== undefined ? ' <i>' + ammo[v] + '</i>' : '') +
@@ -452,7 +453,7 @@ function refreshAct() {
   document.body.classList.toggle('foc', !!A.focus);
   if (tw) {
     const v = twinVerb(g),
-      wp = v && !isThr(v) ? s.kit.ready[v - VERB.W1] : null,
+      wp = v && !isThr(v) ? s.kit.ready[Gm.wSlot(v)] : null,
       W2 = wp ? Gm.WPN[wp.id] : null;
     $('tatk').innerHTML =
       (isThr(v) ? 'THROW' : 'ATTACK') +

@@ -72,6 +72,7 @@ const ICODEFS =
 const ICOW = {
   p45: 'pistol',
   ar: 'ar',
+  snp: 'rifle',
   r22: 'rifle',
   hunt: 'hunt',
   rev: 'pistol',
@@ -228,7 +229,7 @@ function rookSide(g, sel) {
     '</em></div>';
   h +=
     '<div class="rdy">' +
-    [0, 1]
+    (K2.ready.length > 2 ? [0, 1, 2] : [0, 1])
       .map((i) => {
         const wp = K2.ready[i];
         return (

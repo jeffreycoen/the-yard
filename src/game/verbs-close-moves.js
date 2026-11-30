@@ -46,11 +46,11 @@ function availableVerbsAnyAP(g) {
     if (s.loot.med > 0 && (o.sick >= 0 || o.hp < 3)) out.push(VERB.MED);
     if (s.yard && o.wounds && o.wounds.some((w) => w.bl > 0) && (s.kit.tools.bandage | 0) > 0) out.push(VERB.BAND);
     if (canLeave(g)) out.push(VERB.LEAVE);
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       const wp = s.kit.ready[i];
       if (!wp) continue;
       const W = WPN[wp.id];
-      if (W.c === 'melee' ? !prone : s.kit.ammo[W.a] > 0) out.push(VERB.W1 + i);
+      if (W.c === 'melee' ? !prone : s.kit.ammo[W.a] > 0) out.push(wVerb(i));
     }
     if (!prone) {
       out.push(VERB.SHOVE);
@@ -221,7 +221,7 @@ function aimExtra(g, verb, qx, qz, part) {
   const o = op(g);
   if (
     !(part >= 1 && part <= 6) ||
-    (verb !== VERB.DART && verb !== VERB.HEAVY && verb !== VERB.RIFLE && verb !== VERB.W1 && verb !== VERB.W2)
+    (verb !== VERB.DART && verb !== VERB.HEAVY && verb !== VERB.RIFLE && verb !== VERB.W1 && verb !== VERB.W2 && verb !== VERB.W3)
   )
     return -1;
   const t = aimEnt(g, px(g, o.b) + qx / Q, pz(g, o.b) + qz / Q, 1.0);

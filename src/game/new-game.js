@@ -267,6 +267,8 @@ function newGame(seed, opts) {
     s.kit.ready[0] = { id: 'p45', dur: 0, wear: 0 };
     s.kit.ammo.a45 = 21;
     s.kit.ammo.a22 = 0;
+    s.kit.ready[2] = { id: 'snp', dur: 0, wear: 0 };
+    s.kit.ammo.a300 = 15; // (version 106) the silenced rifle as well, slung: three magazines of 5
   } /* the yard: a .45 pistol (three magazines of 7) and an assault rifle ready (the .22 rifle is no longer in his starting kit; it stays in the game), the knife in his pack, three magazines of 30, three grenades */ // two bricks to throw
   if (!s.old) {
     // what everyone carries. Its own random stream, so nothing else on the map shifts.

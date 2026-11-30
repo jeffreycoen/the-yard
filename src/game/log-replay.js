@@ -213,7 +213,7 @@ function preview(g, verb, qx, qz, part) {
   const quick =
     g.s.yard &&
     g.s.live === 2 &&
-    (verb === VERB.DART || verb === VERB.HEAVY || verb === VERB.RIFLE || verb === VERB.W1 || verb === VERB.W2);
+    (verb === VERB.DART || verb === VERB.HEAVY || verb === VERB.RIFLE || verb === VERB.W1 || verb === VERB.W2 || verb === VERB.W3);
   let doneAt =
     -1; /* (version 80) in the yard a shot's preview stops a few steps after its round has done its work, not at the end of the whole action (162 steps for a rifle shot, 10 to 50 ms four times a second) */
   while (c.s.res && n < nMax) {
@@ -508,6 +508,8 @@ G.game = {
   FLARE,
   vcost,
   wpnNoise,
+  wSlot,
+  wVerb,
   gunSlot,
   lootT,
   kitHas,

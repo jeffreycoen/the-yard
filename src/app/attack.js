@@ -31,7 +31,7 @@ function twinAimQ(g, dir) {
 }
 function heldId(g) {
   const v = twinVerb(g),
-    wp = v && !isThr(v) ? g.s.kit.ready[v - VERB.W1] : null;
+    wp = v && !isThr(v) ? g.s.kit.ready[Gm.wSlot(v)] : null;
   return wp ? wp.id : null;
 } // the weapon in his hands
 function isThr(v) {
@@ -45,6 +45,11 @@ function twinVerb(g) {
     A.wsel = 0;
     return twinVerb(g);
   }
+  if (i === 4) {
+    if (k.ready[2]) return VERB.W3;
+    A.wsel = 0;
+    return twinVerb(g);
+  } /* (version 106) 4: the third ready weapon, the silenced rifle */
   return k.ready[i] ? VERB.W1 + i : k.ready[1 - i] ? VERB.W1 + 1 - i : 0;
 }
 // the spot aimed at, in the world: the locked figure's middle, else the ground under the reticle (the top of whatever is there). Returned as the line from the
@@ -84,7 +89,8 @@ function aimSpot(g, dir) {
 }
 function twinSlice(g, sv) {
   const c = twinSlice0(g, sv),
-    slot = (A.wsel | 0) >= 2 ? A.heldSent : A.wsel | 0; /* a thing to throw selected: the gun in his hands stays */
+    ws = A.wsel | 0,
+    slot = ws === 4 ? 2 : ws >= 2 ? A.heldSent : ws; /* a thing to throw selected: the gun in his hands stays */
   if (c && slot != null && slot !== A.heldSent && g.s.kit.ready[slot]) {
     while (c.length < 14) c.push(0);
     c[14] = slot + 1;

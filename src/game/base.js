@@ -113,6 +113,7 @@ const VERB = {
   LIFT: 30,
   GREN: 31,
   BAND: 32,
+  W3: 33, // (version 106) a third ready weapon: the silenced rifle
 };
 const VERBN = [
   'Move',
@@ -148,9 +149,17 @@ const VERBN = [
   'Lift',
   'Grenade',
   'Bandage',
+  'Weapon 3',
 ];
 // action-point costs; three points per turn. Drag, hide and free are guesses.
-const COST = [1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 2, 1, 1, 2, 1, 0, 2, 2, 1, 1, 0, 1, 1, 1, 1, 1, 1, 2, 1, 2, 2, 1, 1];
+const COST = [1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 2, 1, 1, 2, 1, 0, 2, 2, 1, 1, 0, 1, 1, 1, 1, 1, 1, 2, 1, 2, 2, 1, 1, 1];
+// (version 106) the ready slot a weapon action uses (0, 1 or 2), or -1; and the action for a slot
+function wSlot(v) {
+  return v === VERB.W1 ? 0 : v === VERB.W2 ? 1 : v === VERB.W3 ? 2 : -1;
+}
+function wVerb(i) {
+  return i === 2 ? VERB.W3 : VERB.W1 + i;
+}
 // the supply run. All guesses: a pack holds 6, the first 3 are free, each one above that takes a tenth off the dash and adds a metre to the sound of a step
 const PACK = { cap: 6, free: 3, slow: 0.1, searchNoise: 4, want: 6 };
 const LOOTN = { food: 'Food', med: 'Medicine', fuel: 'Fuel', info: 'Papers', ammo: 'Ammunition' };

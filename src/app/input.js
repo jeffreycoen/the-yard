@@ -63,11 +63,12 @@ function setupTwin() {
   });
   press('tswp', () => {
     const k = A.g.s.kit,
-      n = (A.wsel | 0) + 1;
-    let n2 = n;
+      w0 = A.wsel | 0;
+    let n2 = [1, 4, 3, 0, 2][w0] | 0;
+    if (n2 === 4 && !k.ready[2]) n2 = 2;
     if (n2 === 2 && !(k.thr.gren > 0)) n2 = 3;
     if (n2 === 3 && !(k.thr.petrol > 0)) n2 = 0;
-    A.wsel = n2 % 4; /* weapon, weapon, grenade, petrol bomb */
+    A.wsel = n2 % 5; /* weapon, weapon, (version 106) the third weapon, grenade, petrol bomb */
     A.prevKey = '';
     SFX.blip();
     refreshHUD();

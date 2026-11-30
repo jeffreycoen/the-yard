@@ -83,7 +83,7 @@ function draw(alpha, t, dt) {
   /* each zombie he cannot see is hidden on its own */ fogDraw(g);
   {
     const kv = twinVerb(g),
-      kw = kv && !isThr(kv) ? s.kit.ready[kv - VERB.W1] : s.kit.ready[0];
+      kw = kv && !isThr(kv) ? s.kit.ready[Gm.wSlot(kv)] : s.kit.ready[0];
     const og = Gm.op(g) && Gm.op(g).gun;
     SCN.setGun(kw ? kw.id : 'r22', Gm.gunProf(og && og.wid), og && og.wid);
   }

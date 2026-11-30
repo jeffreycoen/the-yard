@@ -8,7 +8,7 @@ function applyAction(g, verb, qx, qz, part) {
   const ax = qx / Q,
     az = qz / Q;
   const len = Math.sqrt(ax * ax + az * az);
-  const wslot = verb === VERB.W1 || verb === VERB.W2 ? verb - VERB.W1 : -1,
+  const wslot = wSlot(verb),
     thr = verb >= VERB.BOTTLE && verb <= VERB.PIPEB ? THRV[verb - VERB.BOTTLE] : verb === VERB.GREN ? 'gren' : null;
   const needAim =
     verb !== VERB.LOOT &&
