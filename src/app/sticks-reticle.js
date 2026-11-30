@@ -42,10 +42,11 @@ function stickVec() {
 function setupStick(sid, slot) {
   const el = $(sid),
     kn = el.firstChild;
-  let id = null;
+  let id = null,
+    R = null; /* (version 84) the stick's place on the page is read once as the finger lands, not on every move of the finger: each reading made the page lay itself out again */
   const at = (e) => {
-    const R = el.getBoundingClientRect(),
-      cx = R.left + R.width / 2,
+    if (!R) R = el.getBoundingClientRect();
+    const cx = R.left + R.width / 2,
       cy = R.top + R.height / 2,
       mx = R.width * 0.38;
     let dx = e.clientX - cx,
@@ -62,6 +63,7 @@ function setupStick(sid, slot) {
   };
   el.addEventListener('pointerdown', (e) => {
     id = e.pointerId;
+    R = el.getBoundingClientRect();
     el.setPointerCapture(id);
     at(e);
     e.preventDefault();

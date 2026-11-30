@@ -67,7 +67,7 @@ function frame(t) {
       ) {
         /* with the stick in use, slices of a tenth of a second so he answers it quickly */ if (
           (s.steps | 0) - (A.saveAt | 0) >=
-          (s.live === 2 ? 300 : 48)
+          (s.live === 2 ? (s.log.length < 4000 ? 300 : 900) : 48) /* (version 84) every 15 s once the record is long: writing it out takes longer as it grows */
         ) {
           A.saveAt = s.steps | 0;
           save();

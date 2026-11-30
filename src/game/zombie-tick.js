@@ -288,7 +288,7 @@ function zPre(g, e, mech) {
       while (err < -C.fm.PI) err += C.fm.TAU;
       const standing = mech.state.mode === 'STAND',
         over = a.until == null && a.t >= a.dur; // with time running (until set) its order runs on until time stops
-      if (over || d < (s.yard && ZW.on && ZW.stand ? Math.max(ZD.reach, ZW.stopD + 0.5) : ZD.reach)) {
+      if (over || d < (s.yard && ZW.on && ZW.stand ? Math.max(ZD.reach, ZW.stopD + ZW.standD) : ZD.reach)) {
         // (version 82) in the yard its physics body does not walk the last steps to him: the cycle brings it within ZW.stopD and there it stands, bows and reaches. The physics walk fell within 1 to 7 s of every handover.
         Mx.mechCommand(mech, { travel: 0, lateral: 0 });
         if (mech.state.aboutFace && mech.state.afLive) zEndPivot(mech);
