@@ -2071,10 +2071,11 @@
         1.6,
       );
     }
-    for (let i = 0; i < 70; i++) {
-      const a = Math.random() * 6.283,
+    for (let i = 0; i < 30; i++) {
+      /* the smoke: 30 puffs from dark at the heart to grey-brown at the edge, thin enough to see through (70 near-black ones made one solid black mass, and a lot of drawing over drawing for a phone) */ const a =
+          Math.random() * 6.283,
         v = Math.random() * r * 0.9,
-        dk = 0.1 + Math.random() * 0.12;
+        dk = 0.13 + Math.random() * 0.2;
       spawn(
         x + Math.cos(a) * Math.random() * 0.8,
         0.4 + Math.random() * 1.2,
@@ -2082,12 +2083,12 @@
         Math.cos(a) * v,
         1.2 + Math.random() * 3,
         Math.sin(a) * v,
-        2.5 + Math.random() * 3,
-        1.2 + Math.random() * 1.4,
+        2.2 + Math.random() * 2.6,
+        1.0 + Math.random() * 1.2,
+        dk * 1.08,
         dk,
-        dk,
-        dk * 1.1,
-        0.7,
+        dk * 0.95,
+        0.42,
         false,
         0.35,
         1.8,
