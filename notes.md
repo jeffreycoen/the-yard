@@ -983,3 +983,7 @@ Asked for: "A small brick building", then, asked how he should bring a whole bui
 - A grenade 0.3 m from the long wall now breaks it up and it is down and still within 4 s.
 - Not done or left simple: the charge can only be set at the shed's walls, not the long wall; it cannot be picked up again; nothing is drawn of its fuse; his own harm from the burst nearer than 12 m is not measured; the rafters are not fixed to the walls; walls have no openings other than the doorway gap; a wall the burst does not break up still cannot have a hole blown in it; rounds do nothing to walls; phone frame rate unmeasured.
 - Quick tests 34 of 35, the same long-standing failure. Tools: `tools/charge-test.cjs` (`K=0..3` turns the shed, `BIG=n` tries another size of charge), `tools/chargeshot.cjs` (pictures).
+
+## Version 90: searching while hurt
+
+Reported: "if i'm injured and beside a container i'm forced to use spray before searching the container". USE now acts on what is in reach first (search, pry, lift, cut, lift a trap). Treating himself has its own red button above ATTACK, shown only while there is something to treat: SPRAY if a wound has not had it, else BANDAGE, else MEDICINE for a bite; it shows the time bleeding leaves him. With nothing in reach, USE still treats him. `healInfo` in `src/game/craft.js`; the button is `#theal`. Placement is my choice.

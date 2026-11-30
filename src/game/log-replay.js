@@ -291,6 +291,7 @@ G.game = {
   FIREB,
   TREAD,
   useInfo,
+  healInfo,
   usables,
   lifeInfo,
   SPRAY,

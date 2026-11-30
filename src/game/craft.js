@@ -1375,15 +1375,14 @@ function usables(g) {
   }
   return out;
 }
-function useInfo(g) {
+// TREATING HIMSELF (version 90): the spray if a wound has not had it, else a bandage, else medicine for a bite or a hurt. It has its own button
+// while there is something to treat; USE goes to what is in reach first and only treats him when nothing is.
+function healInfo(g) {
   const s = g.s,
     o = op(g);
-  if (!s.yard || !o || !alive(o)) return null;
-  if (s.busy) return { busy: 1, name: s.busy.txt, left: Math.ceil(s.busy.n / 60), frac: 1 - s.busy.n / s.busy.n0 };
-  const prone = o.stance === STANCE.PRONE;
+  if (!s.yard || !o || !alive(o) || s.busy) return null;
   const bl = o.wounds ? bleedRate(o) : 0;
   if (bl > 0) {
-    // bleeding comes first: the spray if he has one, else a bandage
     const L = lifeInfo(g),
       sp = s.kit.tools.spray | 0,
       bd = s.kit.tools.bandage | 0,
@@ -1416,6 +1415,24 @@ function useInfo(g) {
         noise: 0,
       };
   }
+  if (s.loot.med > 0 && (o.sick >= 0 || o.hp < 3))
+    return {
+      verb: VERB.MED,
+      name: o.sick >= 0 ? 'Bitten, infected' : 'Hurt',
+      act: 'MEDICINE',
+      tool: 'Medicine · ' + s.loot.med + ' left',
+      skill: '',
+      note: o.sick >= 0 ? 'Clears the bite' : 'Patches him up',
+      noise: 0,
+    };
+  return null;
+}
+function useInfo(g) {
+  const s = g.s,
+    o = op(g);
+  if (!s.yard || !o || !alive(o)) return null;
+  if (s.busy) return { busy: 1, name: s.busy.txt, left: Math.ceil(s.busy.n / 60), frac: 1 - s.busy.n / s.busy.n0 };
+  const prone = o.stance === STANCE.PRONE;
   const rg = rigNear(g);
   if (rg) return rigUse(g, rg); // a rope to cut (rigs.js)
   const pin = liftT(g);
@@ -1505,5 +1522,5 @@ function useInfo(g) {
       study: !!studyT(g),
     };
   }
-  return null;
+  return healInfo(g); // nothing in reach: USE treats him instead
 }
