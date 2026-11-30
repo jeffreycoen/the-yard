@@ -104,7 +104,10 @@ void main(){
       float seam = smoothstep(0.47, 0.5, abs(fract(u * 0.5) - 0.5));
       base *= 0.84 + 0.2 * vnoise(vec2(u * 1.3, vW.y * 5.0));
       base = mix(base, base * 0.62, seam);
-      base = mix(base, base * 0.55, smoothstep(0.4, 0.0, vW.y));
+      base = mix(base, base * 0.62, smoothstep(0.9, 0.25, vW.y) * 0.7);
+      float wn = vnoise(vec2(u * 0.7, 3.1));
+      base = mix(base, SNOW * 0.92, smoothstep(0.32, 0.05, vW.y + (wn - 0.5) * 0.24)); // snow banked against the foot of the wall
+      base = mix(base, SNOW * 0.85, smoothstep(0.8, 1.0, vLoc.y + 0.14 * wn) * 0.5); // frost creeping down from the top
       float band = step(2.5, vW.y) * step(vW.y, 2.72);
       base = mix(base, vec3(0.78, 0.36, 0.14), band * 0.7 * step(2.9, vS.y * 2.0));
       edgeK = 0.5;
@@ -130,7 +133,12 @@ void main(){
     float cu = abs(vLN.x) > 0.5 ? lm.z : lm.x;
     if (abs(vLN.y) < 0.5) base *= 0.80 + 0.2 * sin(cu * 24.0);
     float fr = step(0.92, max(abs(fc.x), abs(fc.y))); base = mix(base, base * 0.55, fr);
-    if (n.y > 0.75) base = mix(base, SNOW, 0.5);
+    if (abs(vLN.y) < 0.5) {
+      float rs = vnoise(vec2(cu * 1.3, vLoc.y * 2.0 + 5.0));
+      base = mix(base, vec3(0.3, 0.16, 0.09), smoothstep(0.62, 0.82, rs) * 0.55); // rust blooms
+      base = mix(base, SNOW * 0.92, smoothstep(0.24, 0.03, vW.y + (rs - 0.5) * 0.2)); // snow banked at its foot
+    }
+    if (n.y > 0.75) base = mix(base, SNOW, 0.5 + 0.35 * texture(uNz, vW.xz * 0.23).r);
     edgeK = 1.0; spec = 0.15;
   } else if (m == 7) {
     if (abs(n.y) < 0.5) {
