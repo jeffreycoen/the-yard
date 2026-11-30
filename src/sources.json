@@ -78,6 +78,7 @@
       "intro-camera.js",
       "commands-ui.js",
       "hud.js",
+      "tips.js",
       "messages-help.js",
       "inventory.js",
       "craft-ui.js",

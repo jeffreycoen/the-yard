@@ -95,7 +95,7 @@ function zinArrive(g, k) {
   zinPockets(g, k, made, kind);
   Z_inN(s, n, kind);
 }
-// (version 113) WHAT THE ONES FROM OUTSIDE CARRY (Jeff: "zombies that wander in can carry different items"). Each was someone in life, drawn from ZINL (the
+// (version 114) WHAT THE ONES FROM OUTSIDE CARRY (Jeff: "zombies that wander in can carry different items"). Each was someone in life, drawn from ZINL (the
 // yard's own kinds plus a driver and a scavenger, who come only from outside); its pockets are filled from that kind's table in craft.js, searched once it is
 // dead like any other. In a crowd most were nobody you can tell, carrying a rag at most (ZINP: the share that carry anything), so a horde does not flood him.
 // Every draw is from its own stream made from the seed and the arrival, never the game's. All numbers are my choices.

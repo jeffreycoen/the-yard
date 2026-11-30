@@ -219,7 +219,7 @@ const PLACE = {
       ['good', 'food', 2, 1, 1],
     ],
   },
-  // (version 113) two kinds only the dead that wander in from outside can have been (zombie-inflow.js); my counts and weights
+  // (version 114) two kinds only the dead that wander in from outside can have been (zombie-inflow.js); my counts and weights
   z_driver: {
     n: 'The body',
     picks: [1, 3],
