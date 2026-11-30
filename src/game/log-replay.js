@@ -235,6 +235,7 @@ G.game = {
   zAlert,
   zwFK,
   zwOff,
+  zwLegStr,
   ZW,
   ZG,
   _st: stepToward,

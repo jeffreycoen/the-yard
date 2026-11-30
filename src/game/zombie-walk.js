@@ -22,7 +22,170 @@ const ZW = {
   stopD: 0.95, // (version 76) m from him where it comes to a stop in the cycle, then is handed to physics standing still to reach, grab and bite
   slowD: 0.6, // m over which it slows to that stop
   resumeV: 1.0, // m/s: it may go back into the cycle while still moving at up to this speed, upright and steady
+  rise: 1, // (version 80) a downed zombie whose legs can still carry it gets up by a scripted rise, in his sight too
+  riseWait: 0.5, // s it lies near still first
+  riseT: 2.4, // s the rise takes: from how it lies into a squat over its feet (first part), then up
+  riseSplit: 0.45, // share of the rise spent getting into the squat
+  squat: 0.45, // hip height in the squat, as a share of standing
+  lean: 0.55, // rad its trunk leans forward in the squat
 };
+// (version 80) THE SCRIPTED RISE, for a zombie down but still able (Jeff: "do a scripted standup for now ... but it has to be flexible and work with physics").
+// From the pose it really lies in: its feet are set on the real ground under where its hips will be, the legs reach them by the same leg solver as the walk,
+// every part is kept above the ground, and the arms and trunk ease from how they lie into how it stood. Like the walk it is posed, not solved, so it costs
+// almost nothing; any hit or touch hands the body back to physics from exactly its pose and speeds, and it can try again once still.
+function zwRise(g, e, m) {
+  const zw = g.s.zw,
+    L = m.links;
+  zCrawlEnd(m);
+  const st0 = m._stand || { keep: {}, h: 3.5 };
+  const yaw = (() => {
+    const o = op(g);
+    return o ? C.fm.atan2(px(g, o.b) / MS - L[0].pos.x, pz(g, o.b) / MS - L[0].pos.z) : zwYawOf(L[0].q);
+  })(); /* it gets up facing him */
+  const ang0 = {};
+  for (const j of m.joints) ang0[j.name] = j.angle;
+  const want = {};
+  for (const sd of ['L', 'R']) want[sd] = new Set(ZWLEG[sd]);
+  const fx = C.fm.sin(yaw),
+    fz = C.fm.cos(yaw),
+    hx = (m.geom.hipX || 0.45) * 0.95,
+    cx = L[0].pos.x,
+    cz = L[0].pos.z;
+  const prints = {};
+  for (const sd of ['L', 'R']) {
+    const sx = sd === 'L' ? 1 : -1;
+    prints[sd] = { x: cx + fx * 0.3 + C.fm.cos(yaw) * sx * hx, z: cz + fz * 0.3 - C.fm.sin(yaw) * sx * hx, yaw };
+  } /* its feet go down a little ahead of its middle, hip-width apart, as a body gathers its feet under it to rise */
+  m._zwA = {
+    x: cx,
+    z: cz,
+    h: st0.h,
+    yaw,
+    t: 0,
+    st: 'L',
+    sw: null,
+    prints,
+    u: { L: [0, -1.6, 2.0], R: [0, -1.6, 2.0] }, // the leg solver starts each leg from a squat
+    fy: { L: 0.02, R: 0.02 },
+    keep: Object.assign({}, st0.keep),
+    want,
+    root: null,
+    rq: null,
+    from: L.map((b) => ({ p: { x: b.pos.x, y: b.pos.y, z: b.pos.z }, q: { w: b.q.w, x: b.q.x, y: b.q.y, z: b.q.z } })),
+    bt: ZW.blend,
+    prev: null,
+    ph: 0,
+    rise: { t: 0, ang0, q0: { w: L[0].q.w, x: L[0].q.x, y: L[0].q.y, z: L[0].q.z }, y0: L[0].pos.y, sq: null },
+  };
+  m.zwA = 1;
+  m.frozen = 1;
+  for (const b of L) {
+    b.frozen = 1;
+    b._zm = m;
+  }
+  e.zwRise = (e.zwRise | 0) + 1;
+  e.zwR = 0;
+}
+function zwRiseStep(g, e, m) {
+  const zw = g.s.zw,
+    A = m._zwA,
+    R = A.rise,
+    L = m.links,
+    dt = DT,
+    dtm = (MSUB * 1) / 120;
+  R.t += dt;
+  const k = Math.min(1, R.t / ZW.riseT),
+    gy = zwGround(zw, A.x, A.z),
+    up = zwQ({ x: 0, y: 1, z: 0 }, A.yaw),
+    sqQ = zwQM(up, zwQ({ x: 1, y: 0, z: 0 }, ZW.lean)),
+    sqY = gy + A.h * ZW.squat;
+  // the squat it rises from: its legs reaching the feet set down, worked out once
+  if (!R.sq) {
+    A.root = { x: A.x, y: sqY, z: A.z };
+    A.rq = sqQ;
+    const ang = Object.assign({}, A.keep);
+    for (const sd of ['L', 'R']) {
+      ang[sd + 'hipRoll'] = 0;
+      ang[sd + 'hipPitch'] = -1.6;
+      ang[sd + 'knee'] = 2.0;
+      ang[sd + 'hipYaw'] = 0;
+      const P = A.prints[sd];
+      zwLegIK(m, ang, sd, { x: P.x, y: zwGround(zw, P.x, P.z) + A.fy[sd], z: P.z }, zw.welds);
+    }
+    if (ang.waistBow != null) ang.waistBow = (A.keep.waistBow || 0) + 0.3;
+    R.sq = ang;
+  }
+  let ang, root, rq;
+  if (k < ZW.riseSplit) {
+    // first part: from how it lies, into the squat
+    const f = k / ZW.riseSplit,
+      s = f * f * (3 - 2 * f);
+    ang = {};
+    for (const n in R.sq) ang[n] = (R.ang0[n] != null ? R.ang0[n] : R.sq[n]) * (1 - s) + R.sq[n] * s;
+    root = { x: A.x, y: R.y0 + (sqY - R.y0) * s, z: A.z };
+    rq = zwNl(R.q0, sqQ, s);
+  } else {
+    // then up: the hips rise and the trunk straightens over the planted feet, the legs reaching them all the way
+    const f = (k - ZW.riseSplit) / (1 - ZW.riseSplit),
+      s = f * f * (3 - 2 * f);
+    root = { x: A.x, y: sqY + (gy + A.h - sqY) * s, z: A.z };
+    rq = zwNl(sqQ, up, s);
+    A.root = root;
+    A.rq = rq;
+    ang = {};
+    for (const n in R.sq) ang[n] = R.sq[n] * (1 - s) + (A.keep[n] != null ? A.keep[n] : R.sq[n]) * s;
+    for (const sd of ['L', 'R']) {
+      const P = A.prints[sd];
+      zwLegIK(m, ang, sd, { x: P.x, y: zwGround(zw, P.x, P.z) + A.fy[sd], z: P.z }, zw.welds);
+    }
+  }
+  let out = zwFK(m, root, rq, ang, [], null, zw.welds);
+  // nothing of it below the ground: if a part would be, the whole body is raised by that much
+  let low = 0;
+  for (let i = 0; i < L.length; i++) {
+    const o = out[i];
+    if (!o) continue;
+    const b = L[i],
+      ext = Math.min(b.hx, b.hy, b.hz),
+      d = o.p.y - ext - zwGround(zw, o.p.x, o.p.z);
+    if (d < low) low = d;
+  }
+  if (low < 0) {
+    root = { x: root.x, y: root.y - low, z: root.z };
+    out = zwFK(m, root, rq, ang, [], null, zw.welds);
+  }
+  for (let i = 0; i < L.length; i++) {
+    const o = out[i];
+    if (!o) continue;
+    const b = L[i],
+      pq = b.q;
+    b.v.x = (o.p.x - b.pos.x) / dtm;
+    b.v.y = (o.p.y - b.pos.y) / dtm;
+    b.v.z = (o.p.z - b.pos.z) / dtm;
+    const sg = pq.w * o.q.w + pq.x * o.q.x + pq.y * o.q.y + pq.z * o.q.z < 0 ? -1 : 1,
+      dq = zwQM({ w: sg * o.q.w, x: sg * o.q.x, y: sg * o.q.y, z: sg * o.q.z }, { w: pq.w, x: -pq.x, y: -pq.y, z: -pq.z });
+    b.w.x = (2 * dq.x) / dtm;
+    b.w.y = (2 * dq.y) / dtm;
+    b.w.z = (2 * dq.z) / dtm;
+    b.pos.x = o.p.x;
+    b.pos.y = o.p.y;
+    b.pos.z = o.p.z;
+    b.q = { w: o.q.w, x: o.q.x, y: o.q.y, z: o.q.z };
+    Mx.lib.qToR(b.q, b.R);
+    Mx.lib.invInertiaWorld(b.R, b.invIb, b.invIw);
+    b._av = { x: b.v.x, y: b.v.y, z: b.v.z };
+    b._aw = { x: b.w.x, y: b.w.y, z: b.w.z };
+  }
+  A.ang = ang;
+  if (k >= 1) {
+    for (const b of L) {
+      b._av = { x: 0, y: 0, z: 0 };
+      b._aw = { x: 0, y: 0, z: 0 };
+    }
+    zwOff(g, e, m, 'stood up');
+    if (zwCan(g, e, m, 1)) zwOn(g, e, m);
+  } /* up: standing still, into the walk if it may */
+}
 // (version 76) the strength its legs have left: the weakest of its hip, knee and ankle joints, each way (wounds, cut nerves, broken bones, and the trunk's own wounds)
 function zwLegStr(m) {
   let k = 1;
@@ -165,8 +328,8 @@ function zwCan(g, e, m, anyAct) {
   const s = g.s,
     o = op(g);
   if (!ZW.on || !s.yard || !o || e.st === ST.DOWN || e.noRise || Mx.mechFallen(m) || m._crawl || m.right) return false;
-  if ((!anyAct && (!e.act || e.act.ty !== 'zgo')) || (m.hold && Object.keys(m.hold).length)) return false;
-  for (const j of m.joints) if (j.torn) return false;
+  if ((!anyAct && (!e.act || e.act.ty !== 'zgo')) || (m.hold && Object.values(m.hold).some(Boolean))) return false; // (version 80) an emptied grip slot is not a grip
+  for (const j of m.joints) if (j.torn && /waist/.test(j.name)) return false; // (version 80) a torn arm does not stop the walk; torn legs show in zwLegStr
   if (zwLegStr(m) < ZW.legMin) return false; /* legs too weak for the cycle: it stays in the physics body */
   const d = Math.hypot(px(g, o.b) - m.hull.pos.x * MS, pz(g, o.b) - m.hull.pos.z * MS);
   return d > ZW.stopD + 0.5;
@@ -188,6 +351,7 @@ function zwOn(g, e, m) {
   }
   const keep = {};
   for (const j of m.joints) keep[j.name] = j.angle;
+  if (!m._stand) m._stand = { keep: Object.assign({}, keep), h: Math.max(3.0, Math.min(3.9, L[0].pos.y - gy)) }; /* (version 80) its own standing pose, the one it gets up into */
   const want = {};
   for (const sd of ['L', 'R']) want[sd] = new Set(ZWLEG[sd]);
   // stance is the foot further back along its heading: the other steps first
@@ -250,6 +414,7 @@ function zwStep(g, e, m) {
   if (a) a.t++;
   if (a && a.until == null && a.t >= a.dur + ZD.halt) e.act = null;
   e.run = (e.run | 0) + 1;
+  if (A.rise) return zwRiseStep(g, e, m);
   let v = 0;
   const oh = op(g),
     close = oh && e.zst === 'hunting' && Math.hypot(px(g, oh.b) - A.x * MS, pz(g, oh.b) - A.z * MS) < 4;
@@ -456,6 +621,24 @@ function zwTouch(g, zw) {
 // back into the cycle once it has stood steady on its own for ZW.steady s
 function zwCheck(g, e, m) {
   if (m.zwA || m.frozen) return;
+  if (ZW.rise && (Mx.mechFallen(m) || m._crawl)) {
+    const v = m.hull.v,
+      sp = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z) / 2,
+      o = op(g),
+      dh = o ? Math.hypot(px(g, o.b) - m.hull.pos.x * MS, pz(g, o.b) - m.hull.pos.z * MS) : 99;
+    const can =
+      e.st !== ST.DOWN &&
+      !e.noRise &&
+      !e.riseLeft &&
+      zwLegStr(m) >= ZW.legMin &&
+      !m.joints.some((j) => j.torn && /waist/.test(j.name)) && // a torn arm does not stop it; a torn leg shows in zwLegStr
+      !(m.hold && Object.values(m.hold).some(Boolean)) &&
+      !m.leap &&
+      dh > ZW.stopD + 0.6;
+    e.zwR = !can ? 0 : sp < 1.0 ? (e.zwR || 0) + DT : Math.max(0, (e.zwR || 0) - DT); /* a moment of its body slower than 1 m/s, not lost at the first jerk of a flailing limb */
+    if (e.zwR >= ZW.riseWait) zwRise(g, e, m);
+    return;
+  } /* (version 80) down but its legs still able: once it has lain still a moment it gets up, scripted */
   const v = m.hull.v,
     sp = Math.sqrt(v.x * v.x + v.z * v.z) / 2;
   if (zwCan(g, e, m) && m.hull.R[4] > 0.97 && sp < ZW.resumeV && m.state.mode !== 'FALLEN') e.zwS = (e.zwS || 0) + DT;
