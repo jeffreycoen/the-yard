@@ -140,7 +140,15 @@ function previewClone(g) {
   if (!PREV || PREV.cap !== g.w.cap)
     PREV = { w: new World(g.w.cap, g.w.jcap), pw: new World(g.w.cap, g.w.jcap), cap: g.w.cap };
   PREV.w.copyFrom(g.w);
-  return { w: PREV.w, M: g.M, s: cloneState(g.s), pw: PREV.pw };
+  const lg = g.s.log;
+  g.s.log = []; /* (version 84) the record of inputs is not copied: the look-ahead never reads it, and it grows all game long */
+  let cs;
+  try {
+    cs = cloneState(g.s);
+  } finally {
+    g.s.log = lg;
+  }
+  return { w: PREV.w, M: g.M, s: cs, pw: PREV.pw };
 }
 // preview: run the action on a copy; record the actor path up to the first impact(s), noise, sight, end poses
 function preview(g, verb, qx, qz, part) {
