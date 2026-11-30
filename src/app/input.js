@@ -43,8 +43,9 @@ function setupTwin() {
   press('tuse', () => {
     const av = Gm.availableVerbs(A.g);
     const v = [VERB.BAND, VERB.MED, VERB.SEARCH, VERB.PRY, VERB.LIFT].find((x) => av.indexOf(x) >= 0);
+    const u = A.uinfo;
     /* bleeding first, then the bite, then the yard */ if (v != null) doCmd(['a', v, 0, 0]);
-    else showRadio('ROOK', 'Nothing here to use.');
+    else showRadio('YOU', u && u.why ? u.why + '.' : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.');
   });
   press('tswp', () => {
     const k = A.g.s.kit,

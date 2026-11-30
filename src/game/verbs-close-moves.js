@@ -2,7 +2,7 @@
 function cacheNear(g) {
   return (
     opNear(g, ['cache'], 1.8, (e) => e.st === ST.OK && !shut(g, e) && !glazed(g, e) && covering(g, e) < 0) ||
-    (g.s.yard ? opNear(g, ['zdead'], 1.8, (e) => e.st === ST.DOWN) : null)
+    (g.s.yard ? opNear(g, ['zdead'], 1.8, (e) => e.st === ST.DOWN) || carNear(g) : null)
   );
 } // in the yard a body that is truly dead can be searched too
 function inAnyLZ(g, b) {

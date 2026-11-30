@@ -41,6 +41,7 @@ function frame(t) {
     }
   }
   chainTick();
+  if ((A.ucN = (A.ucN | 0) + 1) % 6 === 0) useCard();
   const runsOn = () =>
     s.live === 2 &&
     !s.over &&
@@ -121,7 +122,7 @@ function frame(t) {
         A.acc = 0;
         break;
       }
-      if (!g.s.res && A.acc >= C.DT && runsOn() && !A.pend.length && !Gm.cmd(g, twinSlice(g, stickVec())))
+      if (!g.s.res && A.acc >= C.DT && runsOn() && g.s.open == null /* a search has just opened something: its screen comes up first */ && !A.pend.length && !Gm.cmd(g, twinSlice(g, stickVec())))
         break; /* a slice that ends with steps still owed this frame: the next slice starts at once, so the picture never waits a frame at a slice's end */
     }
     if (A.acc >= C.DT && performance.now() - t0 >= FRAMEB) A.behind = 60;

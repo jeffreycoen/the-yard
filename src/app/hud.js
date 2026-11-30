@@ -143,6 +143,9 @@ function yardLine(s, o) {
               );
             })()
           : '') /* only what is hurt, so the line fits a phone */ +
+        (zm && s.know && s.know.dead >= 1 && ze.st !== ST.DOWN
+          ? ' &nbsp;<b>' + Math.max(0, Math.round(Gm.ZDIE.J - (Gm.zCr(zm).dmgJ || 0))) + ' J more finishes it</b>'
+          : '') +
         (s.peace ? ' &nbsp;<b class="peace">peaceful</b>' : '') +
         (o.sickT != null
           ? '' /* the red countdown shows it now */
@@ -418,8 +421,16 @@ function refreshAct() {
     $('tstn').textContent = ['STAND', 'CROUCH', 'PRONE'][Gm.op(g).stance | 0];
     const av = Gm.availableVerbs(g);
     const uv = [VERB.BAND, VERB.MED, VERB.SEARCH, VERB.PRY, VERB.LIFT].find((x) => av.indexOf(x) >= 0);
+    const ui = Gm.useInfo(g);
     $('tuse').disabled = uv == null;
-    $('tuse').innerHTML = uv === VERB.BAND ? 'BANDAGE' : uv === VERB.MED ? 'MEDICINE' : 'USE';
+    $('tuse').innerHTML =
+      uv === VERB.BAND
+        ? 'BANDAGE'
+        : uv === VERB.MED
+          ? 'MEDICINE'
+          : uv != null && ui && ui.act
+            ? ui.act.replace(' AGAIN', '') + (ui.p != null && uv !== VERB.SEARCH ? ' ' + ui.p + '%' : '')
+            : 'USE';
   }
   $('confirm').style.display = planning ? 'block' : 'none';
   if (A.focus) $('confirm').textContent = 'FIRE ' + A.focus.q.length + ' · ' + focusLeft(g) + ' LEFT';

@@ -333,17 +333,18 @@ function applyAction(g, verb, qx, qz, part) {
       nm = (o.name || 'Moth').toUpperCase();
     noise(g, F[oo + O.PX], F[oo + O.PZ], PACK.searchNoise, 'search');
     if (s.yard) {
-      const L = boxItems(c);
+      const fnd = scavSearch(g, o, c),
+        L = boxItems(c);
       s.open = c.id;
       c.seen = 1;
       radio(
         g,
         nm,
-        L.length
+        (L.length
           ? (c.t === 'zdead' ? 'Its pockets: ' : 'Open. ') +
-              L.map((it) => (it.n > 1 ? it.n + ' ' : '') + itemName(it).toLowerCase()).join(', ') +
-              '.'
-          : 'Empty.',
+            L.map((it) => (it.n > 1 ? it.n + ' ' : '') + itemName(it).toLowerCase()).join(', ') +
+            '.'
+          : 'Empty.') + (fnd.length ? ' Tucked away: ' + fnd.map((it) => itemName(it).toLowerCase()).join(', ') + '.' : ''),
       );
     } // the yard: it opens, and what moves where is chosen on the screen
     else {

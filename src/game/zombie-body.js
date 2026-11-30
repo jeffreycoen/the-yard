@@ -229,6 +229,10 @@ function mechContacts(g, cw, mech) {
       cg.push(cand[ci]);
     }
   }
+  /* (version 84) a link held at rest by rule (unaware, or dead and settled; not one in the scripted walk) neither moves nor is moved, so its meeting another link at rest,
+     or a thing that is fixed or asleep, changes nothing and is not worked out. With the boxes above this is what lets twelve stand in the yard for less work than six did. */
+  const RS = new Uint8Array(nL);
+  for (let a = 0; a < nL; a++) if (L[a].frozen && L[a]._zm && !L[a]._zm.zwA) RS[a] = 1;
   for (let a = 0; a < nL; a++) {
     const la = L[a],
       si = la.si,
@@ -236,6 +240,7 @@ function mechContacts(g, cw, mech) {
     const moving = la.v.x * la.v.x + la.v.y * la.v.y + la.v.z * la.v.z > 0.0025;
     for (let b = a + 1; b < nL; b++) {
       // links not joined through a hinge chain may touch (foot against foot)
+      if (RS[a] && RS[b]) continue;
       if (grp[a] === grp[b] ? la.frozen && L[b].frozen : !meet[grp[a] * nG + grp[b]]) continue; /* two parts of one body that is held by rule cannot push each other */
       const lb = L[b],
         kb = lb.si * 6;
@@ -270,6 +275,7 @@ function mechContacts(g, cw, mech) {
         AB[kb + 2] > AB[k + 5]
       )
         continue;
+      if (RS[a] && fl & (FL.F_STATIC | FL.F_SLEEP)) continue;
       if (fl & FL.F_SLEEP && moving) w.wakeIsland(j);
       const lo = si < j ? si : j,
         hi = si < j ? j : si;
