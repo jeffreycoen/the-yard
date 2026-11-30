@@ -1097,6 +1097,22 @@ Jeff, 23:15 UTC 2026-11-30: "zombies that wander in can carry different items. t
 - So a horde does not flood him, in a crowd most were nobody you can tell and carry a rag at most. The share carrying anything: alone or in twos 85%, a group of 4 to 6 50%, a horde 25%.
 - Measured over 40 seeds x 5 arrivals each: one arriving alone carries on average 0.57 .300 rounds, 0.14 litres of petrol, 0.12 clotting sprays, 0.1 medicine; a horde of 14 together about 2.8 .300 rounds, 0.6 litres of petrol, 0.5 sprays, 0.4 medicine.
 - Their draws come from their own stream made from the seed and the arrival, never the game's, so replays hold. Code: zinPockets in zombie-inflow.js; tables z_driver and z_scav in craft.js.
+## Version 115: pumps and canopy that come down
+
+Asked for (from the shortfall list, Jeff "start"): pumps and a canopy that can be knocked down instead of fixed in place. In src/game/station.js each pump (280 kg) is a real body bolted to the ground at its foot, each canopy post (160 kg) likewise, and the roof (about 1,600 kg) is bolted to the head of each post; a bolt is a lock that gives way when what it must hold passes its strength (pump 160 kN, post foot and head 120 kN each: my numbers). All start asleep. Measured on seed 7: kept awake 10 s they do not drift and lose no bolt; the jeep tears a pump loose when it hits at about 7 m/s (not at 4); a post hit at 7 m/s loses one bolt and stops the jeep; SET CHARGE now works at a pump or a canopy post too (masonry.js chargeInfo, stationNear): at a pump it threw three pumps and three posts down and the roof came down on what was left. A grenade does not move them. A pump torn loose spills 6 litres of petrol (my number) as a pool that spreads and that fire lights. Falling pumps, posts and roof wound the dead as falling masonry does (wallTouch).
+
+Burst on bolts: the solver spreads a burst's push over one step and asks the bolts to hold a sixtieth of it, which lets a bolt stand a burst that would shear it. So stationBlast reckons the push from the nearest point of the body (a post is 4.4 m long), and the bolts go when the body's energy from it is more than their strength times the 3 mm they give (my number).
+
+Not done: the islands are still painted, not a kerb; the tank under the ground is not reached; a falling wall onto them is not measured (it meets them by contact as the jeep does). Quick tests 34 of 35 (the old seed 777 failure).
+## Version 116: a refresh no longer shows a dead old screen
+
+Jeff, 23:14 UTC 2026-11-30: "sometime when refreshing page i get this screen and sometime i get the old ui", with a phone picture of TURN 1, UNSEEN, Stand / Crouch / Prone and END TURN over a black page, build 870f165.
+
+Cause: the save is the seed plus every input given, and a refresh plays the whole game again from the start, all in one go inside the page's start-up, before anything is drawn. Until that finishes the page shows the bare page layout, whose default text is the old turn-based top bar and buttons. The longer the game played, the longer that lasts: 90 s of play here gave a 6.7 s dead screen; in node the replay costs about 2 ms per game step, so ten minutes of play is over a minute on a fast computer and longer on a phone. A save that throws on a newer build would have left the same screen for good.
+
+Changed (src/app/start.js, src/shell.html): a loading card covers the page from the first moment until the game is ready. A saved game is replayed in pieces of 40 ms, so the card shows "Restoring your game" with a bar, and a button "Start a new game instead". If the replay or start-up throws, the card says so with the error and where it stopped, with Try again and Start a new game; the save that failed is kept aside under silentthaw.save.failed. Nothing is saved while a restore runs. The replay is the same inputs in the same order, so the restored game is the same.
+
+Not done: the restore is as slow as before, now only visible; a quicker restore needs the save to hold the world itself instead of the inputs. A stale cached older build was not reproduced (the picture's label is the newest build).
 
 ## Version 117: the silenced rifle first, and a heavier round
 

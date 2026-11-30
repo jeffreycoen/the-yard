@@ -113,6 +113,7 @@ body.mo #stick,body.mo #astick,body.mo #twin,body.mo #ucard{display:none!importa
 .pass{color:#7dff9a}.fail{color:var(--bad)}
 #aimtag{align-self:center;max-width:100%;line-height:1.35;text-align:center;background:var(--panel);border:1px solid var(--acc);border-radius:8px;padding:4px 6px;font-size:12px;font-weight:700;pointer-events:none;display:none}#aimtag i{font-weight:400;color:var(--dim);font-style:normal;font-size:11px}
 #fatal{display:none;position:fixed;inset:20px;color:var(--bad)}
+#load{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg)}#load .card{max-width:420px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 18px 14px;text-align:center}#load h1{margin:0 0 6px;font-size:18px;letter-spacing:.12em}#load p{margin:6px 0;color:var(--dim)}#load .bar{height:8px;border-radius:4px;background:rgba(120,170,210,.15);overflow:hidden;margin:12px 0 4px}#load .bar i{display:block;height:100%;width:0;background:var(--acc)}#load button{display:block;width:100%;margin-top:10px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:rgba(14,20,26,.9);color:var(--ink);font:600 14px/1 system-ui,sans-serif}#load .err{color:var(--bad);word-break:break-word;font-size:12px}
 @media (min-width:900px){#bottom{left:50%;transform:translateX(-50%);width:760px;border-radius:12px 12px 0 0}}
 #stick{position:fixed;left:16px;bottom:168px;width:124px;height:124px;border-radius:50%;background:radial-gradient(circle,rgba(14,42,51,.55),rgba(14,42,51,.25));border:1.5px solid rgba(94,207,232,.45);touch-action:none;z-index:6;display:none;user-select:none;-webkit-user-select:none}#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3fb6cf,#0e4a5a);border:1.5px solid #5ecfe8;box-shadow:0 2px 8px rgba(0,0,0,.6);pointer-events:none}@media (min-width:900px){#stick{bottom:150px;left:24px}}
 #astick{position:fixed;right:16px;bottom:28px;width:124px;height:124px;border-radius:50%;background:radial-gradient(circle,rgba(51,24,14,.55),rgba(51,24,14,.25));border:1.5px solid rgba(232,150,94,.5);touch-action:none;z-index:6;display:none;user-select:none;-webkit-user-select:none}#astick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#e8965e,#5a2a0e);border:1.5px solid #e8965e;box-shadow:0 2px 8px rgba(0,0,0,.6);pointer-events:none}
@@ -138,8 +139,13 @@ body.tw #stick{bottom:28px}body.tw:not(.foc) #aimtag{position:fixed;bottom:274px
 <div id="stats"></div>
 <div id="ucard"></div><div id="tip"></div><div id="stick"><i></i></div><div id="astick"><i></i></div><div id="twin"><button id="tatk">ATTACK<small></small></button><button id="tfoc">FOCUS<small></small></button><button id="theal"></button><div class="tsm"><button id="tuse">USE</button><button id="tswp">SWAP</button><button id="tstn">STAND</button></div></div><div id="bottom"><div id="aimtag"></div><div id="hint"></div><div id="verbs"></div><div id="parts"><div class="pl"><b>AIM AT</b><i id="partcost"></i><button data-p="0">No call<u></u></button></div><div class="pgr"><button data-p="3">R arm<u></u></button><button data-p="1">Head<u></u></button><button data-p="5">L arm<u></u></button><button data-p="4">R leg<u></u></button><button data-p="2">Torso<u></u></button><button data-p="6">L leg<u></u></button></div></div><div id="act"><button id="cancel" aria-label="Cancel aim">✕</button><button id="then" aria-label="Add this step and plan the next">＋ THEN</button><button id="confirm">CONFIRM</button><button id="endturn">END TURN</button></div></div>
 <div id="modal"></div><div id="fatal"></div>
+<div id="load"><div class="card"><h1>THE YARD</h1><p id="loadmsg">Loading…</p></div></div>
 <script>
 /*__CODE__*/
 </script>
-<script>window.addEventListener('load', () => G.app.boot());</script>
+<script>
+/* a start-up that fails says so on the loading card instead of leaving a dead screen */
+window.addEventListener('error', (e) => { const m = document.getElementById('loadmsg'); if (m && !document.getElementById('load').dataset.k) { m.className = 'err'; m.textContent = 'The game failed to start: ' + (e.message || e); } });
+window.addEventListener('load', () => G.app.boot());
+</script>
 </body></html>
