@@ -1064,6 +1064,28 @@
     L.push(bl);
     if (L.length > 6) L.shift();
   }
+  // which of a zombie's parts end in a stump: read from its real joints each time one more has torn. Part number -> list of joint places in that part's own frame.
+  const STUMP = new WeakMap();
+  function stumps(g, e) {
+    const m = Gm.zOf ? Gm.zOf(g, e) : null;
+    if (!m || !m.joints) return null;
+    let n = 0;
+    for (const j of m.joints) if (j.torn) n++;
+    if (!n) return null;
+    let c = STUMP.get(e);
+    if (c && c.n === n) return c.by;
+    const by = {},
+      k = 0.25;
+    for (const j of m.joints) {
+      if (!j.torn) continue;
+      const ia = m.links.indexOf(j.a),
+        ib = m.links.indexOf(j.b);
+      if (ia >= 0 && j.rA) (by[ia] || (by[ia] = [])).push([j.rA.x * k, j.rA.y * k, j.rA.z * k]);
+      if (ib >= 0 && j.rB) (by[ib] || (by[ib] = [])).push([j.rB.x * k, j.rB.y * k, j.rB.z * k]);
+    }
+    STUMP.set(e, { n, by });
+    return by;
+  }
   function drawBody(g, w, b, t, opt) {
     const F = w.F,
       I = w.I,
@@ -1215,6 +1237,28 @@
           TH = [0.62, 0.57, 0.42];
         tint = dead ? 0.6 : 1;
         if (!ghost) {
+          // STUMPS (drawn only): where one of its joints has really torn, both ends show raw flesh with the bone standing out, at the joint's own place on each part
+          const SM = stumps(g, e);
+          if (SM && SM[i])
+            for (const q of SM[i]) {
+              const rr = Math.min(hx, hz) * 0.95,
+                ax = Math.max(-hx, Math.min(hx, q[0])),
+                ay = Math.max(-hy, Math.min(hy, q[1])),
+                az = Math.max(-hz, Math.min(hz, q[2]));
+              part(ax, ay, az, rr * 0.92, rr * 0.5, rr * 0.92, ELL, [0.16, 0.03, 0.025], MAT.GEAR);
+              part(
+                ax,
+                ay + Math.sign(ay || 1) * rr * 0.3,
+                az,
+                rr * 0.6,
+                rr * 0.35,
+                rr * 0.6,
+                ELL,
+                [0.07, 0.14, 0.02],
+                MAT.GEAR,
+              );
+              part(ax, ay + Math.sign(ay || 1) * rr * 0.55, az, rr * 0.3, rr * 0.5, rr * 0.3, 3, BN, MAT.SKIN);
+            }
           const WL = CSC && CSC.wounds && CSC.wounds.get(b);
           if (WL)
             for (const q of WL) {
