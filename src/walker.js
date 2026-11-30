@@ -5189,6 +5189,7 @@
       if (w.broken) continue;
       const a = w.a,
         b = w.b;
+      if (a.frozen && b.frozen) continue; /* both ends held by rule (a scripted walker, or one that has not noticed him): nothing to solve */
       const rA = rMulVec(a.R, w.rA, _wRA),
         rB = rMulVec(b.R, w.rB, _wRB);
       const pa = V.add(_wPA, a.pos, rA),

@@ -158,6 +158,10 @@ function save() {
     /* ignore */
   }
 }
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && A.g && A.g.s && A.g.s.yard) save();
+  }); /* (version 83) the game is saved as the page is hidden or closed, so the longer gap between timed saves loses nothing */
 function resize() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = window.innerWidth,

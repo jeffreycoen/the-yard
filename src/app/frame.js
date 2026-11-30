@@ -67,11 +67,11 @@ function frame(t) {
       ) {
         /* with the stick in use, slices of a tenth of a second so he answers it quickly */ if (
           (s.steps | 0) - (A.saveAt | 0) >=
-          48
+          (s.live === 2 ? 300 : 48)
         ) {
           A.saveAt = s.steps | 0;
           save();
-        } /* (version 80) saved every 48 steps of game time, however long the slices are */
+        } /* (version 80) saved every 48 steps of game time, however long the slices are; (version 83) every 300 steps (5 s) in the two-stick game, whose record is three times longer now, and whenever the page is hidden (start.js) */
       } else A.play = false;
     }
   }
