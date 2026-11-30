@@ -444,6 +444,19 @@ function zBlow(g, e, cr, pe, x, y, z, vel) {
   radio(
     g,
     'MOTH',
+    hitWords(
+      B.ty === 'blade'
+        ? pe.wid === 'knife'
+          ? 'Stabbed its '
+          : pe.wid === 'hatchet'
+            ? 'Chopped into its '
+            : 'The ' + B.n + ' cut its '
+        : pe.k === 'swing'
+          ? 'Struck its '
+          : 'The ' + B.n + ' struck its ',
+      out,
+      e,
+    ),
     (B.ty === 'blade'
       ? pe.wid === 'knife'
         ? 'Knife thrust'

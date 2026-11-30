@@ -54,7 +54,7 @@ while (struckN < SHOTS && tries < 12 && e.st !== Gm.ST.DOWN && dist() > 2.5) {
   Gm.cmd(g, ['w', 6, 0, 0, Math.round((dx / l) * 100), Math.round((dz / l) * 100), Gm.VERB.W1, q[0], q[1], part]);
   Gm.runToRest(g);
   for (let j = 0; j < 4; j++) { Gm.cmd(g, ['w', 6, 0, 0, Math.round((dx / l) * 100), Math.round((dz / l) * 100)]); Gm.runToRest(g); }
-  const hit = s.radio.slice(r0).some((r) => / round at /.test(r.txt) && !/went past/.test(r.txt));
+  const hit = s.radio.slice(r0).some((r) => / round at /.test(r.d || r.txt) && !/went past|missed/.test(r.txt));
   if (hit) { struckN++; let fell = false; for (let i = 0; i < 150; i++) { step(1); if (fallen()) fell = true; } after.push(e.st === Gm.ST.DOWN ? 'dead' : fell ? 'fell' : 'stayed up'); }
   else step(30);
 }

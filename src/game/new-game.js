@@ -345,9 +345,10 @@ function newGame(seed, opts) {
   s.res = null;
   return g;
 }
-function radio(g, who, txt) {
+// d: the measured detail behind a plain line (joules, speeds, depths), kept for the measuring tools and never shown (version 105)
+function radio(g, who, txt, d) {
   if (who === 'HALDEN' && !g.s.old) who = 'MOTH';
-  g.s.radio.push({ t: g.s.turn, who, txt });
+  g.s.radio.push(d ? { t: g.s.turn, who, txt, d } : { t: g.s.turn, who, txt });
   if (g.s.radio.length > 40) g.s.radio.shift();
 }
 function spawnOp(g, x, z) {

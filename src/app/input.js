@@ -52,7 +52,7 @@ function setupTwin() {
     else
       showRadio(
         'YOU',
-        u && u.why ? u.why + '.' : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.',
+        u && u.why ? u.why.replace(/\.?$/, '.') : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.',
       );
   });
   press('theal', () => {

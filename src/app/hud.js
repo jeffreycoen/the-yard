@@ -111,84 +111,77 @@ function yardLine(s, o) {
         : ZS /* (version 97) while unseen ones are hidden, the counts are of those he has seen */,
     many = ZS.length > 1,
     up = ZK.filter((z) => z.st !== ST.DOWN).length,
-    nH = ZK.filter((z) => z.st !== ST.DOWN && z.zst === 'hunting').length,
-    nS = ZK.filter((z) => z.st !== ST.DOWN && z.zst === 'searching').length,
-    cnt =
-      (many
-        ? ZK.length < ZS.length
-          ? ' &nbsp;· ' + ZK.length + ' seen, ' + up + ' up'
-          : ' &nbsp;· ' + up + ' of ' + ZS.length + ' up'
-        : '') +
-      (nH ? ' &nbsp;· <b class="sick">' + nH + ' hunting</b>' : '') +
-      (nS ? ' &nbsp;· ' + nS + ' searching' : '');
+    nH = ZK.filter((z) => z.st !== ST.DOWN && z.zst === 'hunting').length;
+  // (version 105) said in plain sentences: no joules, no part scores, no tenths of a metre
+  const m0 = Math.round(dz),
+    far = m0 <= 1 ? 'right beside you' : m0 + ' metres away',
+    mind = (z) => (z.zst === 'hunting' ? 'coming for you' : z.zst === 'searching' ? 'looking for you' : 'has not noticed you'),
+    cnt = !many
+      ? ''
+      : (ZK.length < ZS.length ? ' You have seen ' + ZK.length + '.' : '') +
+        (!ZK.length
+          ? ''
+          : up === 0
+            ? ' None are on their feet.'
+            : up === ZK.length
+              ? ZK.length > 1
+                ? ' All ' + up + ' are on their feet.'
+                : ''
+              : ' ' + up + (up > 1 ? ' are' : ' is') + ' on ' + (up > 1 ? 'their' : 'its') + ' feet.') +
+        (nH > 1 ? ' <b class="sick">' + nH + ' are coming for you.</b>' : ''),
+    hurtW = (v) => (v <= 0 ? 'useless' : v < 50 ? 'badly hurt' : 'hurt'),
+    parts = (hp, N, own) => {
+      const by = {};
+      for (const k of Object.keys(N)) if (hp[k] < 100) (by[hurtW(hp[k])] || (by[hurtW(hp[k])] = [])).push(N[k]);
+      return Object.keys(by)
+        .map((w) => {
+          const L = by[w],
+            list = L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0];
+          return own + list + (L.length > 1 ? ' are ' : ' is ') + w + '.';
+        })
+        .join(' ');
+    },
+    ZN = { head: 'head', torso: 'body', Larm: 'left arm', Rarm: 'right arm', Lleg: 'left leg', Rleg: 'right leg' };
+  let zl;
+  if (A.zHid && !(ze && ze.st === ST.DOWN)) zl = (many ? 'None in sight.' : 'It is not in sight.') + cnt;
+  else if (!zm) zl = 'None about.' + cnt;
+  else {
+    const who = many ? 'The nearest' : 'It';
+    zl =
+      ze.st === ST.DOWN
+        ? who + ' is lying dead, ' + far + '.'
+        : who + (fallen ? ' is down, ' : ' is ') + far + (fallen ? ', and ' : ' and ') + mind(ze) + '.';
+    zl += cnt;
+    if (zm.hp) {
+      if (ze.st === ST.DOWN)
+        zl += ze.cause === 'head' ? '<br>Killed by a blow to the head.' : ze.cause === 'wounds' ? '<br>Its wounds killed it.' : '';
+      else {
+        const hp = parts(zm.hp, ZN, 'Its ');
+        if (hp || ze.noRise) zl += '<br>' + (hp || '') + (ze.noRise ? (hp ? ' ' : '') + 'It cannot stand: ' + ze.noRise + '.' : '');
+        if (s.know && s.know.dead >= 1) {
+          const f = (Gm.zCr(zm).dmgJ || 0) / Gm.ZDIE.J;
+          zl +=
+            ' <b>' +
+            (f > 0.85 ? 'One more good hit should drop it.' : f > 0.55 ? 'It is close to dropping.' : f > 0.2 ? 'It has taken a beating.' : 'It can take a lot more.') +
+            '</b>';
+        } /* (version 105) what cutting one open taught him, said as a judgement rather than joules */
+      }
+    }
+  }
+  let you = '';
+  if (o.ph) {
+    const bl = o.wounds.reduce((a, w) => a + w.bl, 0),
+      hp = parts(o.ph, { head: 'head', torso: 'chest', Larm: 'left arm', Rarm: 'right arm', Lleg: 'left leg', Rleg: 'right leg' }, 'Your '),
+      lost = Gm.OPB.L - o.blood,
+      bw = lost < 0.3 ? '' : lost < 1 ? 'You have lost some blood.' : lost < 1.6 ? 'You have lost a lot of blood.' : 'You are close to bleeding out.';
+    const L = [hp, bl > 0 ? '<b class="sick">You are bleeding.</b>' : '', bw].filter(Boolean);
+    if (L.length) you = '<br>' + L.join(' ');
+  }
   $('obj').innerHTML =
-    A.zHid && !(ze && ze.st === ST.DOWN)
-      ? many
-        ? 'None in sight' + cnt
-        : 'It: not in sight'
-      : (many ? 'Nearest: ' : 'It: ') +
-        (!zm ? 'none' : ze.st === ST.DOWN ? 'still' : fallen ? 'down' : 'on its feet') +
-        (zm && ze.st !== ST.DOWN ? ', ' + (ze.zst || 'unaware') : '') +
-        (zm ? ' &nbsp;' + dz.toFixed(1) + ' m' : '') +
-        cnt +
-        (zm && zm.hp
-          ? (() => {
-              const N = {
-                  head: 'head',
-                  torso: 'body',
-                  Larm: 'left arm',
-                  Rarm: 'right arm',
-                  Lleg: 'left leg',
-                  Rleg: 'right leg',
-                },
-                h = Object.keys(N).filter((k) => zm.hp[k] < 100);
-              if (ze.st === ST.DOWN)
-                return (
-                  '<br>' +
-                  (ze.cause === 'head'
-                    ? 'ended by a blow to the head'
-                    : ze.cause === 'wounds'
-                      ? 'dead from its wounds'
-                      : 'a leg joint worn through')
-                );
-              return (
-                '<br>' +
-                (h.length ? h.map((k) => N[k] + ' ' + zm.hp[k]).join(' &nbsp;') : 'unhurt') +
-                (ze.noRise ? '<br>cannot stand: ' + ze.noRise : '')
-              );
-            })()
-          : '') /* only what is hurt, so the line fits a phone */ +
-        (zm && s.know && s.know.dead >= 1 && ze.st !== ST.DOWN
-          ? ' &nbsp;<b>' + Math.max(0, Math.round(Gm.ZDIE.J - (Gm.zCr(zm).dmgJ || 0))) + ' J more finishes it</b>'
-          : '') +
-        (s.peace ? ' &nbsp;<b class="peace">peaceful</b>' : '') +
-        (o.sickT != null
-          ? '' /* the red countdown shows it now */
-          : o.sick >= 0
-            ? ' &nbsp;<b class="sick">sick ' + o.sick + '</b>'
-            : '') +
-        (o.ph
-          ? (() => {
-              const bl = o.wounds.reduce((a, w) => a + w.bl, 0),
-                N = {
-                  head: 'head',
-                  torso: 'chest',
-                  Larm: 'left arm',
-                  Rarm: 'right arm',
-                  Lleg: 'left leg',
-                  Rleg: 'right leg',
-                },
-                h = Object.keys(N).filter((k) => o.ph[k] < 100);
-              return h.length || bl > 0
-                ? '<br>You: ' +
-                    h.map((k) => N[k] + ' ' + o.ph[k]).join(' &nbsp;') +
-                    ' &nbsp;blood ' +
-                    o.blood.toFixed(1) +
-                    ' L' +
-                    (bl > 0 ? ' <b class="sick">bleeding</b>' : '')
-                : '';
-            })()
-          : '');
+    zl +
+    (s.peace ? ' &nbsp;<b class="peace">peaceful</b>' : '') +
+    (o.sickT != null ? '' /* the red countdown shows it now */ : o.sick >= 0 ? ' &nbsp;<b class="sick">You are infected.</b>' : '') +
+    you;
 }
 function refreshHUD() {
   requestAnimationFrame(() => {
@@ -353,17 +346,16 @@ function refreshHUD() {
     b.innerHTML =
       '<b>' +
       unname(c.name || 'Moth') +
-      '</b><span class="h">' +
-      (up ? '♥'.repeat(h) : 'down') +
-      '</span>' +
+      '</b>' +
+      (s.yard && s.live === 2 && up ? '' : '<span class="h">' + (up ? '♥'.repeat(h) : 'down') + '</span>') /* (version 105) the yard has its life bar; hearts and points belong to the turns */ +
       (up && s.watch && c.cls === 'sniper' ? '<span class="w">WATCH</span>' : '') +
       '<span class="a">' +
-      (up && s.phase === 'player' ? '◆'.repeat(Math.max(0, ap)) + '◇'.repeat(Math.max(0, Gm.AP_MAX - ap)) : '') +
+      (up && s.phase === 'player' && !(s.yard && s.live === 2) ? '◆'.repeat(Math.max(0, ap)) + '◇'.repeat(Math.max(0, Gm.AP_MAX - ap)) : '') +
       '</span>' +
       (up
-        ? '<span class="pk' + (c.load > Gm.PACK.free ? ' hv' : '') + '">pack ' + c.load + '/' + Gm.PACK.cap + '</span>'
+        ? '<span class="pk' + (c.load > Gm.PACK.free ? ' hv' : '') + '">pack ' + c.load + ' of ' + Gm.PACK.cap + '</span>'
         : '') +
-      (up && c.sick >= 0 ? '<span class="pk hv">bite ' + c.sick + '</span>' : '');
+      (up && c.sick >= 0 ? '<span class="pk hv">infected</span>' : '');
     b.onclick = () => {
       if (i === s.sel) showKit();
       else selectChar(i);

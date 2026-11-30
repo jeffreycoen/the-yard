@@ -294,7 +294,7 @@ function tick(g) {
       if (++e.life > 150 || (e.wid === 'frag' && F[e.b * S + O.PY] < -0.3)) {
         /* (version 92) a fragment that has gone down through the ground is gone: they were still falling, 11 m under the yard, seconds after a burst */
         if (s.zw && RND[e.wid] && !e.zdone && e.wid !== 'frag' && e.by === op(g).id)
-          radio(g, 'MOTH', 'Missed: the ' + RND[e.wid].n + ' never touched it.');
+          radio(g, 'MOTH', 'Missed.');
         e.st = ST.GONE;
         w.remove(e.b);
         removeFromOrder(w, e.b);

@@ -31,6 +31,30 @@ const ZMUS = {
   shank: ['ankle', 'ankR', 'knee'],
   foot: ['ankle', 'ankR'],
 }; // the joints each limb part's muscle works
+// (version 105) one plain line for a hit: where it struck and the worst it did. The measured account goes along as the radio line's hidden detail.
+function hitWords(lead, out, e) {
+  const all = out.join(' '),
+    part = (out.find((q) => q.indexOf(':') > 0) || '').split(':')[0].trim();
+  if (!part) return /glanced/.test(all) ? 'It glanced off its skull.' : lead.replace(/ its $/, ' it.');
+  const res = /brain destroyed/.test(all)
+    ? 'Through the brain. It is dead.'
+    : /finished it/.test(all)
+      ? 'That finished it.'
+      : /cut off/.test(all)
+        ? 'It came clean off.'
+        : /spine cut/.test(all)
+          ? 'Its spine is cut. Its legs are useless.'
+          : /skull broken/.test(all)
+            ? 'The skull cracked.'
+            : /bone broken|rib broken/.test(all)
+              ? 'The bone broke.'
+              : /cracked/.test(all)
+                ? 'The bone is cracked.'
+                : e.st === ST.DOWN
+                  ? 'It was already dead.'
+                  : 'It keeps coming.';
+  return lead + part + '. ' + res;
+}
 const ZPARTN = {
   head: 'head',
   chest: 'chest',
@@ -324,7 +348,7 @@ function zRound(g, e, cr, pe, x, y, z) {
     pe.thru = 1;
   };
   if (!hits.length) {
-    radio(g, 'MOTH', R.n + ' went past it: close, but its line touched nothing.');
+    radio(g, 'MOTH', 'Close, but it missed.');
     ball(x + d[0] * 0.4, y + d[1] * 0.4, z + d[2] * 0.4, d, v);
     return;
   } // its line clears every part: it flies on
@@ -548,7 +572,7 @@ function zRound(g, e, cr, pe, x, y, z) {
     out.push('its wounds have finished it');
   } /* (version 77) dead from its wounds: enough of the rounds' energy left in its body ends it as a brain shot does */
   cr.hp = zHealth(cr);
-  radio(g, 'MOTH', R.n + ' at ' + Math.round(v0) + ' m/s. ' + out.join('. ') + '.');
+  radio(g, 'MOTH', hitWords('The ' + R.n + ' hit its ', out, e), R.n + ' at ' + Math.round(v0) + ' m/s. ' + out.join('. ') + '.');
   if (glanced) return;
   if (stopped) {
     pe.st = ST.GONE;
