@@ -272,6 +272,7 @@ G.game = {
   FIREB,
   TREAD,
   useInfo,
+  usables,
   studyT,
   benchNear,
   hasBlade,

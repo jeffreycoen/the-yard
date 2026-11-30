@@ -868,3 +868,11 @@ Second round on the same ask. Every count, weight, time and strength here is my 
 - Also: cord from rags, scrap from tin cans; more scrap in the bench, cars and vans.
 - Not done: snare, dropped weight; a board that pins the foot; a trap that holds a leg; burning bodies are drawn as flames at their middle, not on each limb; the yard's start (1.2 to 1.6 s in Node, about 1 s of it the twelve settling on their feet together) is unchanged, because shortening the settle changes how they stand.
 - Checks: same-play identical before and after; quick tests 34 of 35 as before. `tools/trap-test.cjs <seed> jaw`, and `TIED=1` for a tied wire.
+
+## Version 86: a purple line round what he can use, and its name
+
+Asked for: "let's make it more obvious that certain items can be interacted with. maybe have a purple outline around the thing we can interact with and write what the object is."
+
+- Every thing USE can act on is outlined in purple: places to search, lockers, the cabinet, vehicles, the truly dead, and traps of his own. The line is the outline of the thing's own boxes as the camera sees them (for a body, of its parts), so it follows the thing when it moves. Code: `usables` in `src/game/craft.js`, `useMarks` in `src/app/labels.js`.
+- My choices: everything usable within 14 m is outlined; its name is written within 7 m; the one USE would act on now gets a thicker, brighter line and its name on a purple plate. A place searched and found empty loses its outline. Trap names moved into this (they were yellow).
+- Not done: the outline is the outline of boxes, not of the drawn shape, so it stands a little off round things like the workbench; names of things close together can overlap; an outline is not hidden where another thing stands in front of it.

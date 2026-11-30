@@ -92,6 +92,134 @@ function partWords(t) {
   A.uiKey = '';
   A.prevKey = ''; // the main preview is taken again, since previews share one scratch world
 }
+// WHAT HE CAN USE, MARKED IN THE WORLD: a purple line round each thing USE can act on and its name over it. The line is the outline of the thing's
+// own boxes as the camera sees them. Everything usable within USEM.far metres is outlined; names are written within USEM.name metres; the one USE
+// would act on now is drawn brighter and thicker and always named.
+const USEM = { far: 14, name: 7, pad: 0.05 };
+function hull2(P) {
+  // the outline of a set of screen points (Andrew's monotone chain)
+  P.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const H = [],
+    cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  for (const p of P) {
+    while (H.length >= 2 && cr(H[H.length - 2], H[H.length - 1], p) <= 0) H.pop();
+    H.push(p);
+  }
+  const t = H.length + 1;
+  for (let i = P.length - 2; i >= 0; i--) {
+    while (H.length >= t && cr(H[H.length - 2], H[H.length - 1], P[i]) <= 0) H.pop();
+    H.push(P[i]);
+  }
+  H.pop();
+  return H;
+}
+function useMarks(put, k) {
+  const g = A.g,
+    s = g.s,
+    F = g.w.F,
+    el = $('outl');
+  if (!el) return k;
+  if (s.live !== 2 || s.over || A.replay || A.focus || A.intro || !s.yard) {
+    if (A.outlD) el.innerHTML = A.outlD = '';
+    return k;
+  }
+  if (!A.useL || A.useT !== s.steps >> 4 || A.useN !== s.ents.length) {
+    A.useL = Gm.usables(g);
+    A.useT = s.steps >> 4;
+    A.useN = s.ents.length;
+  } // the list is made again four times a second; the outlines follow the bodies every frame
+  const o = Gm.op(g),
+    ox = dpos(o.b, 0),
+    oz = dpos(o.b, 2),
+    cur = A.uinfo && !A.uinfo.busy ? A.uinfo.eid : null;
+  let dim = '',
+    hot = '';
+  for (const u of A.useL) {
+    const e = s.ents[u.id];
+    if (!e || (u.dead && A.zHidS && A.zHidS.has(u.id))) continue;
+    const pts = [];
+    let cx = 0,
+      cz = 0,
+      n = 0;
+    if (u.dead) {
+      const m = Gm.zOf(g, e);
+      if (!m) continue;
+      for (const b of m.links) {
+        const x = b.pos.x / 4,
+          y = b.pos.y / 4,
+          z = b.pos.z / 4;
+        cx += x;
+        cz += z;
+        n++;
+        for (const d of [-0.1, 0.1]) pts.push(A.cam.project(x + d, y, z), A.cam.project(x, y + d, z), A.cam.project(x, y, z + d));
+      }
+    } else
+      for (const b of u.bodies) {
+        if (!(g.w.I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
+        const q = b * S,
+          x = dpos(b, 0),
+          y = dpos(b, 1),
+          z = dpos(b, 2),
+          qw = F[q + O.QW],
+          qx = F[q + O.QX],
+          qy = F[q + O.QY],
+          qz = F[q + O.QZ],
+          hx = F[q + O.HX] + USEM.pad,
+          hy = F[q + O.HY] + USEM.pad,
+          hz = F[q + O.HZ] + USEM.pad;
+        // the box's three axes in the world, from its turn
+        const X = [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy + qw * qz), 2 * (qx * qz - qw * qy)],
+          Y2 = [2 * (qx * qy - qw * qz), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz + qw * qx)],
+          Z = [2 * (qx * qz + qw * qy), 2 * (qy * qz - qw * qx), 1 - 2 * (qx * qx + qy * qy)];
+        cx += x;
+        cz += z;
+        n++;
+        for (let c = 0; c < 8; c++) {
+          const a = c & 1 ? hx : -hx,
+            b2 = c & 2 ? hy : -hy,
+            d = c & 4 ? hz : -hz;
+          pts.push(A.cam.project(x + X[0] * a + Y2[0] * b2 + Z[0] * d, y + X[1] * a + Y2[1] * b2 + Z[1] * d, z + X[2] * a + Y2[2] * b2 + Z[2] * d));
+        }
+      }
+    if (!n) continue;
+    const dist = Math.hypot(cx / n - ox, cz / n - oz),
+      isCur = u.id === cur;
+    if (dist > USEM.far && !isCur) continue;
+    const H = hull2(pts);
+    let top = 1e9,
+      mx = 0,
+      path = '';
+    for (let i = 0; i < H.length; i++) {
+      path += (i ? 'L' : 'M') + H[i][0].toFixed(1) + ' ' + H[i][1].toFixed(1);
+      if (H[i][1] < top) top = H[i][1];
+      mx += H[i][0] / H.length;
+    }
+    path += 'Z';
+    if (isCur) hot += path;
+    else dim += path;
+    if (isCur || dist < USEM.name) {
+      // the name sits just over the outline's top, placed in screen pixels
+      let lb = A.labels[k];
+      if (!lb) {
+        lb = document.createElement('div');
+        $('labels').appendChild(lb);
+        A.labels[k] = lb;
+      }
+      lb.style.transform = 'translate(' + (mx | 0) + 'px,' + ((top - 9) | 0) + 'px)';
+      const txt = u.name.toUpperCase();
+      if (lb.textContent !== txt) lb.textContent = txt;
+      lb.className = 'lb usel' + (isCur ? ' on' : '');
+      lb.style.display = 'block';
+      k++;
+    }
+  }
+  const d = dim + '|' + hot;
+  if (d !== A.outlD) {
+    A.outlD = d;
+    el.innerHTML = '<path class="d" d="' + dim + '"/><path class="g" d="' + hot + '"/><path class="h" d="' + hot + '"/>';
+  }
+  return k;
+}
 function labels() {
   const g = A.g,
     s = g.s,
@@ -113,6 +241,7 @@ function labels() {
     el.style.display = 'block';
     k++;
   };
+  k = useMarks(put, k);
   for (const P of s.pools || []) if (!P.fire && P.L > 0.05) put(P.x, 0.3, P.z, '▲ PETROL · ' + Math.round(P.L * 10) / 10 + ' L', 'trapl'); // spilled or poured, not yet alight
   const pv = A.prev && A.aim ? A.prev.ents : null;
   for (const e of s.ents) {
@@ -177,11 +306,6 @@ function labels() {
       if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < 1.9 * 1.9) put(x, y + 0.9, z, 'LOOT', 'pred good');
     }
     if (e.t === 'flare' && e.st === ST.OK) put(x, y + 0.5, z, '✹ ' + e.turns, 'st3');
-    if (e.t === 'trap' && e.b === (e.parts ? e.parts[e.parts.length - 1] : e.b) && (e.st === ST.OK || e.sprung)) {
-      // his own traps, named over the ground so they can be found again on a small screen
-      const p = opPos();
-      if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < 16 * 16) put(x, y + 0.55, z, '▲ ' + Gm.TRAP[e.k].n.toUpperCase() + (e.sprung ? ' · SHUT' : ''), 'trapl');
-    }
     if (e.t === 'cache' && e.st === ST.OK && !A.aim) {
       const p = opPos();
       if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < 1.8 * 1.8) {

@@ -1178,6 +1178,27 @@ function pickDone(g, id) {
 
 // =============================== WHAT USE WOULD DO HERE =================================
 // One answer for the page: the thing in reach, what USE does to it, the tool and skill behind it, the chance where there is one, how far it is heard.
+// EVERYTHING IN THE YARD THAT USE CAN ACT ON, for the page to outline and name: places to search that still hold something (or have not been
+// searched), the truly dead, vehicles, and traps of his own. Each comes with the bodies that make it up.
+function usables(g) {
+  const s = g.s,
+    out = [];
+  if (!s.yard) return out;
+  for (const e of s.ents) {
+    if (e.b == null) continue;
+    if (e.t === 'cache' || e.t === 'car' || e.t === 'zdead') {
+      if (e.t === 'cache' ? e.st !== ST.OK : e.t === 'zdead' ? e.st !== ST.DOWN : !e.items) continue;
+      if (e.seen && !boxItems(e).length && !(e.hid || []).length) continue; // searched and empty: nothing left to do with it
+      const bodies = [e.b],
+        top = e.t === 'car' ? s.ents[e.id + 1] : null;
+      if (top && top.t === 'cartop') bodies.push(top.b);
+      if (e.door !== undefined && shut(g, e)) bodies.push(e.door);
+      out.push({ id: e.id, name: placeName(e), bodies, dead: e.t === 'zdead' ? 1 : 0 });
+    } else if (e.t === 'trap' && (e.st === ST.OK || (e.sprung && e.st === ST.DOWN)))
+      out.push({ id: e.id, name: TRAP[e.k].n + (e.sprung ? ', shut' : ''), bodies: e.parts || [e.b] });
+  }
+  return out;
+}
 function useInfo(g) {
   const s = g.s,
     o = op(g);
@@ -1188,6 +1209,7 @@ function useInfo(g) {
   if (pin) {
     const c = liftChance(g);
     return {
+      eid: pin.id,
       verb: prone ? null : VERB.LIFT,
       name: 'Crate under a shelf',
       act: 'LIFT',
@@ -1204,6 +1226,7 @@ function useInfo(g) {
     const has = s.kit.tools.crowbar > 0,
       c = has ? pryChance(g) : null;
     return {
+      eid: lat.id,
       verb: has && !prone ? VERB.PRY : null,
       name: placeName(lat),
       act: 'PRY',
@@ -1219,6 +1242,7 @@ function useInfo(g) {
   const gl = opNear(g, ['cache'], 1.8, (e) => e.st === ST.OK && glazed(g, e));
   if (gl)
     return {
+      eid: gl.id,
       verb: null,
       name: placeName(gl),
       act: 'BREAK THE GLASS',
@@ -1232,6 +1256,7 @@ function useInfo(g) {
     tr = c ? null : trapNear(g);
   if (tr)
     return {
+      eid: tr.id,
       cmd: ['U'],
       name: TRAP[tr.k].n + (tr.sprung ? ', sprung' : tr.hold ? ', holds ' + tr.hold + ' N' : ''),
       act: 'LIFT IT',
@@ -1244,6 +1269,7 @@ function useInfo(g) {
     const n = (c.hid || []).length,
       seen = !!c.seen;
     return {
+      eid: c.id,
       verb: VERB.SEARCH,
       name: placeName(c) + (c.t === 'zdead' && c.life && seen ? ', once ' + LIFEN[c.life] : ''),
       act: seen ? 'SEARCH AGAIN' : 'SEARCH',
