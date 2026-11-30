@@ -68,7 +68,7 @@ for (let k = 0; k < maxN * 6 && shots < maxN; k++) {
   const fired = a0 - s.kit.ammo[Gm.WPN[wid].a];
   shots += fired;
   for (const r of s.radio.slice(r0))
-    if (/round|pellet|went past/.test(r.txt)) msgs.push('#' + shots + ' ' + r.txt.slice(0, 260));
+    if (/round|pellet|went past|missed/.test(r.d || r.txt)) msgs.push('#' + shots + ' ' + (r.d || r.txt).slice(0, 260));
   const st = status();
   if (!fellAt && (st.fallen || st.st === Gm.ST.DOWN)) fellAt = shots;
   if (!downAt && (st.st === Gm.ST.DOWN || st.noRise)) {

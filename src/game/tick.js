@@ -50,7 +50,7 @@ function tick(g) {
   if (s.walk) walkStep(g);
   else if (s.live && r.slice) stickStep(g);
   if (s.yard) jeepStep(g); /* (version 103) the driver, the engine and the fuel (jeep.js) */
-  if (s.hide) hideStep(g); /* (version 106) in a place to hide, or under the box (hide.js) */
+  if (s.hide) hideStep(g); /* (version 109) in a place to hide, or under the box (hide.js) */
   if (s.yard) gunStep(g);
   if (s.burst && (s.steps | 0) >= s.burst.at) {
     const B = s.burst,
@@ -295,7 +295,7 @@ function tick(g) {
       if (++e.life > 150 || (e.wid === 'frag' && F[e.b * S + O.PY] < -0.3)) {
         /* (version 92) a fragment that has gone down through the ground is gone: they were still falling, 11 m under the yard, seconds after a burst */
         if (s.zw && RND[e.wid] && !e.zdone && e.wid !== 'frag' && e.by === op(g).id)
-          radio(g, 'MOTH', 'Missed: the ' + RND[e.wid].n + ' never touched it.');
+          radio(g, 'MOTH', 'Missed.');
         e.st = ST.GONE;
         w.remove(e.b);
         removeFromOrder(w, e.b);

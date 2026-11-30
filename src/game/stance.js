@@ -32,7 +32,7 @@ function canStance(g, n) {
     o = op(g);
   return !(
     s.drive /* (version 103) seated in the jeep */ ||
-    s.hide /* (version 106) hidden, or under the box (hide.js) */ ||
+    s.hide /* (version 109) hidden, or under the box (hide.js) */ ||
     s.over ||
     s.pick ||
     s.phase !== 'player' ||

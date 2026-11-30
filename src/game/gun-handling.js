@@ -51,6 +51,9 @@ const GUNP = {
     ],
   },
 };
+// (version 108) the silenced rifle: the long body's size (it is drawn as the scoped, suppressed rifle), at 3.9 kg: a short bolt rifle of about 2.8 kg, its scope
+// 0.6 kg and suppressor 0.5 kg (from memory of such rifles)
+GUNP.snp = { kg: 3.9 };
 const _gunProf = {};
 function gunProf(wid) {
   const k = wid && GUNP[wid] ? wid : '';
@@ -284,7 +287,7 @@ function stickStep(g) {
     F = w.F,
     o = op(g);
   if (!o) return;
-  if (s.hide && !s.hide.worn) return; /* (version 106) shut in a place to hide: he does not turn or move in there (hide.js) */
+  if (s.hide && !s.hide.worn) return; /* (version 109) shut in a place to hide: he does not turn or move in there (hide.js) */
   if (s.aimd && o.hidden < 0 && !(s.yard && gunOk(g, o))) {
     const l = Math.hypot(s.aimd[0], s.aimd[1]) || 1;
     turnBody(w, o.b, s.aimd[0] / l, s.aimd[1] / l, STICK.turnAim);

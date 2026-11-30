@@ -28,6 +28,7 @@ function liveGo(g, pts, n) {
     s.liveT -= ZD.dur;
     s.turn++;
   }
+  zInflow(g, steps); /* (version 106) the dead wandering in from outside */
   for (const e of zEnts(g)) liveGoZ(g, e, steps);
 }
 function liveGoZ(g, e, steps) {
@@ -97,7 +98,7 @@ function applyWait(g, n, sx, sz, ax, az, fv, fq0, fq1, fp, fy, fr, hx, hz) {
   };
   liveGo(g, 1, s.res.slice);
   const o = op(g);
-  const shut = s.hide && !s.hide.worn; // (version 106) shut in a place to hide: he stays as he is, and does not attack from in there (hide.js)
+  const shut = s.hide && !s.hide.worn; // (version 109) shut in a place to hide: he stays as he is, and does not attack from in there (hide.js)
   if (shut || s.hide) {
     fv = 0;
     s.pf = null;
@@ -119,7 +120,7 @@ function applyWait(g, n, sx, sz, ax, az, fv, fq0, fq1, fp, fy, fr, hx, hz) {
     s.pf = { fv, fq0, fq1, fp, fy: fy == null ? null : fy, fr: fr || 0, ax, az, t0: s.steps | 0 }; // fy: a FOCUS shot's own line up or down (hundred-thousandths of a radian), picked on the target as Rook sees it // an attack: with a gun he first brings the rifle onto the line, then fires
   if (s.pf && o && alive(o)) {
     const P = s.pf,
-      wp0 = s.kit.ready[P.fv - VERB.W1],
+      wp0 = s.kit.ready[wSlot(P.fv)],
       isG = wp0 && WPN[wp0.id] && WPN[wp0.id].c === 'gun' && s.yard && gunOk(g, o);
     if (isG) {
       s.aimd = P.fy != null && (P.ax || P.az) ? [P.ax, P.az] : [P.fq0, P.fq1];
@@ -159,7 +160,7 @@ function applyWait(g, n, sx, sz, ax, az, fv, fq0, fq1, fp, fy, fr, hx, hz) {
       if (applyAction(g, fv, fq0, fq1, called ? fp : 0)) {
         s.res.slice = sl.slice;
         s.res.att = 1;
-        const wp = s.kit.ready[fv - VERB.W1];
+        const wp = s.kit.ready[wSlot(fv)];
         s.cool = Math.round(60 * FOCUS.cool * (wp ? WPN[wp.id].ap : 1));
         if (called) s.focus = (s.focus == null ? FOCUS.max : s.focus) - FOCUS.cost;
       } else s.res = sl;

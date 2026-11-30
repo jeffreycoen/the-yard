@@ -481,18 +481,7 @@ function wallTell(g) {
     if (!T || !T.n || (s.steps | 0) - T.at < 60) continue;
     radio(
       g,
-      'MOTH',
-      'The wall came down on one: ' +
-        T.n +
-        (T.n > 1 ? ' blows' : ' blow') +
-        ', ' +
-        Math.round(T.J) +
-        ' J into it. ' +
-        (e.st === ST.DOWN
-          ? e.cause === 'head'
-            ? 'Its skull is broken in. It is dead.'
-            : 'It is dead.'
-          : 'It is still moving.'),
+      'MOTH', 'The wall came down on one. ' + (e.st === ST.DOWN ? (e.cause === 'head' ? 'Its skull is crushed. It is dead.' : 'It is dead.') : 'It is still moving.'),
     );
     e.crushed = (e.crushed | 0) + T.n;
     e.crush = null;
@@ -636,12 +625,7 @@ function shoveStep(g) {
   noise(g, W.x, W.z, went ? 30 : SHOVE.noise, 'impact');
   radio(
     g,
-    'YOU',
-    went
-      ? 'It went over. ' + Math.round(p.f) + ' N at shoulder height.'
-      : p.moved > 0.02
-        ? 'It rocked ' + Math.round(p.moved * 100) + ' cm and stayed up. ' + Math.round(p.f) + ' N at shoulder height.'
-        : 'It held. ' + Math.round(p.f) + ' N at shoulder height was not enough.',
+    'YOU', went ? 'It went over.' : p.moved > 0.02 ? 'It rocked but stayed up.' : 'It held. I cannot move it.',
   );
 }
 function shoveInfo(g) {
@@ -654,11 +638,11 @@ function shoveInfo(g) {
     cmd: prone || g.s.shove ? null : ['V'],
     name: 'Brick wall',
     act: 'SHOVE',
-    tool: 'Bare hands',
+    tool: 'Put his shoulder into it.',
     skill: 'Brawn ' + o.sk.brawn,
-    note: Math.round(shoveForce(g, o, 0.5)) + ' N at shoulder height · ' + N.W.kg + ' kg of wall',
+    note: 'A loose wall may go over. A sound one will not move.',
     noise: 30,
-    why: prone ? 'Not while prone' : g.s.shove ? 'Pushing' : '',
+    why: prone ? 'He has to get up first.' : g.s.shove ? 'Pushing.' : '',
   };
 }
 
@@ -689,17 +673,18 @@ function chargeInfo(g) {
     cmd: prone ? null : ['E'],
     name: 'Brick wall',
     act: 'SET CHARGE',
-    tool: 'Demolition charge · ' + n + ' left',
+    tool: n + (n > 1 ? ' demolition charges left.' : ' demolition charge left.'),
     skill: 'Mechanics ' + o.sk.mech,
     note:
-      Math.round(chargeSecs(o) * 10) / 10 +
-      ' s to set · ' +
+      'Takes ' +
+      Math.round(chargeSecs(o)) +
+      ' seconds to set. Then ' +
       Math.round(CHARGE.fuse / 60) +
-      ' s fuse · get ' +
+      ' seconds to get at least ' +
       CHARGE.clear +
-      ' m clear',
+      ' metres away.',
     noise: 70,
-    why: prone ? 'Not while prone' : '',
+    why: prone ? 'He has to get up first.' : '',
   };
 }
 function applyCharge(g) {
@@ -736,7 +721,7 @@ function chargeSet(g, j) {
   s.ents.push(e);
   w.I[b * NI + IO.OW] = e.id;
   (s.charges || (s.charges = [])).push(e.id);
-  radio(g, 'YOU', 'Charge set at the foot of the wall. ' + Math.round(CHARGE.fuse / 60) + ' seconds.');
+  radio(g, 'YOU', 'Charge set. ' + Math.round(CHARGE.fuse / 60) + ' seconds. Get well clear.');
 }
 function chargeStep(g) {
   const s = g.s,

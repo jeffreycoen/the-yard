@@ -2262,7 +2262,7 @@
     if (e && (e.t === 'car' || e.t === 'cartop' || e.t === 'cont')) vehDress(e, hx, hy, hz);
     if (e && e.t === 'hide' && e.parts) hideDress(e, b, hx, hy, hz);
   }
-  // (version 106) what makes a place to hide read as what it is: drawn only, the bodies are its panels (hide.js)
+  // (version 109) what makes a place to hide read as what it is: drawn only, the bodies are its panels (hide.js)
   function hideDress(e, b, hx, hy, hz) {
     const P = e.parts,
       door = P[P.length - 1],

@@ -160,7 +160,7 @@ function vehLight(g, P, why) {
   P.fire = 1;
   P.t = 0;
   noise(g, P.x, P.z, VEH.noise, 'fire');
-  radio(g, 'MOTH', 'The fuel is alight' + (why ? ' (' + why + ')' : '') + '.');
+  radio(g, 'MOTH', 'The petrol has caught fire.');
 }
 // a grenade has gone off here: its flash lights any fuel it reaches
 function vehFlash(g, x, z) {

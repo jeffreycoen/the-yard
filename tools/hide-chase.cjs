@@ -115,7 +115,7 @@ console.log('hidden', !!s.hide, 'it saw him go in:', z.sawIn === e.id, 'it sees 
 for (let t = 0; t < secs * 4; t++) {
   Gm.cmd(g, ['w', 15]);
   Gm.runToRest(g);
-  if (t % 8 === 7) {
+  if (t % (process.env.FINE ? 1 : 8) === (process.env.FINE ? 0 : 7)) {
     const B = Gm.hideAt(g, e);
     console.log(
       't',
@@ -131,6 +131,18 @@ for (let t = 0; t < secs * 4; t++) {
       B.up.toFixed(2),
       'hidden',
       !!s.hide,
+      'floor y',
+      F[e.parts[0] * S + 1].toFixed(2),
+      'lid y',
+      F[e.parts[1] * S + 1].toFixed(2),
+      'him y',
+      F[o.b * S + 1].toFixed(2),
+      'welds',
+      (() => {
+        let n = 0;
+        for (let j = 0; j < w.nj; j++) if (w.JI[j * G.core.JNI + 3] === e.wset && w.JI[j * G.core.JNI + 2]) n++;
+        return n;
+      })(),
       'his blood',
       (o.blood != null ? o.blood : 0).toFixed ? (o.blood || 0).toFixed(2) : '',
     );

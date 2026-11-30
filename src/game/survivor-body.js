@@ -131,7 +131,7 @@ function opInfect(g, o, T, how, more) {
     o.sickT = now;
     o.sick = Math.ceil(now);
     hu.push({ k: 'faster', dt: Math.round(was - now), at: s.steps });
-    radio(g, 'CAMP', 'The infection is faster now: ' + Math.round(was - now) + ' seconds gone.');
+    radio(g, 'CAMP', 'The infection is spreading faster now.');
     return;
   }
   o.sickT = T;

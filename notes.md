@@ -1035,7 +1035,28 @@ Asked for: "i think we can remove the drop traps". No hung load is set out any m
 
 Fixed with it: since version 104 none of the dead stood at the hill's foot, so the logs rolled over nobody. Two functions in hills.js were both named hillFoot (the one moving the dead to the foot, and the one keeping his feet on the slope) and the later one won. His is now hillFeet. Seeds 1 to 6: two of the dead at the foot again; seed 3: rope cut, two killed. Quick tests 34 of 35 (the long-standing seed 777 preview hash).
 
-## Version 106: places to hide, and the box
+## Version 107: plain words, and worn item pictures
+
+Asked for: "a lot of the explanations don't read like they're written by or for humans" and "the inventory artwork is a little too cartoonish".
+
+Words. Everything the player reads in the yard now says what is going on in short, plain sentences, without joules, newtons, metres a second or part scores. The line at the top: "The nearest is 12 metres away and has not noticed you. All 6 are on their feet." and "Your left arm is hurt. You are bleeding." After cutting one open it says "It is close to dropping" instead of "740 J more finishes it". The USE card: "Clotting spray, 3 cans left. Losing blood fast. About 3 minutes before he bleeds out." and noise as "Quiet", "Noisy. The dead nearby will hear." or "Loud. Heard across the yard." The skill names and numbers left the card; the chance stays. Hit reports are one line: "The .45 round hit its left shin. The bone broke." The measured account (joules, depths, speeds) still rides on each radio line as a hidden detail (radio's fourth argument, r.d) for tools/hits.cjs, downed.cjs and hit-walk.cjs, which now read it. Radio lines for traps, the jeep, petrol, the walls and charge, the crowbar and the shelf, the spray and bandages, searching and reading were rewritten the same way. The aim tag no longer shows action points in the yard, and the survivor card no longer shows hearts or points there (the life bar does that job); "bite 3" is "infected". Item, trap, recipe and notes text in the kit screens was rewritten too. The yard has its own How to play now: the old one described turns, holdouts and the station. Petrol is listed as "Petrol (litres)".
+
+Pictures. The item pictures keep their shapes but are painted dull and worn: greyed steel, dark wood, rust red, dirty cloth, a thinner dark brown outline, highlights nearly gone, and a grime filter of fine grit and stains over each one (st-grime in src/app/inventory.js, rules in src/shell.html). The category corners on the slots are muted to match. Before and after: screens/v107-before-*.png and v107-after-*.png, phone and desktop.
+
+Not done: the old missions' text (station, holdouts) is unchanged and not reachable from the yard. The skill list under the kit still shows numbers. The pictures are restyled, not redrawn from scratch. Quick tests 34 of 35 (the long-standing seed 777 preview hash).
+## Version 108: a silenced rifle as well
+
+Jeff, 22:23 UTC 2026-11-30: "let's give the player a silent sniper rifle as well". He starts with it besides the .45 and the assault rifle; nothing was taken away.
+
+- What it is (my choice): a bolt-action .300 Blackout with a suppressor and a scope, firing 190 grain subsonic hunting rounds at 320 m/s (12.3 g, 7.8 mm, made to open in flesh). Subsonic, so there is no crack along the round's path. 15 rounds (three magazines of 5). 3.9 kg held body, drawn as the long scoped rifle with the suppressor.
+- Noise: about 128 dB at the shooter against about 157 dB for the .45 (published figures for such rifles). Fitted to the game's own hearing scale (the .45 heard at 39 m, the 5.56 at 56 m), it is noise 8, heard about 11 m away. Quiet, not silent.
+- Aim: spread 0.004 (the hunting rifle is 0.007, the .45 0.018), rifle skill. A shot every 0.7 s (the bolt). Focus and called shots work with it.
+- Scope: with it in his hands the reticle reaches 45 m (25 m for the others) and the view slides 0.6 of the way toward the reticle, never so far that Rook leaves the screen. It is a view, not a magnified picture.
+- How it plays (node, Rook moved to a clear line, the others out of play): called head shot at 20 m, seeds 555, 777, 4242, 12345, 31337: first shot killed 3 of 5 (assault rifle 1 of 5, hunting rifle 1 of 5 by the head; the hunting rifle kills by wounds). A body hit leaves about 450 to 600 J against the 2000 J kill line, so four or so body hits; it is a head-shot gun.
+- Code: a third ready slot, VERB.W3 (33); wSlot(v) and wVerb(i) in base.js map actions and slots; SWAP cycles .45, assault rifle, silenced rifle, grenade, petrol bomb (A.wsel 4 is the third slot). Old saves have two ready slots and are unchanged.
+- Also: his own loud guns now play the loud shot sound; until now every shot of his played the soft "pfft" whatever the gun. Only the silenced rifle keeps the pfft.
+- Not done: no .300 rounds in any loot table; no reloading (rounds are a count, as for every gun); the suppressor does not wear.
+## Version 109: places to hide, and the box
 
 Asked for: "let's add places for the player to hide! cabinets and crates and closets and boxes and dumpsters and garbage cans and the portable box! let's make it so we can go around a corner and possibly hide if out of sight".
 

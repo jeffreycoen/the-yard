@@ -35,10 +35,10 @@ const NOAIM = {
   [VERB.PRY]: 1,
   [VERB.LIFT]: 1,
 };
-const isShot = (v) => v === VERB.DART || v === VERB.HEAVY || v === VERB.RIFLE || v === VERB.W1 || v === VERB.W2;
+const isShot = (v) => v === VERB.DART || v === VERB.HEAVY || v === VERB.RIFLE || Gm.wSlot(v) >= 0;
 const isGunV = (g, v) => {
-  if (v !== VERB.W1 && v !== VERB.W2) return false;
-  const wp = g.s.kit.ready[v - VERB.W1];
+  if (Gm.wSlot(v) < 0) return false;
+  const wp = g.s.kit.ready[Gm.wSlot(v)];
   return !!wp && Gm.WPN[wp.id].c === 'gun';
 };
 function vname(g, v) {
@@ -50,8 +50,8 @@ function vname(g, v) {
     const c = Gm.pryChance(g);
     return 'Pry' + (c ? ' ' + c.p + '%' : '');
   }
-  if (v === VERB.W1 || v === VERB.W2) {
-    const wp = g.s.kit.ready[v - VERB.W1];
+  if (Gm.wSlot(v) >= 0) {
+    const wp = g.s.kit.ready[Gm.wSlot(v)];
     return wp ? Gm.WPN[wp.id].n : 'Empty';
   }
   return Gm.VERBN[v];

@@ -1,4 +1,4 @@
-// game.js, part: places to hide and the carton he can wear (version 106). The parts are joined in the order src/sources.json lists and share one scope.
+// game.js, part: places to hide and the carton he can wear (version 109). The parts are joined in the order src/sources.json lists and share one scope.
 // PLACES TO HIDE. Each is a real hollow thing built of panels: four walls standing on the ground, a floor (raised where the real thing stands on wheels), and a lid or
 // roof. The panels are welded together into one body and have real mass, so the dead can lean on one, a blast can move one, and a tall one can be pushed over.
 // Getting in takes time, beside the door, in the open. Then he is set down inside, on the floor, in the stance the thing has room for (the one step done by
@@ -184,10 +184,21 @@ function hideBuild(g, e, x, y0, z, fx, fz) {
     }
   }
   e.b = e.parts[0]; // the floor, or the carton's top: where the place is and which way it faces
-  for (let i = 1; i < e.parts.length; i++) {
-    const j = w.weld(e.parts[i], e.b, 1e7, j0);
-    if (j0 === undefined) j0 = j;
-  }
+  // each panel welded to every panel it meets along an edge (floor and lid to the four walls, the sides to the back and the door): short welds hold a box square
+  // where long ones to one panel would let it lean out of true under a load
+  const nm = P.map((p) => p[6]),
+    weld = (a, b2) => {
+      const j = w.weld(e.parts[a], e.parts[b2], 1e7, j0);
+      if (j0 === undefined) j0 = j;
+    },
+    walls = [];
+  nm.forEach((n, i) => {
+    if (n === 'side' || n === 'back' || n === 'door') walls.push(i);
+  });
+  nm.forEach((n, i) => {
+    if (n === 'floor' || n === 'lid') for (const k of walls) weld(k, i);
+  });
+  for (const k of walls) if (nm[k] === 'side') for (const m of walls) if (nm[m] !== 'side') weld(k, m);
   e.wset = j0;
   for (const b of e.parts) w.wake(b);
 }
@@ -673,12 +684,16 @@ function hideUse(g) {
     cmd: prone ? null : ['Y'],
     name: T.n,
     act: e.k === 'carton' ? 'GET UNDER' : 'HIDE',
-    tool: T.what + ' · ' + T.secs + ' s',
+    tool: T.what + '. ' + hideSecs(T.secs),
     skill: '',
     note: e.k === 'carton' ? 'You can walk with it on.' : 'Unseen once inside. Smell still gets out.',
     noise: T.nIn,
     why: prone ? 'Not while prone' : '',
   };
+}
+// how long getting in takes, in words
+function hideSecs(t) {
+  return t < 1.2 ? 'Takes a moment.' : t < 1.8 ? 'Takes a second or two.' : 'Takes a couple of seconds.';
 }
 function boxUse(g) {
   const s = g.s,
@@ -691,7 +706,7 @@ function boxUse(g) {
     cmd: ['Z'],
     name: 'Large carton, folded',
     act: 'PUT THE BOX ON',
-    tool: 'Crouch under it · ' + HIDEK.carton.secs + ' s',
+    tool: 'Crouch under it. ' + hideSecs(HIDEK.carton.secs),
     skill: '',
     note: 'Still, it is a box. Moving, it draws the eye.',
     noise: 0,

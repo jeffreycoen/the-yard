@@ -15,7 +15,7 @@ function glassCheck(g) {
     if (!glazed(g, e)) {
       e.broke = 1;
       noise(g, px(g, e.b), pz(g, e.b), GLASS.noise, 'glass');
-      radio(g, 'MOTH', 'Glass. Heard ' + GLASS.noise + ' m off.');
+      radio(g, 'MOTH', 'Breaking glass. The dead will have heard that.');
     }
   }
 }
@@ -191,10 +191,7 @@ function liftStep(g) {
   noise(g, w.F[p.b * S + O.PX], w.F[p.b * S + O.PZ], LIFT.noise, 'lift');
   radio(
     g,
-    nm,
-    off
-      ? 'It went over. ' + Math.round(p.f) + ' N under the edge. The crate is clear.'
-      : 'It came back down. ' + Math.round(p.f) + ' N under the edge was not enough.',
+    nm, off ? 'It went over. The crate is clear.' : 'It came back down. I could not shift it far enough.',
   );
 }
 function impAt(w, b, x, y, z, jx, jy, jz) {
@@ -247,10 +244,7 @@ function pryStep(g) {
   noise(g, F[od + O.PX], F[od + O.PZ], open ? PRY.noiseOk : PRY.noiseNo, 'pry');
   radio(
     g,
-    nm,
-    open
-      ? 'The latch let go at ' + Math.round(p.tip) + ' N on the bar tip. The door is open.'
-      : 'The latch held. ' + Math.round(p.tip) + ' N on the tip, it needs ' + PRY.latch + '.',
+    nm, open ? 'The latch gave. The door is open.' : 'The latch held. It needs more force.',
   );
   if ((s.kit.tools.crowbar | 0) <= 0) {
     delete s.kit.tools.crowbar;
