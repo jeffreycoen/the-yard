@@ -371,6 +371,8 @@ G.game = {
   zRiseNow,
   windAt,
   scentAt,
+  zSight,
+  hillY,
   SCENT,
   zLine,
   FOCUS,

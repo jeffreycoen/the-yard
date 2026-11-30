@@ -204,7 +204,7 @@ function newGame(seed, opts) {
     {
       for (const [x2, z2, y2] of M.lay.z.slice(1, 1 + ZD.more)) spawnZ(g, x2, z2, y2, 1);
       zSettle(g);
-      if (!G.game || !G.game._noFreeze) for (const ze of zEnts(g)) zFreeze(g, ze, true);
+      if (!G.game || !G.game._noFreeze) for (const ze of zEnts(g)) if (!zwIdle(g, ze, zOf(g, ze))) zFreeze(g, ze, true);
     }
     s.wind0 = windSeed(seed);
     buildGun(g, op(g));

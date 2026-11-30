@@ -78,23 +78,38 @@ function scentAt(g, x, z) {
   }
   return c;
 } /* (1 + q/16)^-16 stands for e^-q: plain arithmetic, the same in every browser */
-const ZSEE = { cone: (120 * Math.PI) / 180, near: 1.2 }; // the same cone and near ring as his own sight (OSEE)
+// (version 97) how far it sees: ZSEE.calm while unaware, ZSEE.alert once it has noticed him (hunting or searching); less for a low stance (STN_SEE). Jeff's numbers,
+// 3 m and 9 m. It was 10 m either way, which with the dark and twelve of them meant he was seen from off the screen. The cone drawn on the ground (draw.js) is
+// worked out by zSight, the same function the zombie uses, so what is drawn is what sees him.
+const ZSEE = { cone: (120 * Math.PI) / 180, near: 1.2, calm: 3, alert: 9 }; // the same cone and near ring as his own sight (OSEE)
+function zSight(g, e, o) {
+  const zm = zOf(g, e);
+  return {
+    x: zm ? zm.hull.pos.x * 0.25 : px(g, e.b),
+    z: zm ? zm.hull.pos.z * 0.25 : pz(g, e.b),
+    yaw: zm ? C.fm.atan2(zm.hull.R[6], zm.hull.R[8]) : 0,
+    R: (e.noticed ? ZSEE.alert : ZSEE.calm) * STN_SEE[(o && o.stance) | 0],
+    half: ZSEE.cone / 2,
+    near: ZSEE.near,
+    cone: !!zm,
+  };
+}
 function zSense(g, e, o) {
   // where the zombie goes: Rook if it sees him; else what it last heard; else up the wind while it smells him, toward the stronger side; else to where it last knew him; else casting across the wind
   const s = g.s,
-    w = g.w,
-    F = w.F,
     x = px(g, e.b),
     z = pz(g, e.b),
     ox = px(g, o.b),
     oz = pz(g, o.b),
-    d = Math.hypot(ox - x, oz - z),
-    R = DEADS.see * STN_SEE[o.stance | 0];
+    V = zSight(g, e, o),
+    d = Math.hypot(ox - V.x, oz - V.z),
+    R = V.R;
   // (version 91) its eyes face forward as his do: it sees him inside a cone of ZSEE.cone about the way its body faces, or within ZSEE.near of it whichever way it faces.
   // Until now it saw all round itself, so there was no coming up behind one.
-  const zm = zOf(g, e),
-    yw = zm ? C.fm.atan2(zm.hull.R[6], zm.hull.R[8]) : 0,
-    inCone = d < ZSEE.near || !zm || (Math.sin(yw) * (ox - x) + Math.cos(yw) * (oz - z)) / (d || 1) > Math.cos(ZSEE.cone / 2);
+  const inCone =
+    d < V.near ||
+    !V.cone ||
+    (Math.sin(V.yaw) * (ox - V.x) + Math.cos(V.yaw) * (oz - V.z)) / (d || 1) > Math.cos(V.half);
   if (d < R && inCone && (o.hidden < 0 || s.ents[o.hidden].t === 'box') && los(g, e, o)) {
     e.know = [ox, oz];
     e.knowBy = 'sight';
