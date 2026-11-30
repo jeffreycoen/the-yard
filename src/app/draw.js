@@ -5,7 +5,21 @@ const COL = {
   alert: [1.0, 0.22, 0.18, 0.42],
   search: [1.0, 0.5, 0.18, 0.36],
 };
+// WHERE A BODY IS DRAWN THIS FRAME, between the last two game steps (the same blend the figures are drawn with), so rings, the laser and the labels sit on
+// the figures instead of a part-step ahead of them. k is 0, 1 or 2 for x, y, z.
+function dpos(b, k) {
+  const F = A.g.w.F,
+    P = A.prevF,
+    a = A.ipA,
+    o = b * S + k;
+  return a < 1 && P ? P[o] + (F[o] - P[o]) * a : F[o];
+}
+function dOp() {
+  const b = opBody();
+  return [dpos(b, 0), dpos(b, 2)];
+}
 function draw(alpha, t, dt) {
+  A.ipA = alpha;
   const g = A.g,
     w = g.w,
     s = g.s,
@@ -203,6 +217,11 @@ function draw(alpha, t, dt) {
     /* the laser: a straight beam from the muzzle along the bore, wavering by the spread a shot would have now, stopped by the first thing it meets */ const L =
       laserLine(g, t);
     if (L) {
+      const b0 = opBody(),
+        ddx = dpos(b0, 0) - F[b0 * S],
+        ddz = dpos(b0, 2) - F[b0 * S + 2];
+      L[0] = [L[0][0] + ddx, L[0][1], L[0][2] + ddz];
+      L[1] = [L[1][0] + ddx, L[1][1], L[1][2] + ddz]; /* the beam starts at the muzzle as drawn */
       top.wline(L[0], L[1], px(1.6), [1, 0.15, 0.1, 0.55], [1, 0.15, 0.1, 0.3]);
       const k2 = 0.8 + 0.2 * Math.sin(t / 90);
       top.ring(L[1][0], L[1][2], 0.05, L[1][1] + 0.01, [1, 0.25, 0.15, k2], 10, px(4));
@@ -211,7 +230,7 @@ function draw(alpha, t, dt) {
     }
   } /* and a faint ring: where nearly every shot would land at that distance (two widths of the shot's spread) */
   if (s.live === 2 && A.ret && !A.focus && !A.replay && Gm.alive(o)) {
-    /* the carried reticle: a ring where it sits; locked on, a second ring closes round the figure */ const p = opPos(),
+    /* the carried reticle: a ring where it sits; locked on, a second ring closes round the figure */ const p = dOp(),
       rx = p[0] + A.ret[0],
       rz = p[1] + A.ret[1],
       lk = A.lock != null ? s.ents[A.lock] : null,
@@ -222,8 +241,8 @@ function draw(alpha, t, dt) {
     top.wline([rx, Y + 0.02, rz - 0.45], [rx, Y + 0.02, rz - 0.2], px(2), [0.45, 0.95, 1, 0.9]);
     top.wline([rx, Y + 0.02, rz + 0.2], [rx, Y + 0.02, rz + 0.45], px(2), [0.45, 0.95, 1, 0.9]);
     if (lk) {
-      const lx = F[lk.b * S],
-        lz = F[lk.b * S + 2];
+      const lx = dpos(lk.b, 0),
+        lz = dpos(lk.b, 2);
       top.ring(lx, lz, 0.55, Y + 0.02, [1, 0.35, 0.2, kp], 28, px(3));
       top.ring(lx, lz, 0.7, Y + 0.02, [1, 0.35, 0.2, 0.35 * kp], 28, px(1.5));
     }
@@ -361,7 +380,7 @@ function draw(alpha, t, dt) {
   }
   // the selected character's ring and action range
   if (Gm.alive(o)) {
-    const p = opPos();
+    const p = dOp();
     const pulse = 0.85 + 0.15 * Math.sin(t * 0.005);
     ov.ring(p[0], p[1], 0.55, Y + 0.01, [0.35, 0.95, 1, 0.9 * pulse], 28, px(2.5));
     if (A.hurt > 0) {
