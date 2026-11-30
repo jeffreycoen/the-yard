@@ -769,6 +769,13 @@
       aa = [-0.5, -0.7];
       ab = [-0.9, -0.8];
       ht = -0.35;
+    } else if (pose.sit) {
+      // (version 106) in the driver's seat: thighs along the cushion, shins down into the footwell, hands forward on the wheel
+      lean = 0.02;
+      la = [-1.45, -1.4];
+      lb = [1.4, 1.5];
+      aa = [-0.95, -0.95];
+      ab = [-0.55, -0.55];
     } else if (pose.stance === 2) {
       const cr = Math.sin(ph) * 0.12 * amp;
       hipY = -H + 0.13;
@@ -1262,7 +1269,8 @@
       rot(0, 0, 1);
       const vf = F[o + O.VX] * T[0] + F[o + O.VZ] * T[2],
         sideK = sp > 0.1 ? Math.max(0.35, Math.abs(vf) / sp) : 1; // walking sideways the stride shortens to a shuffle; walking backward it runs backward
-      const amp = still ? 0 : Math.min(1, sp / 2.2) * sideK;
+      const seated = kind === K.OP && e && g && g.s.drive && e === Gm.op(g); // (version 106) at the wheel of the jeep: he sits, and his legs keep still whatever it does
+      const amp = still || seated ? 0 : Math.min(1, sp / 2.2) * sideK;
       let P = GAIT.get(b);
       if (!P) {
         P = { ph: b * 1.7, t };
@@ -1290,6 +1298,10 @@
         off: e && e.st === ST.DOWN,
       };
       if (kind === K.OP) pose.leanA = Math.max(-0.22, Math.min(0.3, (P.af || 0) * 0.06)); // leaning into a start, back against a stop
+      if (seated) {
+        pose.sit = 1;
+        pose.leanA = 0;
+      }
       if (kind === K.OP && e && e.gun && Gm.gunOk(g, e)) pose.gun = gunPose(e);
       if (e && e.st === ST.DOWN) tint = 0.6;
       if (e && e.sick >= 0 && kind !== K.OP) {
@@ -1303,7 +1315,7 @@
         tb = 1.15;
       }
       SNIPER = kind === K.OP && !!e && e.cls === 'sniper';
-      if (kind === K.OP && !ghost) {
+      if (kind === K.OP && !ghost && !seated) {
         blob(bx, bz, pose.stance === 2 ? 0.9 : 0.55, pose.stance === 2 ? 0.55 : 0.36);
         if (pose.stance === 2) {
           if (sp > 0.15) track(b, bx, bz, 0.22, 0.3, 0.24);
@@ -1747,12 +1759,22 @@
            pixels long, and drawing each one cost more than the whole rest of the picture once the station's buildings stood in view (my number) */
         for (let c = 0; c < e.courses; c++) {
           const v = (((b * 31 + c * 37) * 2654435761) >>> 0) / 4294967296;
-          part(0, -hy + e.J + e.bhy + c * e.uy, 0, hx, e.bhy, hz, SOFT, [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04], MAT.GEAR);
+          part(
+            0,
+            -hy + e.J + e.bhy + c * e.uy,
+            0,
+            hx,
+            e.bhy,
+            hz,
+            SOFT,
+            [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04],
+            MAT.GEAR,
+          );
         }
         return;
       }
       for (let c = 0; c < e.courses; c++) {
-        const odd = c & 1,
+        const odd = (c + (e.c0 | 0)) & 1, // (version 106) a piece above a crack keeps the bond its courses were laid in
           y = -hy + e.J + e.bhy + c * e.uy;
         for (let i = 0; i < e.n + odd; i++) {
           let xa = i * e.ux - (odd ? e.ux / 2 : 0),
@@ -2029,7 +2051,8 @@
     if (kind === K.CRATE && e && e.t === 'canopy') {
       if (b === e.roof) {
         // the canopy's roof: only its white fascia round the edge and two cross beams are drawn, so the forecourt under it can be seen (the body is the whole roof)
-        for (const k of [-0.33, 0.33]) part(0, hy * 0.5, k * 2 * hz, hx, hy * 0.4, 0.06, 0, [0.55, 0.56, 0.58], MAT.METAL);
+        for (const k of [-0.33, 0.33])
+          part(0, hy * 0.5, k * 2 * hz, hx, hy * 0.4, 0.06, 0, [0.55, 0.56, 0.58], MAT.METAL);
         for (const sx of [-1, 1]) {
           part(sx * hx, 0, 0, 0.04, hy, hz, 0, [0.85, 0.85, 0.82], MAT.PAINT);
           part(0, 0, sx * hz, hx, hy, 0.04, 0, [0.85, 0.85, 0.82], MAT.PAINT);
@@ -2489,11 +2512,22 @@
         PAINTW = [0.78, 0.76, 0.66];
       box(rd.x, 0.006, 0, rd.hw, 0.012, HHm, ASPH, MAT.FLOOR);
       for (const sg of [-1, 1]) box(rd.x + sg * (rd.hw - 0.25), 0.018, 0, 0.06, 0.004, HHm, PAINTW, MAT.FLOOR, 0.8);
-      for (let z = -HHm + 1.5; z < HHm; z += 9) box(rd.x, 0.018, z, 0.07, 0.004, 1.5, [0.85, 0.7, 0.25], MAT.FLOOR, 0.85);
+      for (let z = -HHm + 1.5; z < HHm; z += 9)
+        box(rd.x, 0.018, z, 0.07, 0.004, 1.5, [0.85, 0.7, 0.25], MAT.FLOOR, 0.85);
       const T = M.lay.sta;
       if (T) {
         const fc = M.lay.res[1];
-        if (fc) box((fc[0] + fc[2]) / 2, 0.006, (fc[1] + fc[3]) / 2, (fc[2] - fc[0]) / 2, 0.012, (fc[3] - fc[1]) / 2, [0.42, 0.42, 0.42], MAT.FLOOR);
+        if (fc)
+          box(
+            (fc[0] + fc[2]) / 2,
+            0.006,
+            (fc[1] + fc[3]) / 2,
+            (fc[2] - fc[0]) / 2,
+            0.012,
+            (fc[3] - fc[1]) / 2,
+            [0.42, 0.42, 0.42],
+            MAT.FLOOR,
+          );
         for (const q of T.islands) {
           box(q[0], 0.06, q[1], q[2] + 0.08, 0.06, q[3] + 0.08, [0.6, 0.58, 0.5], MAT.WALL);
           box(q[0], 0.121, q[1], q[2] + 0.081, 0.003, 0.12, [0.85, 0.7, 0.2], MAT.FLOOR);
