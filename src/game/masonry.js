@@ -138,9 +138,10 @@ function shedBuild(g, ent, Sh, Ws) {
   }
   const R = SHEDM.raft,
     q = yawQ(-Sh.along[1], Sh.along[0]),
-    top = Ws[Sh.w0 + 1].h;
+    top = Ws[Sh.w0 + 1].h,
+    rhx = Sh.rhx || R.hx; /* (version 102) a wider building has longer rafters */
   for (const [x, z] of Sh.rafters) {
-    const b = w.addBox(x, top + R.hy, z, R.hx, R.hy, R.hz, 8 * R.hx * R.hy * R.hz * R.kgm3, {
+    const b = w.addBox(x, top + R.hy, z, rhx, R.hy, R.hz, 8 * rhx * R.hy * R.hz * R.kgm3, {
         kind: K.CRATE,
         friction: 0.5,
         restitution: 0.05,

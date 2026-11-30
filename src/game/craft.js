@@ -333,6 +333,7 @@ function yardExtras(g, ent, seed) {
   }
   for (const z of L.z) occ.push([z[0] - 1, z[1] - 1, z[0] + 1, z[1] + 1]);
   for (const q of L.walls || []) occ.push(q.keep); /* each brick wall and the ground it falls on */
+  for (const q of L.res || []) occ.push(q); /* (version 102) the road, the forecourt and the kiosk */
   occ.push([M.start[0] - 1.5, M.start[1] - 1.5, M.start[0] + 1.5, M.start[1] + 1.5]);
   const spot = (hx, hz, gap) => {
     for (let k = 0; k < 400; k++) {

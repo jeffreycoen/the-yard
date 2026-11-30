@@ -32,6 +32,7 @@
       "hurt.js",
       "yard-items.js",
       "yard-layout.js",
+      "station.js",
       "pry-lift.js",
       "craft.js",
       "masonry.js",

@@ -148,6 +148,7 @@ function rigsPlace(g, ent, seed) {
     !((M.lay && M.lay.walls) || []).some(
       (q) => x + r > q.keep[0] && x - r < q.keep[2] && z + r > q.keep[1] && z - r < q.keep[3],
     ) && // (version 96) no frame on the ground a brick wall or the shed keeps clear
+    !((M.lay && M.lay.res) || []).some((o) => x + r > o[0] && x - r < o[2] && z + r > o[1] && z - r < o[3]) && // (version 102) nor on the road or the forecourt
     !occ.some((o) => x + r > o[0] && x - r < o[2] && z + r > o[1] && z - r < o[3]) &&
     !Z.some((q, i) => i !== zi && Math.hypot(q[0] - x, q[1] - z) < r + 0.6);
   const quiet = (x, z, zi) => !Z.some((q, i) => i !== zi && Math.hypot(q[0] - x, q[1] - z) < RIGC.quiet); // where he stands to cut: none of the other dead close by

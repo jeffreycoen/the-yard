@@ -6,13 +6,13 @@ const YC = {
 };
 // THE LAYOUT (version 67): where everything in the yard stands, drawn from the seed so every game differs and a replay is exact. Every count, gap and distance below is my choice.
 const YGEN = {
-  cont: [4, 6],
+  cont: [1, 3],
   van: [1, 2],
   car: [2, 3],
   gap: 1.6,
   startClear: 5,
   zN: 12,
-  zHid: 6,
+  zHid: 2,
   zFar: 11,
   zApart: 4,
   zClear: 1.2,
@@ -42,6 +42,65 @@ const SHED = {
     [0.75, 0],
   ],
 };
+// THE GAS STATION (version 102): mission one's map. ROAD: half its width, how far its middle may lie off the map's middle, how far west of it he starts, where the jeep
+// stands (east of the middle, back from the south wall). STA: the forecourt and its canopy, measured out from the road's edge (u) and along the road (z) from the
+// station's middle; the two pump islands under the canopy, a post at each end of an island; the kiosk behind. Every size and place is my number.
+const ROAD = { hw: 3.5, off: 6, start: 1.0, jeep: [1.7, 4.6] };
+const STA = {
+  fc: [0.3, 9.2, 6.2], // forecourt: from u0 to u1, and this far each way along the road
+  zc: [-4, 8], // the station's middle along the road
+  isl: [2.9, 6.3], // the islands' middle, out from the road's edge
+  ihz: 2.5, // half an island's length
+  posts: 2.0, // the canopy's posts, this far along from an island's middle
+  pumps: 0.9, // the two pumps on an island, this far along from its middle
+  roof: [4.6, 3.6, 4.6, 4.4], // the canopy's roof: its middle out from the edge, half across, half along, its underside's height
+  store: 10.0, // the kiosk's front, out from the road's edge
+};
+// A brick building of the shed's make (masonry.js), its numbers from how many bricks long its back, sides and the two front walls beside the doorway are. Centred
+// on its plot, door to -z before it is turned. dead and cans: places inside, in its own frame.
+function bldgSpec(nB, nS, nF, courses) {
+  const ux = 2 * BRICK.hx + MORTAR.joint,
+    J = MORTAR.joint,
+    hz = BRICK.hz,
+    len = (n) => n * ux - J,
+    W = len(nB) / 2,
+    Ls = len(nS),
+    zb = (2 * hz + J + Ls) / 2 - hz,
+    zs = zb - hz - J - Ls / 2,
+    zf = zs - Ls / 2 + hz,
+    xs = W - hz,
+    xf = W - 2 * hz - J - len(nF) / 2,
+    r5 = (v) => Math.round(v * 1e5) / 1e5;
+  const raft = [];
+  for (let z = zf + 0.4; z < zb - 0.3; z += 0.5) raft.push(r5(z));
+  return {
+    half: Math.max(W, zb + hz) + 0.9,
+    W,
+    back: r5(zb - hz), // the back wall's inner face
+    walls: [
+      { x: 0, z: r5(zb), ax: 1, az: 0, n: nB, courses },
+      { x: -r5(xs), z: r5(zs), ax: 0, az: 1, n: nS, courses },
+      { x: r5(xs), z: r5(zs), ax: 0, az: 1, n: nS, courses },
+      { x: -r5(xf), z: r5(zf), ax: 1, az: 0, n: nF, courses },
+      { x: r5(xf), z: r5(zf), ax: 1, az: 0, n: nF, courses },
+    ],
+    ties: [
+      [0, 1, -r5(xs), r5(zb - hz - J / 2)],
+      [0, 2, r5(xs), r5(zb - hz - J / 2)],
+      [1, 3, -r5(W - 2 * hz - J / 2), r5(zf)],
+      [2, 4, r5(W - 2 * hz - J / 2), r5(zf)],
+    ],
+    rafters: raft,
+    rhx: r5(W + 0.07),
+  };
+}
+let BLDG = null; // made the first time a map is laid out (the brick's size is set further on in the joined code)
+function bldgSpecs() {
+  return (BLDG = BLDG || {
+    store: Object.assign(bldgSpec(19, 13, 6, 24), { nm: 'Kiosk', dead: [[-1.1, -0.2], [1.1, -0.2]] }), // 4.3 x 3.0 m, a 1.36 m doorway
+    garage: Object.assign(bldgSpec(19, 19, 2, 24), { nm: 'Garage', dead: [[0.9, 0.3]] }), // 4.3 x 4.4 m, a 3.2 m opening
+  });
+}
 const YCOL = {
   cont: [
     [0.62, 0.22, 0.16],
@@ -64,10 +123,17 @@ const YCOL = {
 function yardLayout(M, rng, R) {
   const occ = [],
     S0 = M.start,
-    L = { cov: [], z: [] };
-  const fits = (x, z, hx, hz, gap, sc) => {
+    RD = M.road,
+    L = { cov: [], z: [], res: [], bldgs: [], petrol: [] },
+    BLDG = bldgSpecs();
+  /* res: ground kept clear of anything set down at random (the road, the forecourt, the station's buildings with the ground round them); it is not marked on the
+     route map, so the dead can walk it */
+  const inRes = (x, z, hx, hz, gap) =>
+    L.res.some((o) => x + hx + gap > o[0] && x - hx - gap < o[2] && z + hz + gap > o[1] && z - hz - gap < o[3]);
+  const fits = (x, z, hx, hz, gap, sc, anyRes) => {
     if (Math.abs(x) + hx > R - 0.6 || Math.abs(z) + hz > R - 0.6) return false;
     if (sc && Math.hypot(x - S0[0], z - S0[1]) < sc + Math.max(hx, hz)) return false;
+    if (!anyRes && inRes(x, z, hx, hz, Math.min(gap, 0.3))) return false;
     for (const o of occ)
       if (x + hx + gap > o[0] && x - hx - gap < o[2] && z + hz + gap > o[1] && z - hz - gap < o[3]) return false;
     return true;
@@ -80,6 +146,7 @@ function yardLayout(M, rng, R) {
       Math.round((z - ZPACE * Math.cos(yaw)) * 100) / 100,
       yaw,
     ]);
+  const yawR = () => Math.round(rng.range(-Math.PI, Math.PI) * 1000) / 1000;
   const take = (x, z, hx, hz) => occ.push([x - hx, z - hz, x + hx, z + hz]);
   const spot = (hx, hz, gap, sc, fx, fz) => {
     for (let k = 0; k < 300; k++) {
@@ -92,15 +159,102 @@ function yardLayout(M, rng, R) {
     }
     return null;
   };
+  const r2 = (v) => Math.round(v * 100) / 100;
   take(S0[0] - 1, S0[1] - 1, 1, 1); /* where he stands */
+  /* THE ROAD AND THE STATION (version 102). The road is kept clear its whole length; the jeep stands in its east half near the south wall, facing north, and the
+     way out is where the road meets the north wall. The station is on the road's wider side: s is the way out from the road to it. */
+  L.road = { x: RD.x, hw: RD.hw };
+  L.res.push([RD.x - RD.hw, -R, RD.x + RD.hw, R]);
+  L.jeep = [r2(RD.x + ROAD.jeep[0]), r2(-R + ROAD.jeep[1]), 0];
+  L.exit = [RD.x, R];
+  const sd = RD.x <= 0 ? 1 : -1,
+    edge = RD.x + sd * RD.hw,
+    zc = Math.round(rng.range(STA.zc[0], STA.zc[1]) * 10) / 10,
+    X = (u) => r2(edge + sd * u); /* out from the road's edge to the world's x */
+  {
+    const a = X(STA.fc[0]),
+      b = X(STA.fc[1]);
+    L.res.push([Math.min(a, b), zc - STA.fc[2], Math.max(a, b), zc + STA.fc[2]]);
+  }
+  L.sta = { s: sd, edge, zc, islands: [], pumps: [], posts: [], roof: null };
+  for (const u of STA.isl) {
+    L.sta.islands.push([X(u), zc, 0.3, STA.ihz]);
+    for (const k of [-1, 1]) {
+      L.sta.pumps.push([X(u), r2(zc + k * STA.pumps)]);
+      L.sta.posts.push([X(u), r2(zc + k * STA.posts)]);
+      take(X(u), zc + k * STA.pumps, 0.35, 0.4);
+      take(X(u), zc + k * STA.posts, 0.2, 0.2);
+    }
+  }
+  L.sta.roof = [X(STA.roof[0]), zc, STA.roof[1], STA.roof[2], STA.roof[3]];
+  /* a building of the shed's make set down with its middle at (px, pz), turned k quarters (k 0: doorway to -z; 1: to +x; 2: to +z; 3: to -x) */
+  const bldg = (B, px, pz, k, kind) => {
+    const turn = (x, z) => (k === 0 ? [x, z] : k === 1 ? [-z, x] : k === 2 ? [-x, -z] : [z, -x]),
+      at = (x, z) => {
+        const t = turn(x, z);
+        return [Math.round((px + t[0]) * 1e5) / 1e5, Math.round((pz + t[1]) * 1e5) / 1e5];
+      };
+    const Bo = {
+      x: px,
+      z: pz,
+      k,
+      kind,
+      w0: L.walls.length,
+      ties: B.ties.map((t) => [t[0], t[1]].concat(at(t[2], t[3]))),
+      rafters: B.rafters.map((z) => at(0, z)),
+      rhx: B.rhx,
+      along: turn(1, 0),
+      at,
+    };
+    for (const q of B.walls) {
+      const c = at(q.x, q.z),
+        a = turn(q.ax, q.az),
+        hl = (q.n * (2 * BRICK.hx + MORTAR.joint)) / 2,
+        hx = Math.abs(a[0]) * hl + 0.15,
+        hz = Math.abs(a[1]) * hl + 0.15;
+      L.walls.push({
+        x: c[0],
+        z: c[1],
+        ax: a[0],
+        az: a[1],
+        n: q.n,
+        courses: q.courses,
+        tied: 1,
+        keep: [px - B.half - 0.1, pz - B.half - 0.1, px + B.half + 0.1, pz + B.half + 0.1],
+      });
+      occ.push([c[0] - hx, c[1] - hz, c[0] + hx, c[1] + hz]);
+    }
+    for (const q of B.dead || []) {
+      const c = at(q[0], q[1]);
+      stood(c[0], c[1], yawR());
+    }
+    return Bo;
+  };
+  L.walls = [];
+  /* the kiosk behind the forecourt, its doorway to the road */
+  let store = null;
+  {
+    const B = BLDG.store,
+      px = X(STA.store + B.half - 0.9),
+      pz = zc;
+    if (fits(px, pz, B.half - 0.5, B.half - 0.5, 0, 0, 1)) {
+      store = bldg(B, px, pz, sd > 0 ? 3 : 1, 'store');
+      L.bldgs.push(store);
+      L.res.push([px - B.half, pz - B.half, px + B.half, pz + B.half]);
+      L.petrol.push(store.at(0, B.back - 0.35));
+    }
+  }
+  /* a can by the first island's far end */
+  L.petrol.push([X(STA.isl[0]), r2(zc - STA.ihz - 0.6)]);
+  /* the toolbox: on the road's verge near where he starts */
   L.tool = spot(
     0.3,
     0.16,
     0.3,
     0,
-    () => S0[0] + rng.range(-4, 4),
-    () => S0[1] + rng.range(1.5, 3.5),
-  ) || [S0[0] - 3, S0[1] + 2];
+    () => RD.x - RD.hw - rng.range(0.8, 3),
+    () => S0[1] + rng.range(1.5, 4),
+  ) || [r2(RD.x - RD.hw - 1.2), S0[1] + 2];
   L.locker = (spot(
     0.3,
     0.3,
@@ -117,6 +271,20 @@ function yardLayout(M, rng, R) {
     () => -R + 0.15,
     () => rng.range(-R + 3, R - 3),
   ) || [0, 0])[1];
+  /* the garage: somewhere off the road, its wide opening toward it */
+  {
+    const B = BLDG.garage,
+      p = spot(B.half, B.half, 0.8, 9);
+    if (p) {
+      occ.pop();
+      const g0 = bldg(B, p[0], p[1], p[0] > RD.x ? 3 : 1, 'garage');
+      L.bldgs.push(g0);
+      L.petrol.push(g0.at(-1.4, B.back - 0.5));
+      L.petrol.push(g0.at(-(B.W + 0.6), 0.6));
+    }
+  }
+  if (store) L.petrol.push(store.at(0.8, BLDG.store.back + 0.75));
+  for (const q of L.petrol) take(q[0], q[1], 0.35, 0.35);
   for (const t of ['cont', 'van', 'car']) {
     const n = YGEN[t][0] + rng.int(YGEN[t][1] - YGEN[t][0] + 1),
       D = YC[t];
@@ -140,19 +308,18 @@ function yardLayout(M, rng, R) {
       for (const sg of [-1, 1])
         stood(p[0] + sg * WALLM.apart, L.bw[1] + WALLM.behind, Math.round(rng.range(-0.6, 0.6) * 1000) / 1000);
     } else L.bw = null;
-    L.walls = L.bw
-      ? [
-          {
-            x: L.bw[0],
-            z: L.bw[1],
-            ax: 1,
-            az: 0,
-            n: WALLM.n,
-            courses: WALLM.courses,
-            keep: [L.bw[0] - 1.5, L.bw[1] - 0.4, L.bw[0] + 1.5, L.bw[1] + 2.2],
-          },
-        ]
-      : [];
+    /* the free-standing wall goes first among the walls, as it always has (tools count it as wall 0); the kiosk's and the garage's were set down above */
+    if (L.bw)
+      L.walls.unshift({
+        x: L.bw[0],
+        z: L.bw[1],
+        ax: 1,
+        az: 0,
+        n: WALLM.n,
+        courses: WALLM.courses,
+        keep: [L.bw[0] - 1.5, L.bw[1] - 0.4, L.bw[0] + 1.5, L.bw[1] + 2.2],
+      });
+    if (L.bw) for (const Bo of L.bldgs) Bo.w0++;
   }
   /* THE SHED: a whole brick shed, its walls mortared to each other at the corners, bare rafters across the top, a doorway in the front. It faces one of the four ways by the seed.
      Two of the dead stand inside. */
@@ -207,14 +374,44 @@ function yardLayout(M, rng, R) {
           cz = zz + 0.5;
         if (cx > o[0] - 0.5 && cx < o[2] + 0.5 && cz > o[1] - 0.5 && cz < o[3] + 0.5) M.nav[cellOf(cx, cz)] = 1;
       }
-  /* the dead: far enough from him, apart from each other, clear of everything, and with a way to him */ const sc =
-    cellOf(S0[0], S0[1]);
+  /* (version 102) the dead put where the place gives them a reason to be, now that it is built: two among the pumps, one out on the road north of the station */
+  const sc = cellOf(S0[0], S0[1]),
+    ok = (x, z) =>
+      Math.abs(x) < R - 1.5 &&
+      Math.abs(z) < R - 1.5 &&
+      Math.hypot(x - S0[0], z - S0[1]) >= YGEN.zFar &&
+      !L.z.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.6) &&
+      fits(x, z, 0.5, 0.5, 0, 0, 1) &&
+      !M.nav[cellOf(x, z)] &&
+      bfs(M, cellOf(x, z), sc);
+  for (const [u, dz] of [
+    [(STA.isl[0] + STA.isl[1]) / 2, 2.2],
+    [STA.fc[1] - 0.6, 4.5],
+  ])
+    for (let k = 0; k < 40; k++) {
+      const x = X(u + rng.range(-0.4, 0.4)),
+        z = r2(zc + rng.range(-dz, dz));
+      if (ok(x, z)) {
+        stood(x, z, yawR());
+        break;
+      }
+    }
+  for (let k = 0; k < 40; k++) {
+    const x = r2(RD.x + rng.range(-RD.hw + 0.8, RD.hw - 0.8)),
+      z = r2(rng.range(Math.max(zc + 4, -2), R - 3));
+    if (ok(x, z)) {
+      stood(x, z, yawR());
+      break;
+    }
+  }
+  L.zFixed = L.z.length; /* these keep their places; the rest are set down anywhere they fit, and the hill may move them to its foot */
+  /* the rest: far enough from him, apart from each other, clear of everything, and with a way to him */
   for (let k = 0; k < 900 && L.z.length < YGEN.zN; k++) {
     const x = rng.range(-R + 1.5, R - 1.5),
       z = rng.range(-R + 1.5, R - 1.5);
     if (Math.hypot(x - S0[0], z - S0[1]) < YGEN.zFar) continue;
-    if (k < 600 && L.z.length < YGEN.zHid && lineFree(M, S0[0], S0[1], x, z)) continue;
-    /* the first three placed where something stands between it and him */ if (
+    if (k < 600 && L.z.length - L.zFixed < YGEN.zHid && lineFree(M, S0[0], S0[1], x, z)) continue;
+    /* the first placed where something stands between it and him */ if (
       L.z.some((q) => Math.hypot(q[0] - x, q[1] - z) < YGEN.zApart)
     )
       continue;
@@ -226,9 +423,15 @@ function yardLayout(M, rng, R) {
       Math.round(rng.range(-Math.PI, Math.PI) * 1000) / 1000,
     ]);
   }
-  L.hill = hillSpot(M, occ.slice(1), L, R); /* (version 94) the mound and its log pile (hills.js): its own stream, so everything above stands where it stood before */
+  L.hill = hillSpot(
+    M,
+    occ.slice(1).concat(L.res),
+    L,
+    R,
+  ); /* (version 94) the mound and its log pile (hills.js): its own stream, so everything above stands where it stood before */
   L.z.sort(
     (a, b) => Math.hypot(a[0] - S0[0], a[1] - S0[1]) - Math.hypot(b[0] - S0[0], b[1] - S0[1]),
   ); /* the nearest first: the opening shot goes to it */
+  for (const B of L.bldgs) delete B.at;
   return L;
 }

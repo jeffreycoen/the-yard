@@ -149,7 +149,7 @@ function hillSpot(M, occ, L, R) {
       ];
     };
   let n = 0;
-  const fixed = (L.bw ? 2 : 0) + (L.shed ? SHED.dead.length : 0); // those behind the brick wall and inside the shed keep their places
+  const fixed = L.zFixed != null ? L.zFixed : (L.bw ? 2 : 0) + (L.shed ? SHED.dead.length : 0); // those placed for a reason (behind the brick wall, inside the buildings, at the pumps, on the road) keep their places
   for (let i = fixed; i < L.z.length; i++) {
     const p = uv(L.z[i]);
     if (p[0] > -h.top - h.back - 0.8 && p[0] < h.run + 0.6 && Math.abs(p[1]) < h.half + h.side + 0.8 && n < 3)

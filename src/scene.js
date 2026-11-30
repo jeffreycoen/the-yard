@@ -1092,6 +1092,8 @@
   }
   // TRACKS IN THE SNOW AND THE SHADE UNDER A BODY (drawn only; the game never sees them). A print is left where a foot is really set down: for a zombie, where one
   // of its real feet rests on the ground; for Rook, at each footfall of his drawn stride. A body dragging itself leaves a wider smear. Each is [x, z, cos, sin, half-length, half-width, time].
+  const WALL_NEAR = 9;
+  let CAMT = null; // (version 102) the camera this frame is drawn for: walls far from its middle are drawn by the course, not the brick
   let CSC = null,
     CT = 0;
   const LASTP = new Map();
@@ -1740,6 +1742,15 @@
       // the wall in one piece: every brick drawn where it lies in the slab, each a little different, over one block of mortar set back from the face
       part(0, 0, 0, hx, hy, hz * 0.93, BOXS, [0.62, 0.58, 0.52], MAT.GEAR, 0);
       const len = 2 * hx;
+      if (CAMT && Math.hypot(bx - CAMT.tx, bz - CAMT.tz) > WALL_NEAR + hx) {
+        /* (version 102) further than WALL_NEAR m from the middle of the view each course is drawn as one row, a little different from the next: a brick there is a few
+           pixels long, and drawing each one cost more than the whole rest of the picture once the station's buildings stood in view (my number) */
+        for (let c = 0; c < e.courses; c++) {
+          const v = (((b * 31 + c * 37) * 2654435761) >>> 0) / 4294967296;
+          part(0, -hy + e.J + e.bhy + c * e.uy, 0, hx, e.bhy, hz, SOFT, [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04], MAT.GEAR);
+        }
+        return;
+      }
       for (let c = 0; c < e.courses; c++) {
         const odd = c & 1,
           y = -hy + e.J + e.bhy + c * e.uy;
@@ -1955,6 +1966,31 @@
       }
       part(0, 0, 0, hx, hy, hz, 0, b === e.beam ? RUST : STEEL, MAT.METAL);
       if (b !== e.beam) part(0, -hy + 0.015, 0, hx * 2.6, 0.015, hz * 2.6, 0, CHAIN, MAT.METAL); // a post's foot plate
+      return;
+    }
+    if (kind === K.CRATE && e && e.t === 'pump') {
+      // a fuel pump (version 102): a white cabinet with a red band, a dead display and a hose on its hook either side
+      part(0, 0, 0, hx, hy, hz, 2, [0.78, 0.78, 0.74], MAT.PAINT);
+      part(0, hy * 0.55, 0, hx * 1.02, hy * 0.12, hz * 1.02, 2, [0.62, 0.1, 0.08], MAT.PAINT);
+      for (const sx of [-1, 1]) {
+        part(sx * (hx + 0.004), hy * 0.25, 0, 0.004, 0.12, hz * 0.6, 0, [0.08, 0.1, 0.1], MAT.METAL);
+        part(sx * (hx + 0.03), -hy * 0.05, hz * 0.55, 0.03, 0.08, 0.03, 0, [0.15, 0.15, 0.16], MAT.METAL);
+        part(sx * (hx + 0.05), -hy * 0.45, hz * 0.55, 0.02, hy * 0.42, 0.02, 0, [0.06, 0.06, 0.06], MAT.GEAR);
+      }
+      return;
+    }
+    if (kind === K.CRATE && e && e.t === 'canopy') {
+      if (b === e.roof) {
+        // the canopy's roof: only its white fascia round the edge and two cross beams are drawn, so the forecourt under it can be seen (the body is the whole roof)
+        for (const k of [-0.33, 0.33]) part(0, hy * 0.5, k * 2 * hz, hx, hy * 0.4, 0.06, 0, [0.55, 0.56, 0.58], MAT.METAL);
+        for (const sx of [-1, 1]) {
+          part(sx * hx, 0, 0, 0.04, hy, hz, 0, [0.85, 0.85, 0.82], MAT.PAINT);
+          part(0, 0, sx * hz, hx, hy, 0.04, 0, [0.85, 0.85, 0.82], MAT.PAINT);
+          part(0, -hy * 0.4, sx * (hz + 0.045), hx * 0.98, hy * 0.35, 0.005, 0, [0.62, 0.1, 0.08], MAT.PAINT);
+        }
+        return;
+      }
+      part(0, 0, 0, hx, hy, hz, 2, [0.72, 0.72, 0.7], MAT.METAL);
       return;
     }
     if (kind === K.CRATE && e && e.t === 'shelf') {
@@ -2388,6 +2424,26 @@
         box(l[0] + Math.cos(a) * 2.8, 0.1, l[1] + Math.sin(a) * 2.8, 0.07, 0.1, 0.07, [0.3, 1, 0.55], MAT.EMIS, 1, 1);
       }
       L.push([l[0], 1.6, l[1], 6.5, 0.2, 0.85, 0.45]);
+    }
+    if (g.s.yard && M.lay && M.lay.road) {
+      // THE ROAD AND THE FORECOURT (version 102; drawn only, the ground under them is the same ground): old asphalt the length of the map with a broken middle line and
+      // worn edge lines, the forecourt's concrete, and the two pump islands' kerbs
+      const rd = M.lay.road,
+        HHm = Gm.MAPH / 2,
+        ASPH = [0.17, 0.18, 0.2],
+        PAINTW = [0.78, 0.76, 0.66];
+      box(rd.x, 0.006, 0, rd.hw, 0.012, HHm, ASPH, MAT.FLOOR);
+      for (const sg of [-1, 1]) box(rd.x + sg * (rd.hw - 0.25), 0.018, 0, 0.06, 0.004, HHm, PAINTW, MAT.FLOOR, 0.8);
+      for (let z = -HHm + 1.5; z < HHm; z += 9) box(rd.x, 0.018, z, 0.07, 0.004, 1.5, [0.85, 0.7, 0.25], MAT.FLOOR, 0.85);
+      const T = M.lay.sta;
+      if (T) {
+        const fc = M.lay.res[1];
+        if (fc) box((fc[0] + fc[2]) / 2, 0.006, (fc[1] + fc[3]) / 2, (fc[2] - fc[0]) / 2, 0.012, (fc[3] - fc[1]) / 2, [0.42, 0.42, 0.42], MAT.FLOOR);
+        for (const q of T.islands) {
+          box(q[0], 0.06, q[1], q[2] + 0.08, 0.06, q[3] + 0.08, [0.6, 0.58, 0.5], MAT.WALL);
+          box(q[0], 0.121, q[1], q[2] + 0.081, 0.003, 0.12, [0.85, 0.7, 0.2], MAT.FLOOR);
+        }
+      }
     }
     if (g.s.yard) {
       // THE YARD'S WALL LAMPS (drawn only; nothing in the game sees or hides by them): two old sodium lamps on the inner face of each long wall, each a small
@@ -2842,6 +2898,7 @@
     CP = prevF;
     CA = alpha;
     CSC = SC;
+    CAMT = cam && cam.tx != null ? cam : null;
     CT = t;
     if (SC.blobs) SC.blobs.length = 0;
     R.map[0] = Gm.MAPW / 2;
