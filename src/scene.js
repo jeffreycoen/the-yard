@@ -2355,11 +2355,15 @@
       const l = LQ[i];
       R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
     }
-    const vr = Math.max(cam.halfW, cam.halfH / cam.back[1]);
-    for (let i = 0; i < lamps.length && R.nLights < MAXL; i++) {
-      const l = lamps[i][0];
-      if (lamps[i][1] > (vr + l[3]) * (vr + l[3]))
-        break; /* lamps too far to reach the view are left unlit, so they cost nothing */
+    const fl = Math.hypot(cam.back[0], cam.back[2]) || 1,
+      vd = cam.halfH / cam.back[1];
+    for (let i = 0; i < lamps.length && R.nLights < MAXL && !(opt && opt.noLamps); i++) {
+      const l = lamps[i][0],
+        dx = l[0] - cam.tx,
+        dz = l[2] - cam.tz;
+      if (Math.abs(dx * cam.right[0] + dz * cam.right[2]) > cam.halfW + l[3] * 0.9) continue;
+      if (Math.abs(dx * cam.back[0] + dz * cam.back[2]) / fl > vd + l[3] * 0.9)
+        continue; /* a lamp whose light cannot reach the view is left unlit, so it costs nothing */
       R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
     }
   }

@@ -58,6 +58,7 @@ function draw(alpha, t, dt) {
   }
   SCN.fill(r, A.sc, g, A.prevF, alpha, t, cam, {
     hideZ: A.zHidS,
+    noLamps: A.lampsOff,
     debug: A.debug,
     hidden: o.hidden,
     opAim:
