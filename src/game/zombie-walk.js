@@ -165,7 +165,10 @@ function zwRiseStep(g, e, m) {
     b.v.y = (o.p.y - b.pos.y) / dtm;
     b.v.z = (o.p.z - b.pos.z) / dtm;
     const sg = pq.w * o.q.w + pq.x * o.q.x + pq.y * o.q.y + pq.z * o.q.z < 0 ? -1 : 1,
-      dq = zwQM({ w: sg * o.q.w, x: sg * o.q.x, y: sg * o.q.y, z: sg * o.q.z }, { w: pq.w, x: -pq.x, y: -pq.y, z: -pq.z });
+      dq = zwQM(
+        { w: sg * o.q.w, x: sg * o.q.x, y: sg * o.q.y, z: sg * o.q.z },
+        { w: pq.w, x: -pq.x, y: -pq.y, z: -pq.z },
+      );
     b.w.x = (2 * dq.x) / dtm;
     b.w.y = (2 * dq.y) / dtm;
     b.w.z = (2 * dq.z) / dtm;
@@ -353,7 +356,11 @@ function zwOn(g, e, m) {
   }
   const keep = {};
   for (const j of m.joints) keep[j.name] = j.angle;
-  if (!m._stand) m._stand = { keep: Object.assign({}, keep), h: Math.max(3.0, Math.min(3.9, L[0].pos.y - gy)) }; /* (version 80) its own standing pose, the one it gets up into */
+  if (!m._stand)
+    m._stand = {
+      keep: Object.assign({}, keep),
+      h: Math.max(3.0, Math.min(3.9, L[0].pos.y - gy)),
+    }; /* (version 80) its own standing pose, the one it gets up into */
   const want = {};
   for (const sd of ['L', 'R']) want[sd] = new Set(ZWLEG[sd]);
   // stance is the foot further back along its heading: the other steps first
@@ -392,6 +399,15 @@ function zwOn(g, e, m) {
   }
   e.zwOn = (e.zwOn | 0) + 1;
   e.zwS = 0;
+}
+// (version 97) STANDING IDLE in the walk's own stance. An unaware zombie used to be held by rule in whatever pose its physics body had settled into: hunched 20
+// degrees forward, hips bent 24 degrees, feet trailing behind its hips. When it noticed him the walk took it and snapped it upright in a third of a second.
+// Now an unaware zombie on its feet stands in the walk's stance, feet planted, so it is the same body that sets off. Like the walk, it is posed, not solved;
+// a hit or a touch hands it to physics as before. Returns whether it now stands so.
+function zwIdle(g, e, m) {
+  if (!m || m.zwA || !ZW.on) return !!(m && m.zwA);
+  if (zwCan(g, e, m, 1)) zwOn(g, e, m);
+  return !!m.zwA;
 }
 function zwNl(a, b, k) {
   const s = a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z < 0 ? -1 : 1;
@@ -439,7 +455,10 @@ function zwStep(g, e, m) {
           ? d * MS < ZW.stopD + 0.08
             ? 0
             : Math.max(0.15, Math.min(1, (d * MS - ZW.stopD) / ZW.slowD))
-          : Math.min(1, (d * MS - ZD.reach) / 0.5)); /* (version 76) as fast as its legs have strength left; near him it slows to a stop ZW.stopD away */
+          : Math.min(
+              1,
+              (d * MS - ZD.reach) / 0.5,
+            )); /* (version 76) as fast as its legs have strength left; near him it slows to a stop ZW.stopD away */
     }
   }
   if (A.halt) v = 0;
@@ -664,7 +683,14 @@ function zwCheck(g, e, m) {
       !(m.hold && Object.values(m.hold).some(Boolean)) &&
       !m.leap &&
       dh > ZW.stopD + 0.6;
-    e.zwR = !can ? 0 : sp < 1.0 ? (e.zwR || 0) + DT : Math.max(0, (e.zwR || 0) - DT); /* a moment of its body slower than 1 m/s, not lost at the first jerk of a flailing limb */
+    e.zwR = !can
+      ? 0
+      : sp < 1.0
+        ? (e.zwR || 0) + DT
+        : Math.max(
+            0,
+            (e.zwR || 0) - DT,
+          ); /* a moment of its body slower than 1 m/s, not lost at the first jerk of a flailing limb */
     if (e.zwR >= ZW.riseWait) zwRise(g, e, m);
     return;
   } /* (version 80) down but its legs still able: once it has lain still a moment it gets up, scripted */

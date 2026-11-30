@@ -351,6 +351,79 @@ function draw(alpha, t, dt) {
       top.arc(ex, ez, 0.34, 2.21, 0, Math.PI * 2 * fr, c, px(4), 20);
     }
   }
+  // (version 97) THE DEAD'S EYES: each zombie's sight on the ground, worked out by the same function it sees him with (Gm.zSight): a cone of 120 degrees the way
+  // its body faces, 3 m while it is unaware and 9 m once it has noticed him (less for him crouched or prone, as it really is), cut short where something solid
+  // stands, and the ring of 1.2 m in which it knows him whichever way it faces. Pale while unaware, orange searching, red hunting.
+  const gy = (x, z) => (Gm.hillY ? Gm.hillY(g, x, z) : 0) + Y + 0.006; /* on the ground, the hill's too */
+  if (s.yard && Gm.zSight && !A.replay)
+    for (const e of Gm.zEnts(g)) {
+      if (e.st === ST.DOWN || (A.zHidS && A.zHidS.has(e.id))) continue;
+      const V = Gm.zSight(g, e, o),
+        col =
+          e.zst === 'hunting'
+            ? [1, 0.2, 0.12, 0.34]
+            : e.zst === 'searching'
+              ? [1, 0.58, 0.12, 0.3]
+              : [1, 0.93, 0.55, 0.26],
+        colE = [col[0], col[1], col[2], col[3] * 0.3],
+        colL = [col[0], col[1], col[2], 0.85],
+        ey = F[e.b * S + 1] + F[e.b * S + 4] * 0.6,
+        o0 = [V.x, gy(V.x, V.z), V.z],
+        N = 18;
+      if (V.cone) {
+        let prev = null;
+        for (let i = 0; i <= N; i++) {
+          const a = V.yaw - V.half + (2 * V.half * i) / N,
+            dx = Math.sin(a),
+            dz = Math.cos(a);
+          const hit = w.raycast(V.x, ey, V.z, dx, 0, dz, V.R, e.b, o.b, out),
+            d = hit >= 0 && out[0] < V.R ? Math.max(V.near, out[0]) : V.R,
+            p = [V.x + dx * d, 0, V.z + dz * d];
+          p[1] = gy(p[0], p[2]);
+          if (prev) {
+            ov.tri(o0, prev, p, col, colE);
+            ov.wline(prev, p, px(2), colL);
+          }
+          if (i === 0 || i === N) ov.wline(o0, p, px(1.5), colL, colE);
+          prev = p;
+        }
+      }
+      let pr = null;
+      for (let i = 0; i <= 24; i++) {
+        const a = (i / 24) * Math.PI * 2,
+          q = [V.x + Math.sin(a) * V.near, 0, V.z + Math.cos(a) * V.near];
+        q[1] = gy(q[0], q[2]);
+        if (pr) ov.wline(pr, q, px(1.5), [col[0], col[1], col[2], 0.55]);
+        pr = q;
+      }
+    }
+  // (version 97) HIS SCENT on the wind, drawn where a zombie standing there would smell him (the game's own scentAt above SCENT.thr), worked out on a 0.5 m grid
+  // round him every sixth frame
+  if (s.yard && Gm.scentAt && Gm.SCENT && Gm.alive(o) && !A.replay) {
+    const SC = A.scentFx || (A.scentFx = { n: 0, pts: [] });
+    if (SC.n++ % 6 === 0) {
+      SC.pts = [];
+      const cx = F[o.b * S],
+        cz = F[o.b * S + 2];
+      for (let i = -24; i <= 24; i++)
+        for (let j = -24; j <= 24; j++) {
+          const x = Math.round(cx * 2) / 2 + i * 0.5,
+            z = Math.round(cz * 2) / 2 + j * 0.5,
+            c = Gm.scentAt(g, x, z);
+          if (c > Gm.SCENT.thr) SC.pts.push(x, z, Math.min(1, c / (Gm.SCENT.thr * 4)));
+        }
+    }
+    for (let k = 0; k < SC.pts.length; k += 3)
+      ov.disc(
+        SC.pts[k],
+        SC.pts[k + 1],
+        0.36,
+        Y + 0.002,
+        [0.55, 0.85, 0.35, 0.05 + 0.1 * SC.pts[k + 2]],
+        8,
+        [0.55, 0.85, 0.35, 0],
+      );
+  }
   // the other character's ring
   // (version 81) spilled fuel: a dark wet patch; alight: flames over it, a glow on the ground and its sound
   for (const P of s.pools || []) {
@@ -454,11 +527,11 @@ function draw(alpha, t, dt) {
       ov.ring(x, z, 0.9, Y, [1, 1, 1, 0.85], 20, px(2));
     }
   }
-  // noise rings, blast discs, tracers
+  // noise rings, blast discs, tracers. (version 97) In the yard the ring reaches as far as the dead hear it: 1.4 times the noise (noise in hits-noise-blasts.js)
   for (const n of A.noiseFx) {
     n.t += dt;
     const k = Math.min(1, n.t / 0.6);
-    top.ring(n.x, n.z, n.r * (0.2 + 0.8 * k), 0.08, [0.9, 0.95, 1, 0.6 * (1 - k)], 48, px(2));
+    top.ring(n.x, n.z, n.r * (s.yard ? 1.4 : 1) * (0.2 + 0.8 * k), 0.08, [0.9, 0.95, 1, 0.6 * (1 - k)], 48, px(2));
   }
   A.noiseFx = A.noiseFx.filter((n) => n.t < 0.6);
   for (const tr of A.trails) {

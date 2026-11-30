@@ -41,13 +41,16 @@ function setupTwin() {
     else focusOpen();
   });
   press('tuse', () => {
-    const av = Gm.availableVerbs(A.g);
-    const v = [VERB.BAND, VERB.MED, VERB.SEARCH, VERB.PRY, VERB.LIFT].find((x) => av.indexOf(x) >= 0);
-    const u = A.uinfo;
-    /* bleeding first (the spray before a bandage), then the bite, then the yard */ if (u && u.cmd && u.cmd[0] === 'H') doCmd(u.cmd);
-    else if (v != null) doCmd(['a', v, 0, 0]);
-    else if (u && u.cmd) doCmd(u.cmd); /* a trap of his own to lift */
+    const u = Gm.useInfo(A.g);
+    /* (version 90) what is in reach first; treating himself only when nothing is (it has its own button) */ if (u && !u.busy && u.verb != null) doCmd(['a', u.verb, 0, 0]);
+    else if (u && !u.busy && u.cmd) doCmd(u.cmd);
     else showRadio('YOU', u && u.why ? u.why + '.' : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.');
+  });
+  press('theal', () => {
+    const h = Gm.healInfo(A.g);
+    if (!h) return;
+    if (h.cmd) doCmd(h.cmd);
+    else doCmd(['a', h.verb, 0, 0]);
   });
   press('tswp', () => {
     const k = A.g.s.kit,

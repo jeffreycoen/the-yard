@@ -429,22 +429,22 @@ function refreshAct() {
     const fl = Math.floor(s.focus == null ? Gm.FOCUS.max : s.focus);
     $('tfoc').innerHTML = (A.focus ? 'BACK' : 'FOCUS') + '<small>' + fl + '%</small>';
     $('tstn').textContent = ['STAND', 'CROUCH', 'PRONE'][Gm.op(g).stance | 0];
-    const av = Gm.availableVerbs(g);
-    const uv = [VERB.BAND, VERB.MED, VERB.SEARCH, VERB.PRY, VERB.LIFT].find((x) => av.indexOf(x) >= 0);
-    const ui = Gm.useInfo(g);
-    $('tuse').disabled = uv == null && !(ui && ui.cmd);
+    const ui = Gm.useInfo(g),
+      hi = Gm.healInfo(g);
+    $('tuse').disabled = !ui || ui.busy || (ui.verb == null && !ui.cmd);
     $('tuse').innerHTML =
-      ui && ui.cmd && ui.cmd[0] === 'H'
-        ? 'SPRAY'
-        : ui && ui.cmd && ui.cmd[0] === 'X' && uv == null
-        ? 'CUT' /* a rig's rope (game/rigs.js) */
-        : uv === VERB.BAND
-        ? 'BANDAGE'
-        : uv === VERB.MED
-          ? 'MEDICINE'
-          : uv != null && ui && ui.act
-            ? ui.act.replace(' AGAIN', '') + (ui.p != null && uv !== VERB.SEARCH ? ' ' + ui.p + '%' : '')
-            : 'USE';
+      ui && !ui.busy && ui.act
+        ? (ui.cmd && ui.cmd[0] === 'X' ? 'CUT' : ui.act.replace(' AGAIN', '').replace(' IT', '')) +
+          (ui.p != null && ui.verb !== VERB.SEARCH && ui.verb !== VERB.BAND ? ' ' + ui.p + '%' : '')
+        : 'USE';
+    // (version 90) treating himself has its own button, shown while there is something to treat
+    const he = $('theal');
+    he.style.display = hi && !A.focus ? 'block' : 'none';
+    if (hi) {
+      const L = Gm.lifeInfo(g),
+        hh = '✚ ' + hi.act + '<small>' + (L && L.bl > 0 ? '▼ ' + Math.floor(L.secs / 60) + ':' + ('0' + Math.floor(L.secs % 60)).slice(-2) : hi.tool.split(' · ')[1] || '') + '</small>';
+      if (he.innerHTML !== hh) he.innerHTML = hh;
+    }
   }
   $('confirm').style.display = planning ? 'block' : 'none';
   if (A.focus) $('confirm').textContent = 'FIRE ' + A.focus.q.length + ' · ' + focusLeft(g) + ' LEFT';

@@ -186,7 +186,21 @@ function planZ(g, e) {
       if (!e.noticed) {
         e.noticed = 1;
         e.noticedBy = heard ? 'hearing' : e.knowBy;
-      }
+        const by = e.noticedBy;
+        if (!s.noticeT || now - s.noticeT[by] > 120 || s.noticeT[by] == null) {
+          s.noticeT = s.noticeT || {};
+          s.noticeT[by] = now;
+          radio(
+            g,
+            'MOTH',
+            by === 'sight'
+              ? 'One has seen you.'
+              : by === 'hearing'
+                ? 'One heard you.'
+                : 'One has your scent on the wind.',
+          );
+        }
+      } /* (version 97) how it noticed him, said once each way in two seconds, so he knows what gave him away */
     }
     if (e.noticed && now - (e.senseT | 0) > ZG.give * 60) {
       e.noticed = 0;
@@ -197,7 +211,8 @@ function planZ(g, e) {
     e.zst = !e.noticed ? 'unaware' : now - (e.senseT | 0) < ZG.hunt * 60 ? 'hunting' : 'searching';
     const fallen = Mx.mechFallen(mech);
     if (!e.noticed) {
-      if (!mech.frozen && !zStirs(mech) && (fallen || mech.state.mode !== 'FALLEN')) zFreeze(g, e, true);
+      if (!mech.frozen && !zStirs(mech) && (fallen || mech.state.mode !== 'FALLEN') && (fallen || !zwIdle(g, e, mech)))
+        zFreeze(g, e, true);
       return fallen ? null : { ty: 'zgo', tx: x, tz: z, ex: x, ez: z };
     } /* unaware: it stands, or lies, where it is, and once at rest it is held there by rule, as at the start */
     if (mech.frozen && !mech.zwA) {
