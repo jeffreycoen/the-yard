@@ -1104,3 +1104,12 @@ Asked for (from the shortfall list, Jeff "start"): pumps and a canopy that can b
 Burst on bolts: the solver spreads a burst's push over one step and asks the bolts to hold a sixtieth of it, which lets a bolt stand a burst that would shear it. So stationBlast reckons the push from the nearest point of the body (a post is 4.4 m long), and the bolts go when the body's energy from it is more than their strength times the 3 mm they give (my number).
 
 Not done: the islands are still painted, not a kerb; the tank under the ground is not reached; a falling wall onto them is not measured (it meets them by contact as the jeep does). Quick tests 34 of 35 (the old seed 777 failure).
+## Version 116: a refresh no longer shows a dead old screen
+
+Jeff, 23:14 UTC 2026-11-30: "sometime when refreshing page i get this screen and sometime i get the old ui", with a phone picture of TURN 1, UNSEEN, Stand / Crouch / Prone and END TURN over a black page, build 870f165.
+
+Cause: the save is the seed plus every input given, and a refresh plays the whole game again from the start, all in one go inside the page's start-up, before anything is drawn. Until that finishes the page shows the bare page layout, whose default text is the old turn-based top bar and buttons. The longer the game played, the longer that lasts: 90 s of play here gave a 6.7 s dead screen; in node the replay costs about 2 ms per game step, so ten minutes of play is over a minute on a fast computer and longer on a phone. A save that throws on a newer build would have left the same screen for good.
+
+Changed (src/app/start.js, src/shell.html): a loading card covers the page from the first moment until the game is ready. A saved game is replayed in pieces of 40 ms, so the card shows "Restoring your game" with a bar, and a button "Start a new game instead". If the replay or start-up throws, the card says so with the error and where it stopped, with Try again and Start a new game; the save that failed is kept aside under silentthaw.save.failed. Nothing is saved while a restore runs. The replay is the same inputs in the same order, so the restored game is the same.
+
+Not done: the restore is as slow as before, now only visible; a quicker restore needs the save to hold the world itself instead of the inputs. A stale cached older build was not reproduced (the picture's label is the newest build).
