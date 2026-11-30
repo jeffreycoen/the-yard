@@ -229,10 +229,15 @@ function zDeadRest(g, e, m) {
   }
   e.deadT = (e.deadT | 0) + 1;
   let v2 = 0;
-  for (const b of m.links) v2 = Math.max(v2, b.v.x * b.v.x + b.v.y * b.v.y + b.v.z * b.v.z, b.w.x * b.w.x + b.w.y * b.w.y + b.w.z * b.w.z);
-  e.deadStill = v2 / 4 < 0.04 ? (e.deadStill | 0) + 1 : 0;
-  if (e.deadStill >= 60 || (e.deadT >= 300 && v2 / 4 < 0.36)) zFreeze(g, e, true);
-} /* at rest once every part has moved under 0.2 m/s (or turned under 0.2 rad/s) for a second; after 5 s, under 0.6 m/s is enough, so a body that keeps rocking a little on its contacts still comes to rest */
+  for (const b of m.links)
+    v2 = Math.max(v2, b.v.x * b.v.x + b.v.y * b.v.y + b.v.z * b.v.z, b.w.x * b.w.x + b.w.y * b.w.y + b.w.z * b.w.z);
+  e.deadStill = v2 / 4 < ZDR.v * ZDR.v ? (e.deadStill | 0) + 1 : 0;
+  if (e.deadStill >= ZDR.n || (e.deadT >= ZDR.late && v2 / 4 < ZDR.lateV * ZDR.lateV)) zFreeze(g, e, true);
+}
+/* (version 86) at rest sooner. Measured in play, a body fell in about a second and a half and then crept for seconds more, a thigh or a forearm turning at 0.2 rad/s
+   against its dead joints, so most bodies ran the whole five seconds, and again for five each time a passing foot brushed one. Now: every part under ZDR.v (m/s, or
+   rad/s) for ZDR.n steps, or under ZDR.lateV once ZDR.late steps have passed. The four numbers are mine. */
+const ZDR = { v: 0.4, n: 20, late: 150, lateV: 0.8 };
 function zStirs(m) {
   const v = m.hull.v;
   return (v.x * v.x + v.y * v.y + v.z * v.z) / 4 > 0.04;

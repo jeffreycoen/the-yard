@@ -246,7 +246,7 @@ function noise(g, x, z, r, why) {
 // 0.4 kg ball and goes off GREN.fuse steps after it leaves his hand. Two things then happen, both physical: GREN.n fragments fly out in every direction as real rounds,
 // each worked out through flesh and bone like any other round; and the blast wave pushes on everything near by its specific impulse (pascal seconds) times the area it
 // shows, falling off with distance. The charge, fragment count, impulse at 1 m and its fall-off are my numbers, not measured (a real grenade throws far more fragments).
-const GREN = { crr: 0.3, fuse: 270, n: 1200, i1: 60, fall: 1.6, far: 8, err: 0.08, reach: 20, cap: 300 };
+const GREN = { crr: 0.3, fuse: 225, arm: 78, n: 1200, i1: 60, fall: 1.6, far: 8, err: 0.08, reach: 20, cap: 300 };
 // (version 78) GREN.n 1200 fragments (was 300; my number). Only the fragments whose straight line passes near a moving body within GREN.reach m (a zombie's part,
 // Rook, a loose prop) are made as real rounds and flown; the rest would only strike the ground or a wall, where nothing is drawn for them, so they are counted
 // and dropped. At most GREN.cap are made per blast, so the blast frame costs what 300 did.
@@ -280,7 +280,10 @@ function grenBlast(g, x, y, z, by) {
         rr = 1.2 * 0.25 * Math.hypot(lb.hx, lb.hy, lb.hz) + 0.05;
       if (cx * cx + cy * cy + cz * cz < (GREN.reach + rr) ** 2) near.push(cx, cy, cz, rr);
     } /* what a fragment could strike: every moving body near enough, and every part of every zombie (0.25: the yard's machine scale), as a sphere round it */
-  let made = 0;
+  /* (version 85) every fragment's line is drawn first, with how far along it the nearest thing it could strike lies; then the GREN.cap nearest are made. Before, the
+     first GREN.cap in the order drawn were made, so with twelve zombies in the yard the fragments bound for far ones used up the places and a zombie 1 m from the burst
+     got 21 of the 80 or so on their way to it. */
+  const rays = [];
   for (let i = 0; i < GREN.n; i++) {
     const u = 2 * rng.f() - 1,
       a = 2 * Math.PI * rng.f(),
@@ -288,15 +291,19 @@ function grenBlast(g, x, y, z, by) {
       ux = r * Math.cos(a),
       uy = u,
       uz = r * Math.sin(a);
-    let hit = false;
-    for (let k = 0; k < near.length && !hit; k += 4) {
+    let best = 1e9;
+    for (let k = 0; k < near.length; k += 4) {
       const t = near[k] * ux + near[k + 1] * uy + near[k + 2] * uz;
-      if (t <= 0) continue;
+      if (t <= 0 || t >= best) continue;
       const q = near[k] * near[k] + near[k + 1] * near[k + 1] + near[k + 2] * near[k + 2] - t * t;
-      hit = q < near[k + 3] * near[k + 3];
+      if (q < near[k + 3] * near[k + 3]) best = t;
     }
-    if (!hit || made >= GREN.cap) continue;
-    made++;
+    if (best < 1e9) rays.push([best, i, ux, uy, uz]);
+  }
+  rays.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  rays.length = Math.min(rays.length, GREN.cap);
+  rays.sort((p, q) => p[1] - q[1]);
+  for (const [, , ux, uy, uz] of rays) {
     const rs = projSlot(g);
     const b = w.addSphere(x + ux * 0.05, y + uy * 0.05, z + uz * 0.05, 0.003, R.m, {
       slot: rs ? rs.b : undefined,
@@ -323,7 +330,7 @@ function grenBlast(g, x, y, z, by) {
       vr: R.v,
       p0: [x, y, z],
     };
-    if (rs) (e.re = s.steps), (s.ents[rs.id] = e);
+    if (rs) ((e.re = s.steps), (s.ents[rs.id] = e));
     else s.ents.push(e);
     w.I[b * NI + IO.OW] = e.id;
   }
@@ -371,6 +378,7 @@ function grenBlast(g, x, y, z, by) {
     }
     mscale(0);
   }
+  blastTear(g, x, y, z);
   blastWave(g, x, y, z, rng);
   noise(g, x, z, 45, 'blast');
   vehFlash(g, x, z); // (version 81) its flash lights spilled fuel within reach
@@ -380,11 +388,56 @@ function grenBlast(g, x, y, z, by) {
 // What the pressure does to a man is from the Bowen curves for a wave lasting a millisecond or two: eardrums begin to burst near 35 kPa and nearly all have by 200;
 // the lungs begin to tear near 300 kPa and about half die near 1000. The charge weight (0.24 kg: 180 g of Composition B), the formula's constants and these four
 // pressures are from memory, not from a source checked here. The dead have no use for lungs or ears: the wave only throws them (above); fragments do the harm.
-const BW = { tnt: 0.24, ground: 1.8, ear0: 35, ear1: 200, lung0: 300, lung1: 1000, bleed: 0.02 };
+const BW = { tnt: 0.24, ground: 1.8, ear0: 35, ear1: 200, lung0: 300, lung1: 1000, bleed: 0.02, tear: 2500 };
 function blastKPa(d) {
   const Z = Math.max(0.05, d) / Math.cbrt(BW.tnt * BW.ground),
     far = 0.975 / Z + 1.455 / (Z * Z) + 5.85 / (Z * Z * Z) - 0.019; // bar
   return 100 * (far > 10 ? 6.7 / (Z * Z * Z) + 1 : Math.max(0, far));
+}
+// THE BLAST ON THE DEAD, CLOSE IN (version 85). Past a metre the wave only throws a body: its pressure harms lungs and ears, which the dead do not need. Within about
+// half a metre it is several thousand kPa and takes limbs off: a limb joint whose far part lies where the peak pressure is BW.tear or more is torn through, and a
+// head there is destroyed. BW.tear is my number (2500 kPa, 0.5 m from this charge), not from a source checked here.
+function blastTear(g, x, y, z) {
+  const s = g.s;
+  if (!s.yard || !s.zw) return;
+  for (const zm of s.zw.mechs) {
+    const e = zm.eid != null ? s.ents[zm.eid] : null;
+    if (!e) continue;
+    const at = (b) => Math.hypot(b.pos.x * 0.25 - x, b.pos.y * 0.25 - y, b.pos.z * 0.25 - z);
+    if (at(zm.hull) > 2) continue;
+    let cr = null,
+      n = 0;
+    for (const j of zm.joints) {
+      if (j.torn || !/hip|knee|ankle|armSwing|elbow/.test(j.name) || blastKPa(at(j.b)) < BW.tear) continue;
+      cr = cr || zCr(zm);
+      j.torn = true;
+      j.jHealth = 0;
+      n++;
+    }
+    const hd = zm.links[16];
+    if (hd && blastKPa(at(hd)) >= BW.tear) {
+      cr = cr || zCr(zm);
+      if (!cr.brain) {
+        cr.brain = 1;
+        if (e.st !== ST.DOWN) {
+          e.st = ST.DOWN;
+          e.act = null;
+          e.plan = null;
+          e.cause = 'head';
+        }
+        n++;
+      }
+    }
+    if (!cr) continue;
+    if (zm.zwA) zwOff(g, e, zm, 'hit');
+    zAfter(
+      g,
+      e,
+      zm,
+      cr,
+    ); /* the torn parts are not marked lost: the fragments of the same burst arrive with the wave and strike the body whole */
+    radio(g, 'MOTH', 'The blast tore it apart at the burst.');
+  }
 }
 function blastWave(g, x, y, z, rng) {
   const o = op(g),
@@ -408,7 +461,8 @@ function blastWave(g, x, y, z, rng) {
     const k = Math.min(1, Math.log(pc / BW.lung0) / Math.log(BW.lung1 / BW.lung0));
     opWound(g, opBody(o), 'torso', Math.max(5, Math.round(100 * k)), BW.bleed * k, 'blast');
   }
-  if (alive(o) && opBody(o).ph.head > 5 && ph >= BW.ear0 && roll < Math.log(ph / BW.ear0) / Math.log(BW.ear1 / BW.ear0)) opWound(g, opBody(o), 'head', 5, 0, 'ears');
+  if (alive(o) && opBody(o).ph.head > 5 && ph >= BW.ear0 && roll < Math.log(ph / BW.ear0) / Math.log(BW.ear1 / BW.ear0))
+    opWound(g, opBody(o), 'head', 5, 0, 'ears');
 }
 function explode(g, x, y, z, r, kv, cause) {
   // method from the coldsnap engine's explode(): linear falloff, lifted direction, mass temper,

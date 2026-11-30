@@ -93,6 +93,22 @@ function zBoneE(cr, nm, eb) {
   cr.boneE[nm] = (cr.boneE[nm] || 0) + eb;
   return cr.boneE[nm];
 } // energy a bone has taken so far: each hit leaves it cracked, and the cracks add up (a guess at how bone fails)
+// the parts beyond a torn joint are no longer part of it: rounds and blows on them count for nothing (version 85: this was called where a blade cuts a limb off
+// but had never been written, so a clean cut stopped the game with an error)
+function zLost(cr) {
+  cr.lost = cr.lost || {};
+  let more = true;
+  while (more) {
+    more = false;
+    for (const j of cr.joints) {
+      if (!j.b || !j.b.nm || cr.lost[j.b.nm]) continue;
+      if (j.torn || (j.a && j.a.nm && cr.lost[j.a.nm])) {
+        cr.lost[j.b.nm] = 1;
+        more = true;
+      }
+    }
+  }
+}
 function zBreak(cr, b, S) {
   if (cr.broken[b.nm]) return;
   cr.broken[b.nm] = 1;
