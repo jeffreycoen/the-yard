@@ -926,3 +926,13 @@ Asked for: "it'd be cool to knock over a wall of bricks like in coldsnap and tha
 - Grenades: at 1.5 m and 3 m a burst cracks the mortar at the foot (22 and 18 of its 22 bottom joints) and the wall stays up. At 0.5 m the wall becomes bricks; what is left standing sags and comes down in place over the next five seconds or so. That slow collapse is the solver's softness with weak mortar, not something a real wall does.
 - Not done: zombies or he walking into it do not bring it down in testing, not measured further; rounds do nothing to it; the yard's outer wall, the containers, vehicles and everything else are as they were; no second wall; the rubble does not slow walkers by any rule, only by being in the way.
 - Quick tests 34 of 35, the same long-standing failure. Tools: `tools/wall-test.cjs` (stand, shove, grenade, cost), `tools/wallshot.cjs` (pictures).
+
+## Version 92: an engine to drop, no swinging drum, and coming up behind them
+
+Reported: "i can't sneak up on anyone. maybe remove the barrel trap for now and let's work on dropping an engine on some zombies or rolling some logs into them. that will require having some hills and valleys like in coldsnap".
+
+- Why he could not come up on one: a zombie saw all round itself, to 10 m standing (8 m crouched, 5.5 m prone), whichever way it faced; and at a 5 m/s wind his smell crossed the threshold 15 m and more downwind, so of twelve some always had him.
+- Now its eyes face forward as his do: it sees him only inside 120 degrees about the way its body faces, or within 1.2 m all round (`ZSEE` in `wind-scent.js`, the same numbers as his own sight). The smell threshold is three times higher (`SCENT.thr` 0.15, was 0.05), which is about 6 m downwind in a 5 m/s wind. Distances seen, noise of running (heard to 7 m above 2 m/s upright) and everything else are as they were. Both numbers mine.
+- The swinging drum is not set out. Its code stays in `rigs.js`.
+- Every rig is a hung load now, two or three a yard: the first is always a truck engine, 560 kg (my number), then a pallet of bricks or a concrete block, then another engine. Over four yards the engine killed the zombie under it 6 times of 6 (4,000 to 6,500 J handed over).
+- Not done: one zombie stands under each load, not several; nothing shows which way a zombie faces beyond its drawn body, nor where his smell is going; hills, valleys and rolling logs are not started (the yard's ground is one flat plane in both worlds, and the engine has no round bar shape to roll).
