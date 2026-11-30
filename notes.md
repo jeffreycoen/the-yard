@@ -1123,3 +1123,15 @@ Jeff, 23:22 UTC 2026-11-30: "we're still getting bogged down with physics occasi
 - Noise: about 133 dB, my estimate with no published figure; noise 10, heard about 14 m away (was 11 m).
 - Measured (node, Rook moved to a clear line, the others out of play, seeds 555, 777, 4242, 12345, 31337, 2024 at 10, 20 and 30 m): chest hits mostly stop inside (all 1,660 J left in it) and cut the spine or drop it; a few pass out slow. 1,660 J is under the 2,000 J kill line, so one body hit drops it and a second kills it; a head shot kills. Tried and not kept: the 12.7x55 subsonic (76 g, 3,200 J) and the .510 Whisper (48.6 g, 2,490 J): both are full metal jacket or match bullets that pass through a body keeping most of their speed, so they killed in one hit less often than the .458.
 - Not shown: the tool here could not land a second shot on a body lying down (its aim is for standing ones), so "a second hit kills" is from the energy count, not a measured kill.
+
+## Version 118: a quieter start, the jeep running dry, petrol on the map, and real item pictures
+
+Asked for: "too many popup instructions at the start. give the mission and a general overview of the gameplay. maybe show where the jerry cans are on the map and show the jeep running out of gas", and earlier "did you every improve the artwork? make it more realistic?"
+
+The start. The tips from version 113 are gone. The opening card is the mission (the jeep has run dry; find 8 litres, fill it, drive out the north gate; the cans are marked red on the map) and one paragraph on how the game plays. After Begin, the view starts on the jeep with "The jeep coughs and dies. Its tank is all but empty.", then visits each place that holds petrol (a caption names each), then comes back to him; about nine seconds, and any tap or key skips it. The jeep does not drive in: it stands where the game puts it, and nothing is moved or run for the opening. The amber goal line stays.
+
+Petrol on the map. Every jerry can and fuel drum that still holds petrol is a red can-shaped mark with a slow pulse on the minimap while the tank is short; a place drops off once its petrol is taken, and all marks go once the tank has enough (petrolSpots in src/app/tips.js). This is my choice: they stay marked through the game, not only at the start.
+
+Pictures. The item pictures are drawn again in src/app/item-art.js at real proportions with no outlines: shading for metal, wood, glass, brass and cloth, and long guns drawn wide so they fill the ready slots. Redrawn: .45 pistol, assault rifle, silenced rifle, the bolt rifles, shotgun, every kind of round (.45, .38, .22, 5.56, rifle, .458 subsonic, shotgun shells), knife, hatchet, crowbar, pipe, hammer, pliers, bandages, clotting spray, medicine, jerry can (red for petrol, olive for fuel), petrol bomb, bottle, grenade, brick, flare, food tin, papers, manuals, rags, duct tape, wire, nails, plank, tin cans, cord, spirits, scrap, demolition charge, and the traps. Not redrawn: crossbow and pipe bomb (not in the yard), and the carton is not in the kit, so it has no picture.
+
+Quick tests 34 of 35 (the long-standing seed 777 preview hash).

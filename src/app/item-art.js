@@ -251,7 +251,7 @@ function iaRound(x, k) {
     a22: { w: 4.6, case: 14.2, neck: 0, bw: 4.6, bl: 5.4, nose: 'round', col: 'cu', rim: 1 },
     a556: { w: 7, case: 26, neck: 4.4, bw: 4.2, bl: 10.4, nose: 'spitzer', col: 'cu' },
     rf: { w: 8.4, case: 28.4, neck: 4.8, bw: 5, bl: 11.6, nose: 'spitzer', col: 'cu' },
-    a300: { w: 7.4, case: 16.2, neck: 3.6, bw: 5.6, bl: 15.6, nose: 'spitzer', col: 'cu', tip: 1 },
+    a300: { w: 9.2, case: 17.6, neck: 0, bw: 9, bl: 12.4, nose: 'round', col: 'cu' }, // (the .458 subsonic: a fat case and a long, heavy bullet)
   }[k];
   const b = 56,
     h = S.w / 2,
