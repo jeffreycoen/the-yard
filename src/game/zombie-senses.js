@@ -136,7 +136,7 @@ function zRiseNow(g, e) {
 } /* it then settles on its feet over the next game steps, ZRISE.per of its own steps in each (zRiseStep), out of his sight */
 // (version 74) the settling of a zombie stood up by rule is spread over a dozen game steps: done all at once it took 60 to 95 ms in one step on a desktop, a visible freeze on a phone.
 // While it settles, the others are held still during its own steps, and it is held still during theirs (the same as before, only spread out).
-const ZRISE = { n: 480, per: 40 };
+const ZRISE = { n: 480, per: 8 }; // (version 80) 8 of its steps in each game step, not 40: 40 cost about 45 ms a step here, several times that on a phone, for 12 steps running, which left the sticks dead for seconds
 function zRiseStep(g, e) {
   const s = g.s,
     zm = zOf(g, e);
