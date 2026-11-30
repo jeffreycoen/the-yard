@@ -916,6 +916,7 @@ function trapTouch(g, zw, dt) {
         0,
       ]);
       mscale(1);
+      zAfter(g, ze, lk._zm, zCr(lk._zm));
       e.hits++;
       zAlert(g, ze, 'touch');
     } else if (e.k === 'jaw') {
@@ -935,6 +936,7 @@ function trapTouch(g, zw, dt) {
         zBlow(g, ze, zCr(lk._zm), { wid: 'jaw', k: 'trap', b: -1 }, x, y, z, [(sg * ax * v) / al, 0, (sg * az * v) / al]);
         mscale(1); // zBlow leaves the scale set for the main world
       }
+      zAfter(g, ze, lk._zm, zCr(lk._zm)); // what the blows broke reaches its joints, and its getting up, as after a round or a swung blow
       zAlert(g, ze, 'touch');
     } else if (e.k === 'wire' || e.k === 'cordwire') {
       if (pr.ext !== e.b) continue;
