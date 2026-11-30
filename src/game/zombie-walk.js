@@ -18,7 +18,21 @@ const ZW = {
   steady: 0.75, // s it must stand steady before the cycle takes it back
   bob: 0.012, // m its hips rise and fall in a step
   arm: 0.18, // rad its arms swing
+  legMin: 0.5, // (version 76) the weakest leg joint's strength left, each way, below which the cycle does not take it: it stays in the physics body
+  stopD: 0.95, // (version 76) m from him where it comes to a stop in the cycle, then is handed to physics standing still to reach, grab and bite
+  slowD: 0.6, // m over which it slows to that stop
+  resumeV: 1.0, // m/s: it may go back into the cycle while still moving at up to this speed, upright and steady
 };
+// (version 76) the strength its legs have left: the weakest of its hip, knee and ankle joints, each way (wounds, cut nerves, broken bones, and the trunk's own wounds)
+function zwLegStr(m) {
+  let k = 1;
+  for (const j of m.joints)
+    if (/hip|knee|ankle/.test(j.name)) {
+      if (j.torn) return 0;
+      k = Math.min(k, j.hP != null ? j.hP : 1, j.hN != null ? j.hN : 1);
+    }
+  return k;
+}
 // the body's tree, parent first: for each link, how it hangs from its parent (a hinge with its axis and anchors, or a weld)
 function zwTree(m, welds) {
   if (m._zwT) return m._zwT;
@@ -152,11 +166,10 @@ function zwCan(g, e, m, anyAct) {
     o = op(g);
   if (!ZW.on || !s.yard || !o || e.st === ST.DOWN || e.noRise || Mx.mechFallen(m) || m._crawl || m.right) return false;
   if ((!anyAct && (!e.act || e.act.ty !== 'zgo')) || (m.hold && Object.keys(m.hold).length)) return false;
-  for (const j of m.joints)
-    if (j.torn || (/hip|knee|ankle/.test(j.name) && (j.hP != null ? j.hP : 1) * (j.hN != null ? j.hN : 1) < 0.81))
-      return false;
+  for (const j of m.joints) if (j.torn) return false;
+  if (zwLegStr(m) < ZW.legMin) return false; /* legs too weak for the cycle: it stays in the physics body */
   const d = Math.hypot(px(g, o.b) - m.hull.pos.x * MS, pz(g, o.b) - m.hull.pos.z * MS);
-  return d > ZW.near + 0.5;
+  return d > ZW.stopD + 0.5;
 }
 // into the walk cycle from the pose it has now
 function zwOn(g, e, m) {
@@ -251,7 +264,15 @@ function zwStep(g, e, m) {
       while (err > C.fm.PI) err -= C.fm.TAU;
       while (err < -C.fm.PI) err += C.fm.TAU;
       A.yaw += Math.max(-ZW.turn * dt, Math.min(ZW.turn * dt, err));
-      v = (ZW.speed / MS) * Math.max(0, C.fm.cos(err)) * (close ? 1 : Math.min(1, (d * MS - ZD.reach) / 0.5));
+      v =
+        (ZW.speed / MS) *
+        Math.min(1, zwLegStr(m)) *
+        Math.max(0, C.fm.cos(err)) *
+        (close
+          ? d * MS < ZW.stopD + 0.08
+            ? 0
+            : Math.max(0.15, Math.min(1, (d * MS - ZW.stopD) / ZW.slowD))
+          : Math.min(1, (d * MS - ZD.reach) / 0.5)); /* (version 76) as fast as its legs have strength left; near him it slows to a stop ZW.stopD away */
     }
   }
   const fx = C.fm.sin(A.yaw),
@@ -357,7 +378,10 @@ function zwStep(g, e, m) {
   }
   A.ang = ang;
   const o = op(g);
-  if (o && Math.hypot(px(g, o.b) - A.x * MS, pz(g, o.b) - A.z * MS) < ZW.near) zwOff(g, e, m, 'near him');
+  if (o) {
+    const dh = Math.hypot(px(g, o.b) - A.x * MS, pz(g, o.b) - A.z * MS);
+    if ((dh < ZW.stopD + 0.1 && !A.sw && v === 0) || dh < ZW.stopD - 0.35) zwOff(g, e, m, 'near him');
+  } /* (version 76) handed over standing still with both feet down at the stop, or at once if he comes right up to it */
 }
 // out of the walk cycle into the physics body, from exactly the pose and speeds the cycle had
 function zwOff(g, e, m, why) {
@@ -434,7 +458,7 @@ function zwCheck(g, e, m) {
   if (m.zwA || m.frozen) return;
   const v = m.hull.v,
     sp = Math.sqrt(v.x * v.x + v.z * v.z) / 2;
-  if (zwCan(g, e, m) && m.hull.R[4] > 0.97 && sp < 0.35 && m.state.mode !== 'FALLEN') e.zwS = (e.zwS || 0) + DT;
+  if (zwCan(g, e, m) && m.hull.R[4] > 0.97 && sp < ZW.resumeV && m.state.mode !== 'FALLEN') e.zwS = (e.zwS || 0) + DT;
   else e.zwS = 0;
   if (e.zwS >= ZW.steady) zwOn(g, e, m);
 }
