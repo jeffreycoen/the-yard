@@ -1700,14 +1700,25 @@
       if (e.k === 'spikes') {
         part(0, 0, 0, hx, hy, hz, 2, WOOD, MAT.GEAR);
         for (let i = 0; i < 8; i++)
-          part(hx * (-0.82 + (i * 1.64) / 7), hy + 0.03, hz * (i & 1 ? 0.4 : -0.4), 0.004, 0.03, 0.004, 2, STEEL, MAT.METAL);
+          part(
+            hx * (-0.82 + (i * 1.64) / 7),
+            hy + 0.03,
+            hz * (i & 1 ? 0.4 : -0.4),
+            0.004,
+            0.03,
+            0.004,
+            2,
+            STEEL,
+            MAT.METAL,
+          );
       } else if (e.k === 'rattle') {
         part(0, 0, 0, hx, hy, hz, 2, WOOD, MAT.GEAR);
         part(0, hy - 0.04, 0, 0.16, 0.015, 0.015, 2, WOOD, MAT.GEAR);
         const sw = Math.sin(t * 0.006) * 0.02;
         part(-0.13 + sw, hy - 0.2, 0, 0.04, 0.055, 0.04, 2, STEEL, MAT.METAL);
         part(0.13 + sw, hy - 0.24, 0, 0.04, 0.055, 0.04, 2, [0.7, 0.3, 0.25], MAT.METAL);
-      } else if (b === e.b) part(0, 0, 0, hx, 0.004, 0.004, 2, e.k === 'cordwire' ? [0.6, 0.48, 0.3] : STEEL, MAT.METAL);
+      } else if (b === e.b)
+        part(0, 0, 0, hx, 0.004, 0.004, 2, e.k === 'cordwire' ? [0.6, 0.48, 0.3] : STEEL, MAT.METAL);
       else part(0, 0, 0, hx, hy, hz, 2, WOOD, MAT.GEAR);
       return;
     }
@@ -1748,7 +1759,9 @@
         const WOOD = [0.5, 0.36, 0.2];
         if (ce.look === 'bench') {
           part(0, hy - 0.03, 0, hx, 0.03, hz, 2, WOOD, MAT.GEAR);
-          for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(sx * (hx - 0.04), -0.03, sz * (hz - 0.04), 0.03, hy - 0.03, 0.03, 2, [0.3, 0.33, 0.36], MAT.METAL);
+          for (const sx of [-1, 1])
+            for (const sz of [-1, 1])
+              part(sx * (hx - 0.04), -0.03, sz * (hz - 0.04), 0.03, hy - 0.03, 0.03, 2, [0.3, 0.33, 0.36], MAT.METAL);
           part(0, -hy * 0.35, 0, hx - 0.06, 0.012, hz - 0.05, 2, [0.36, 0.26, 0.15], MAT.GEAR);
           part(hx * 0.55, hy + 0.05, -hz * 0.3, 0.07, 0.05, 0.09, 2, [0.25, 0.3, 0.4], MAT.METAL);
           part(-hx * 0.4, hy + 0.02, hz * 0.2, 0.12, 0.02, 0.05, 2, [0.7, 0.2, 0.15], MAT.METAL);
@@ -1757,12 +1770,15 @@
           part(0, hy * 0.85, 0, hx * 0.7, 0.012, 0.02, 2, [0.16, 0.17, 0.14], MAT.GEAR);
           for (const sx of [-0.5, 0.5]) part(hx * sx, 0, 0, 0.02, hy * 0.95, hz * 1.03, 2, [0.2, 0.22, 0.16], MAT.GEAR);
         } else if (ce.look === 'pallet') {
-          for (const sz of [-0.8, 0, 0.8]) part(0, -hy * 0.45, hz * sz, hx, hy * 0.5, 0.05, 2, [0.42, 0.3, 0.17], MAT.GEAR);
-          for (const sx of [-0.8, -0.4, 0, 0.4, 0.8]) part(hx * sx, hy * 0.55, 0, 0.07, hy * 0.42, hz, 2, WOOD, MAT.GEAR);
+          for (const sz of [-0.8, 0, 0.8])
+            part(0, -hy * 0.45, hz * sz, hx, hy * 0.5, 0.05, 2, [0.42, 0.3, 0.17], MAT.GEAR);
+          for (const sx of [-0.8, -0.4, 0, 0.4, 0.8])
+            part(hx * sx, hy * 0.55, 0, 0.07, hy * 0.42, hz, 2, WOOD, MAT.GEAR);
         } else if (ce.look === 'drum') {
           part(0, 0, 0, hx * 0.82, hy, hz, 2, [0.16, 0.3, 0.5], MAT.METAL);
           part(0, 0, 0, hx, hy, hz * 0.82, 2, [0.16, 0.3, 0.5], MAT.METAL);
-          for (const sy of [-0.35, 0.35]) part(0, hy * sy, 0, hx * 1.02, 0.02, hz * 1.02, 2, [0.1, 0.2, 0.36], MAT.METAL);
+          for (const sy of [-0.35, 0.35])
+            part(0, hy * sy, 0, hx * 1.02, 0.02, hz * 1.02, 2, [0.1, 0.2, 0.36], MAT.METAL);
           part(hx * 0.4, hy + 0.01, 0, 0.04, 0.012, 0.04, 2, [0.75, 0.75, 0.7], MAT.METAL);
         } else {
           part(0, -0.02, 0, hx, hy * 0.96, hz, 2, [0.24, 0.27, 0.25], MAT.METAL);
@@ -2592,6 +2608,9 @@
     if (SC.blobs) SC.blobs.length = 0;
     R.map[0] = Gm.MAPW / 2;
     R.map[1] = Gm.MAPH / 2;
+    const cull = !!(cam && cam.right && cam.up && cam.halfW > 0 && !(opt && opt.noCull)),
+      cr = cull ? cam.right : null,
+      cu = cull ? cam.up : null;
     for (let pass = 0; pass < 2; pass++) {
       for (let b = 0; b < w.n; b++) {
         const fl = I[b * NI + IO.FL];
@@ -2599,6 +2618,17 @@
         const isOp = I[b * NI + IO.KD] === K.OP;
         if ((pass === 0) !== isOp) continue;
         setBody(F, prevF, alpha, b, fl & FL.F_STATIC);
+        if (cull && !isOp) {
+          // OUT OF THE PICTURE (drawn only): a body further outside the view than its own size plus 6 m (room for its moon shadow and its light to reach in) is not drawn at all
+          const ext = Math.hypot(F[b * S + O.HX], F[b * S + O.HY], F[b * S + O.HZ]) + 6,
+            dx = bx - cam.tx,
+            dz = bz - cam.tz;
+          if (
+            Math.abs(cr[0] * dx + cr[2] * dz) > cam.halfW + ext ||
+            Math.abs(cu[0] * dx + cu[1] * by + cu[2] * dz) > cam.halfH + ext
+          )
+            continue;
+        }
         drawBody(g, w, b, t, opt);
       }
       if (pass === 0) R.nOps = R.n;
