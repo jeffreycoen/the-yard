@@ -42,9 +42,18 @@ function setupTwin() {
   });
   press('tuse', () => {
     const u = Gm.useInfo(A.g);
-    /* (version 90) what is in reach first; treating himself only when nothing is (it has its own button) */ if (u && !u.busy && u.verb != null) doCmd(['a', u.verb, 0, 0]);
+    /* (version 90) what is in reach first; treating himself only when nothing is (it has its own button) */ if (
+      u &&
+      !u.busy &&
+      u.verb != null
+    )
+      doCmd(['a', u.verb, 0, 0]);
     else if (u && !u.busy && u.cmd) doCmd(u.cmd);
-    else showRadio('YOU', u && u.why ? u.why + '.' : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.');
+    else
+      showRadio(
+        'YOU',
+        u && u.why ? u.why + '.' : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.',
+      );
   });
   press('theal', () => {
     const h = Gm.healInfo(A.g);
@@ -346,3 +355,8 @@ try {
 } catch (e) {
   A.fog = false;
 } /* fog of war: off by default (version 64); the zombie's own stand-up rule still uses his real sight */
+try {
+  A.zFirst = localStorage.getItem('yard.zfirst') !== '0';
+} catch (e) {
+  A.zFirst = true;
+} /* (version 97) zombies hidden until he has first seen them: on by default */

@@ -105,12 +105,20 @@ function yardLine(s, o) {
       ? Math.hypot(zm.hull.pos.x * 0.25 - A.g.w.F[o.b * G.core.S], zm.hull.pos.z * 0.25 - A.g.w.F[o.b * G.core.S + 2])
       : 0,
     fallen = zm && G.mech.mechFallen(zm);
-  const many = ZS.length > 1,
-    up = ZS.filter((z) => z.st !== ST.DOWN).length,
-    nH = ZS.filter((z) => z.st !== ST.DOWN && z.zst === 'hunting').length,
-    nS = ZS.filter((z) => z.st !== ST.DOWN && z.zst === 'searching').length,
+  const ZK =
+      A.zFirst && A.zSeen
+        ? ZS.filter((z) => A.zSeen.has(z.id))
+        : ZS /* (version 97) while unseen ones are hidden, the counts are of those he has seen */,
+    many = ZS.length > 1,
+    up = ZK.filter((z) => z.st !== ST.DOWN).length,
+    nH = ZK.filter((z) => z.st !== ST.DOWN && z.zst === 'hunting').length,
+    nS = ZK.filter((z) => z.st !== ST.DOWN && z.zst === 'searching').length,
     cnt =
-      (many ? ' &nbsp;· ' + up + ' of ' + ZS.length + ' up' : '') +
+      (many
+        ? ZK.length < ZS.length
+          ? ' &nbsp;· ' + ZK.length + ' seen, ' + up + ' up'
+          : ' &nbsp;· ' + up + ' of ' + ZS.length + ' up'
+        : '') +
       (nH ? ' &nbsp;· <b class="sick">' + nH + ' hunting</b>' : '') +
       (nS ? ' &nbsp;· ' + nS + ' searching' : '');
   $('obj').innerHTML =
@@ -135,7 +143,14 @@ function yardLine(s, o) {
                 },
                 h = Object.keys(N).filter((k) => zm.hp[k] < 100);
               if (ze.st === ST.DOWN)
-                return '<br>' + (ze.cause === 'head' ? 'ended by a blow to the head' : ze.cause === 'wounds' ? 'dead from its wounds' : 'a leg joint worn through');
+                return (
+                  '<br>' +
+                  (ze.cause === 'head'
+                    ? 'ended by a blow to the head'
+                    : ze.cause === 'wounds'
+                      ? 'dead from its wounds'
+                      : 'a leg joint worn through')
+                );
               return (
                 '<br>' +
                 (h.length ? h.map((k) => N[k] + ' ' + zm.hp[k]).join(' &nbsp;') : 'unhurt') +
@@ -281,8 +296,17 @@ function refreshHUD() {
     // the yard: a life bar in place of the hearts. Its length is what he has left; while he bleeds it pulses and shows the time that leaves him
     const pc = Math.round(L.frac * 100),
       h =
-        '<span class="lifeb' + (L.bl > 0 ? ' bl' : '') + (pc < 34 ? ' low' : '') + '"><i style="width:' + pc + '%"></i></span><b>' + pc + '%</b>' +
-        (L.bl > 0 ? '<em>▼ ' + Math.floor(L.secs / 60) + ':' + ('0' + Math.floor(L.secs % 60)).slice(-2) + '</em>' : '');
+        '<span class="lifeb' +
+        (L.bl > 0 ? ' bl' : '') +
+        (pc < 34 ? ' low' : '') +
+        '"><i style="width:' +
+        pc +
+        '%"></i></span><b>' +
+        pc +
+        '%</b>' +
+        (L.bl > 0
+          ? '<em>▼ ' + Math.floor(L.secs / 60) + ':' + ('0' + Math.floor(L.secs % 60)).slice(-2) + '</em>'
+          : '');
     if (A.lifeH !== h) $('hp').innerHTML = A.lifeH = h;
   } else $('hp').innerHTML = '♥'.repeat(hp) + '<s>' + '♥'.repeat(Math.max(0, 3 - hp)) + '</s>';
   const md = $('mood');
@@ -421,10 +445,10 @@ function refreshAct() {
       (v === VERB.PETROL
         ? 'petrol bomb · ' + s.kit.thr.petrol
         : v === VERB.GREN
-        ? 'grenade · ' + s.kit.thr.gren
-        : W2
-          ? W2.n + (W2.c === 'gun' ? ' · ' + s.kit.ammo[W2.a] : '')
-          : 'empty') +
+          ? 'grenade · ' + s.kit.thr.gren
+          : W2
+            ? W2.n + (W2.c === 'gun' ? ' · ' + s.kit.ammo[W2.a] : '')
+            : 'empty') +
       '</small>';
     const fl = Math.floor(s.focus == null ? Gm.FOCUS.max : s.focus);
     $('tfoc').innerHTML = (A.focus ? 'BACK' : 'FOCUS') + '<small>' + fl + '%</small>';
@@ -442,7 +466,14 @@ function refreshAct() {
     he.style.display = hi && !A.focus ? 'block' : 'none';
     if (hi) {
       const L = Gm.lifeInfo(g),
-        hh = '✚ ' + hi.act + '<small>' + (L && L.bl > 0 ? '▼ ' + Math.floor(L.secs / 60) + ':' + ('0' + Math.floor(L.secs % 60)).slice(-2) : hi.tool.split(' · ')[1] || '') + '</small>';
+        hh =
+          '✚ ' +
+          hi.act +
+          '<small>' +
+          (L && L.bl > 0
+            ? '▼ ' + Math.floor(L.secs / 60) + ':' + ('0' + Math.floor(L.secs % 60)).slice(-2)
+            : hi.tool.split(' · ')[1] || '') +
+          '</small>';
       if (he.innerHTML !== hh) he.innerHTML = hh;
     }
   }

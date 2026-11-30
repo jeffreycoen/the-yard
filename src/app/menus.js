@@ -77,6 +77,8 @@ function showMenu() {
       (A.jets ? 'shown' : 'hidden') +
       '</button><button class="opt" id="mf">Fog of war: ' +
       (A.fog ? 'on' : 'off') +
+      '</button><button class="opt" id="mz">Zombies he has not seen yet: ' +
+      (A.zFirst ? 'hidden' : 'shown') +
       '</button><button class="opt" id="ml">Wall lamps: ' +
       (A.lampsOff ? 'off' : 'on') +
       '</button><button class="opt" id="mm">Music: ' +
@@ -104,6 +106,13 @@ function showMenu() {
     } catch (e) {}
     hideModal();
   }; /* its rockets fire the same either way; this only shows them */
+  m.querySelector('#mz').onclick = () => {
+    A.zFirst = !A.zFirst;
+    try {
+      localStorage.setItem('yard.zfirst', A.zFirst ? '1' : '0');
+    } catch (e) {}
+    hideModal();
+  };
   m.querySelector('#mf').onclick = () => {
     A.fog = !A.fog;
     try {

@@ -54,15 +54,31 @@ function draw(alpha, t, dt) {
     cam.tz += A.kz;
   }
   {
-    const on = !!(A.fog && s.yard && !A.replay && !A.debug && Gm.op(g) && Gm.alive(Gm.op(g)));
+    const live = !!(s.yard && !A.replay && !A.debug && Gm.op(g) && Gm.alive(Gm.op(g))),
+      on = !!(A.fog && live),
+      first = !!(A.zFirst && live && !on);
+    /* (version 97) LIKE A FOG OF WAR AT FIRST: a zombie is not drawn until he has seen it once, inside his own sight cone with a clear line (Gm.seesZ, the same
+       sight the fog of war uses); once seen it stays shown, wherever it goes. Seen ones are kept for this game only (a game picked up from a save starts with none
+       seen). The fog of war switch in the menu is the stricter one: the dark over what he cannot see, and a zombie hidden again whenever he loses sight of it. */
+    if (A.zSeenG !== g) {
+      A.zSeenG = g;
+      A.zSeen = new Set();
+    }
+    if (live) for (const z of Gm.zEnts(g)) if (!A.zSeen.has(z.id) && Gm.seesZ(g, z)) A.zSeen.add(z.id);
     A.zHidS = on
       ? new Set(
           Gm.zEnts(g)
             .filter((z) => !Gm.seesZ(g, z))
             .map((z) => z.id),
         )
-      : null;
-    A.zHid = !!(on && A.zHidS.size === Gm.zEnts(g).length);
+      : first
+        ? new Set(
+            Gm.zEnts(g)
+              .filter((z) => !A.zSeen.has(z.id))
+              .map((z) => z.id),
+          )
+        : null;
+    A.zHid = !!((on || first) && A.zHidS.size === Gm.zEnts(g).length);
   }
   /* each zombie he cannot see is hidden on its own */ fogDraw(g);
   {
@@ -397,6 +413,28 @@ function draw(alpha, t, dt) {
         pr = q;
       }
     }
+  // (version 97) HIS OWN SIGHT, while unseen zombies are hidden: the two edges of his 120 degree cone (OSEE), each cut short where something solid stops his view,
+  // and his 1.2 m ring. A zombie comes into view when it crosses into the cone with a clear line to him.
+  if ((A.zFirst || A.fog) && s.yard && Gm.alive(o) && !A.replay && !A.debug) {
+    const E = Gm.eyeOf(g, o),
+      f = Gm.fwdOf(w, o.b),
+      y0 = Math.atan2(f[0], f[2]),
+      half = Gm.OSEE.cone / 2,
+      cS = [0.4, 0.95, 1, 0.55];
+    for (const a of [y0 - half, y0 + half]) {
+      const dx = Math.sin(a),
+        dz = Math.cos(a),
+        rr = Gm.sightRay(g, o, E, dx, 0, dz, Gm.OSEE.far, 1),
+        T = rr.hb >= 0 ? rr.t : Gm.OSEE.far,
+        p0 = [
+          E[0] + dx * Gm.OSEE.near,
+          gy(E[0] + dx * Gm.OSEE.near, E[2] + dz * Gm.OSEE.near),
+          E[2] + dz * Gm.OSEE.near,
+        ],
+        p1 = [E[0] + dx * T, gy(E[0] + dx * T, E[2] + dz * T), E[2] + dz * T];
+      ov.wline(p0, p1, px(1.5), cS, [cS[0], cS[1], cS[2], 0.05]);
+    }
+  }
   // (version 97) HIS SCENT on the wind, drawn where a zombie standing there would smell him (the game's own scentAt above SCENT.thr), worked out on a 0.5 m grid
   // round him every sixth frame
   if (s.yard && Gm.scentAt && Gm.SCENT && Gm.alive(o) && !A.replay) {
