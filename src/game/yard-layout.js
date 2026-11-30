@@ -7,8 +7,8 @@ const YC = {
 // THE LAYOUT (version 67): where everything in the yard stands, drawn from the seed so every game differs and a replay is exact. Every count, gap and distance below is my choice.
 const YGEN = {
   cont: [1, 3],
-  van: [1, 2],
-  car: [2, 3],
+  van: [0, 0],
+  car: [0, 0],
   gap: 1.6,
   startClear: 5,
   zN: 12,
@@ -97,7 +97,7 @@ function bldgSpec(nB, nS, nF, courses) {
 let BLDG = null; // made the first time a map is laid out (the brick's size is set further on in the joined code)
 function bldgSpecs() {
   return (BLDG = BLDG || {
-    store: Object.assign(bldgSpec(19, 13, 6, 24), { nm: 'Kiosk', dead: [[-1.1, -0.2], [1.1, -0.2]] }), // 4.3 x 3.0 m, a 1.36 m doorway
+    store: Object.assign(bldgSpec(19, 13, 3, 24), { nm: 'Kiosk', dead: [[-1.1, -0.2], [1.1, -0.2]] }), // 4.3 x 3.0 m, its shopfront open 2.7 m wide (the glass gone)
     garage: Object.assign(bldgSpec(19, 19, 2, 24), { nm: 'Garage', dead: [[0.9, 0.3]] }), // 4.3 x 4.4 m, a 3.2 m opening
   });
 }
@@ -222,7 +222,9 @@ function yardLayout(M, rng, R) {
         tied: 1,
         keep: [px - B.half - 0.1, pz - B.half - 0.1, px + B.half + 0.1, pz + B.half + 0.1],
       });
-      occ.push([c[0] - hx, c[1] - hz, c[0] + hx, c[1] + hz]);
+      const o = [c[0] - hx, c[1] - hz, c[0] + hx, c[1] + hz];
+      o.thin = [c[0] - hx + 0.05, c[1] - hz + 0.05, c[0] + hx - 0.05, c[1] + hz - 0.05];
+      occ.push(o);
     }
     for (const q of B.dead || []) {
       const c = at(q[0], q[1]);
@@ -242,6 +244,33 @@ function yardLayout(M, rng, R) {
       L.bldgs.push(store);
       L.res.push([px - B.half, pz - B.half, px + B.half, pz + B.half]);
       L.petrol.push(store.at(0, B.back - 0.35));
+    }
+  }
+  /* (version 102) the hill is found now, before the rest of the map, so it still has room (its own stream, as before); the dead go to its foot once all are placed */
+  {
+    const zf = L.zFixed;
+    L.zFixed = 0;
+    const zs = L.z;
+    L.z = [];
+    L.hill = hillSpot(M, occ.slice(1).concat(L.res), L, R);
+    L.z = zs;
+    L.zFixed = zf;
+    const h = L.hill;
+    if (h) {
+      let x0 = 99,
+        z0 = 99,
+        x1 = -99,
+        z1 = -99;
+      for (const u of [-h.top - h.back, h.run + HILLC.out])
+        for (const v of [-(h.half + h.side), h.half + h.side]) {
+          const X2 = h.x + u * h.ux - v * h.uz,
+            Z2 = h.z + u * h.uz + v * h.ux;
+          x0 = Math.min(x0, X2);
+          x1 = Math.max(x1, X2);
+          z0 = Math.min(z0, Z2);
+          z1 = Math.max(z1, Z2);
+        }
+      L.res.push([x0, z0, x1, z1]); /* kept clear of anything set down at random, as the road is */
     }
   }
   /* a can by the first island's far end */
@@ -367,13 +396,22 @@ function yardLayout(M, rng, R) {
       }
     }
   }
-  /* the route map: everything placed, with half a metre to spare */ for (const o of occ.slice(1))
+  /* the route map: everything placed, with half a metre to spare. (version 102) The kiosk's and the garage's walls mark only the cells they pass through, so
+     the ground inside and the way in stay open on the route map and the dead inside can find the door */
+  for (const o of occ.slice(1)) {
+    if (o.thin) {
+      const t = o.thin;
+      for (let zz = Math.floor(t[1]); zz <= Math.floor(t[3]); zz++)
+        for (let xx = Math.floor(t[0]); xx <= Math.floor(t[2]); xx++) M.nav[cellOf(xx + 0.5, zz + 0.5)] = 1;
+      continue;
+    }
     for (let zz = Math.floor(o[1] - 0.5); zz <= o[3] + 0.5; zz++)
       for (let xx = Math.floor(o[0] - 0.5); xx <= o[2] + 0.5; xx++) {
         const cx = xx + 0.5,
           cz = zz + 0.5;
         if (cx > o[0] - 0.5 && cx < o[2] + 0.5 && cz > o[1] - 0.5 && cz < o[3] + 0.5) M.nav[cellOf(cx, cz)] = 1;
       }
+  }
   /* (version 102) the dead put where the place gives them a reason to be, now that it is built: two among the pumps, one out on the road north of the station */
   const sc = cellOf(S0[0], S0[1]),
     ok = (x, z) =>
@@ -423,12 +461,7 @@ function yardLayout(M, rng, R) {
       Math.round(rng.range(-Math.PI, Math.PI) * 1000) / 1000,
     ]);
   }
-  L.hill = hillSpot(
-    M,
-    occ.slice(1).concat(L.res),
-    L,
-    R,
-  ); /* (version 94) the mound and its log pile (hills.js): its own stream, so everything above stands where it stood before */
+  if (L.hill) hillFoot(M, L, L.hill); /* (version 94) the mound and its log pile (hills.js); (version 102) found above, the dead moved to its foot now */
   L.z.sort(
     (a, b) => Math.hypot(a[0] - S0[0], a[1] - S0[1]) - Math.hypot(b[0] - S0[0], b[1] - S0[1]),
   ); /* the nearest first: the opening shot goes to it */

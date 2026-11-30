@@ -792,7 +792,8 @@ function zwStep(g, e, m) {
     const dx = tx / MS - A.x,
       dz = tz / MS - A.z,
       d = Math.hypot(dx, dz);
-    if (close || d * MS > ZD.reach) {
+    const rch = !close && e.act && e.act.corner ? ZCORNER : ZD.reach; /* (version 102) a corner of its route: walked right up to */
+    if (close || d * MS > rch) {
       let err = C.fm.atan2(dx, dz) - A.yaw;
       while (err > C.fm.PI) err -= C.fm.TAU;
       while (err < -C.fm.PI) err += C.fm.TAU;
@@ -807,7 +808,7 @@ function zwStep(g, e, m) {
             : Math.max(0.15, Math.min(1, (d * MS - ZW.stopD) / ZW.slowD))
           : Math.min(
               1,
-              (d * MS - ZD.reach) / 0.5,
+              (d * MS - rch) / 0.5,
             )); /* (version 76) as fast as its legs have strength left; near him it slows to a stop ZW.stopD away */
     }
   }

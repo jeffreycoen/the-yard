@@ -48,7 +48,8 @@ function liveGoZ(g, e, steps) {
     e.act.until = e.act.t + steps;
     e.act.tx = p.tx;
     e.act.tz = p.tz;
-  } else e.act = { ty: 'zgo', t: 0, dur: LIVE.ap, until: steps, tx: p.tx, tz: p.tz };
+    e.act.corner = zCorner(p);
+  } else e.act = { ty: 'zgo', t: 0, dur: LIVE.ap, until: steps, tx: p.tx, tz: p.tz, corner: zCorner(p) };
   e.park = 0;
   e.still = 0;
   e.run = 0;

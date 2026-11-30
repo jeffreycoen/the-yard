@@ -164,6 +164,12 @@ function zRiseStep(g, e) {
   e.settle = ZD.settle | 0; // stood up, it stands still a moment and lets its legs take the crouch before it sets off
 }
 // it goes for Rook, by what it senses of him in the yard (sight, hearing, smell on the wind). Fallen, it lies ZD.rise turns and is then set back on its feet.
+// (version 102) a corner of its route (the place it goes is not the place it is making for): it walks right up to it, not to ZD.reach short of it as it stops short of
+// him. Stopping a metre short of a doorway, from where the next corner could not be seen, left the dead inside the gas station's kiosk standing there for good.
+const ZCORNER = 0.2;
+function zCorner(p) {
+  return p && p.ex != null && (p.tx !== p.ex || p.tz !== p.ez) ? 1 : 0;
+}
 function planZ(g, e) {
   const s = g.s,
     mech = zOf(g, e);

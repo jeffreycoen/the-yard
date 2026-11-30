@@ -137,6 +137,13 @@ function hillSpot(M, occ, L, R) {
       if (ok) h = Object.assign({ x, z, ux, uz, k: 0.25 }, sz);
     }
   if (!h) return null;
+  hillFoot(M, L, h, rk);
+  return h;
+}
+// (version 102) those of the dead whose places the hill covers, and enough others to make HILLC.foot, moved to its foot. Split from hillSpot so the hill can be
+// found early, before the rest of the map is set down round it, and the dead moved once they are all placed.
+function hillFoot(M, L, h, rk) {
+  rk = rk || new RNG((M.seed ^ 0x4b12) >>> 0);
   const uv = (q) => [(q[0] - h.x) * h.ux + (q[1] - h.z) * h.uz, (q[1] - h.z) * h.ux - (q[0] - h.x) * h.uz],
     spot = (i) => {
       const u = h.run + 1 + i * 1.1 + rk.range(0, 0.3),
@@ -161,7 +168,6 @@ function hillSpot(M, occ, L, R) {
     if (p[0] > h.run && p[0] < h.run + HILLC.out + 0.5 && Math.abs(p[1]) < 1) continue;
     L.z[i] = spot(n++);
   }
-  return h;
 }
 function hillPlace(g, ent) {
   const s = g.s,
