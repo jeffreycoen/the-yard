@@ -51,9 +51,9 @@ const GUNP = {
     ],
   },
 };
-// (version 108) the silenced rifle: the long body's size (it is drawn as the scoped, suppressed rifle), at 3.9 kg: a short bolt rifle of about 2.8 kg, its scope
-// 0.6 kg and suppressor 0.5 kg (from memory of such rifles)
-GUNP.snp = { kg: 3.9 };
+// (version 117) the silenced rifle: the long body's size (it is drawn as the scoped, suppressed rifle), at 4.7 kg: a short .458 rifle of about 3.6 kg, a scope
+// and a suppressor (from memory)
+GUNP.snp = { kg: 4.7 };
 const _gunProf = {};
 function gunProf(wid) {
   const k = wid && GUNP[wid] ? wid : '';

@@ -82,6 +82,7 @@
       "messages-help.js",
       "inventory.js",
       "craft-ui.js",
+      "item-art.js",
       "menus.js",
       "hurt-signs.js",
       "frame.js",

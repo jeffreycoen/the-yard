@@ -187,7 +187,6 @@ function yardLine(s, o) {
     (s.peace ? ' &nbsp;<b class="peace">peaceful</b>' : '') +
     (o.sickT != null ? '' /* the red countdown shows it now */ : o.sick >= 0 ? ' &nbsp;<b class="sick">You are infected.</b>' : '') +
     you;
-  tipTick(A.g);
 }
 function refreshHUD() {
   requestAnimationFrame(() => {
