@@ -91,6 +91,7 @@ function zTick(g) {
       if (zw.mechs[i].zd && s.yard && !zw.mechs[i].frozen) zHold(g, zw, zw.mechs[i]);
     zTouch(g, zw);
     zwTouch(g, zw);
+    trapTouch(g, zw, (zw.dt * MS) / MRS);
     for (const m of zw.mechs) mechSync(g, m);
   }
   for (const [m, f, L] of rising) {

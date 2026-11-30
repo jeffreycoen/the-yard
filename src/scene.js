@@ -1359,6 +1359,24 @@
       part(0, hy * 0.6, 0, hx * 0.98, hy * 0.42, hz * 0.98, BOXS, [0.62, 0.58, 0.52], MAT.GEAR, 0);
       return;
     } // a brick, each a little different; a crust of old mortar on top
+    if (kind === K.CRATE && e && e.t === 'trap') {
+      // traps he has set: a spiked board, a rattle on its stake, a wire between two stakes
+      const WOOD = [0.5, 0.36, 0.2],
+        STEEL = [0.72, 0.75, 0.78];
+      if (e.k === 'spikes') {
+        part(0, 0, 0, hx, hy, hz, 2, WOOD, MAT.GEAR);
+        for (let i = 0; i < 8; i++)
+          part(hx * (-0.82 + (i * 1.64) / 7), hy + 0.03, hz * (i & 1 ? 0.4 : -0.4), 0.004, 0.03, 0.004, 2, STEEL, MAT.METAL);
+      } else if (e.k === 'rattle') {
+        part(0, 0, 0, hx, hy, hz, 2, WOOD, MAT.GEAR);
+        part(0, hy - 0.04, 0, 0.16, 0.015, 0.015, 2, WOOD, MAT.GEAR);
+        const sw = Math.sin(t * 0.006) * 0.02;
+        part(-0.13 + sw, hy - 0.2, 0, 0.04, 0.055, 0.04, 2, STEEL, MAT.METAL);
+        part(0.13 + sw, hy - 0.24, 0, 0.04, 0.055, 0.04, 2, [0.7, 0.3, 0.25], MAT.METAL);
+      } else if (b === e.b) part(0, 0, 0, hx, 0.004, 0.004, 2, e.k === 'cordwire' ? [0.6, 0.48, 0.3] : STEEL, MAT.METAL);
+      else part(0, 0, 0, hx, hy, hz, 2, WOOD, MAT.GEAR);
+      return;
+    }
     if (kind === K.CRATE && e && e.t === 'shelf') {
       part(0, 0, 0, hx, hy, hz, 2, [0.4, 0.43, 0.47], MAT.METAL);
       for (const k of [-0.66, -0.33, 0, 0.33, 0.66]) {
@@ -1389,6 +1407,33 @@
         part(hx * 0.8, 0, hz + 0.012, 0.02, 0.08, 0.012, 2, [0.12, 0.13, 0.14], MAT.METAL);
         for (const sy of [0.6, 0.72, 0.84])
           part(0, hy * sy, hz + 0.004, hx * 0.6, 0.008, 0.004, 2, [0.2, 0.22, 0.25], MAT.METAL);
+        return;
+      }
+      if (ce && ce.look) {
+        // the yard's other places to search, each its own shape (version 81)
+        const WOOD = [0.5, 0.36, 0.2];
+        if (ce.look === 'bench') {
+          part(0, hy - 0.03, 0, hx, 0.03, hz, 2, WOOD, MAT.GEAR);
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(sx * (hx - 0.04), -0.03, sz * (hz - 0.04), 0.03, hy - 0.03, 0.03, 2, [0.3, 0.33, 0.36], MAT.METAL);
+          part(0, -hy * 0.35, 0, hx - 0.06, 0.012, hz - 0.05, 2, [0.36, 0.26, 0.15], MAT.GEAR);
+          part(hx * 0.55, hy + 0.05, -hz * 0.3, 0.07, 0.05, 0.09, 2, [0.25, 0.3, 0.4], MAT.METAL);
+          part(-hx * 0.4, hy + 0.02, hz * 0.2, 0.12, 0.02, 0.05, 2, [0.7, 0.2, 0.15], MAT.METAL);
+        } else if (ce.look === 'duffel') {
+          part(0, -0.01, 0, hx, hy * 0.9, hz, SOFT, [0.33, 0.36, 0.24], MAT.GEAR);
+          part(0, hy * 0.85, 0, hx * 0.7, 0.012, 0.02, 2, [0.16, 0.17, 0.14], MAT.GEAR);
+          for (const sx of [-0.5, 0.5]) part(hx * sx, 0, 0, 0.02, hy * 0.95, hz * 1.03, 2, [0.2, 0.22, 0.16], MAT.GEAR);
+        } else if (ce.look === 'pallet') {
+          for (const sz of [-0.8, 0, 0.8]) part(0, -hy * 0.45, hz * sz, hx, hy * 0.5, 0.05, 2, [0.42, 0.3, 0.17], MAT.GEAR);
+          for (const sx of [-0.8, -0.4, 0, 0.4, 0.8]) part(hx * sx, hy * 0.55, 0, 0.07, hy * 0.42, hz, 2, WOOD, MAT.GEAR);
+        } else if (ce.look === 'drum') {
+          part(0, 0, 0, hx * 0.82, hy, hz, 2, [0.16, 0.3, 0.5], MAT.METAL);
+          part(0, 0, 0, hx, hy, hz * 0.82, 2, [0.16, 0.3, 0.5], MAT.METAL);
+          for (const sy of [-0.35, 0.35]) part(0, hy * sy, 0, hx * 1.02, 0.02, hz * 1.02, 2, [0.1, 0.2, 0.36], MAT.METAL);
+          part(hx * 0.4, hy + 0.01, 0, 0.04, 0.012, 0.04, 2, [0.75, 0.75, 0.7], MAT.METAL);
+        } else {
+          part(0, -0.02, 0, hx, hy * 0.96, hz, 2, [0.24, 0.27, 0.25], MAT.METAL);
+          part(0, hy * 0.96, 0, hx * 1.05, 0.02, hz * 1.05, 2, [0.14, 0.16, 0.15], MAT.METAL);
+        }
         return;
       }
       if (ce && ce.cab) {

@@ -162,4 +162,5 @@ function yardItems(g, ent) {
       w.weld(lo, up, 1e7);
     }
   }
+  yardExtras(g, ent, g.s.seed);
 }

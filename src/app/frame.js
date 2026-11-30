@@ -41,6 +41,7 @@ function frame(t) {
     }
   }
   chainTick();
+  if ((A.ucN = (A.ucN | 0) + 1) % 6 === 0) useCard();
   // TIME RUNNING (auto-pause on): when nothing else is under way, an order given during the last slice starts, else the next quarter second of time is let pass.
   // Paused, or while a screen is open, no new slice starts. The game starts paused. An order given while paused starts and holds until Play.
   if (s.live && !s.res && !A.replay && !s.over && s.phase === 'player') {

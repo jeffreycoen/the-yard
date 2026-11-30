@@ -90,7 +90,13 @@ function icoOf(it) {
         ? 'ammo'
         : it.k === 'thr'
           ? it.t
-          : it.k;
+          : it.k === 'mat'
+            ? 'm_' + it.m
+            : it.k === 'book'
+              ? 'book'
+              : it.k === 'trap'
+                ? 't_' + it.t
+                : it.k;
 }
 function svgI(n) {
   if (!document.getElementById('st-steel')) document.body.insertAdjacentHTML('beforeend', ICODEFS);
@@ -107,9 +113,11 @@ function catOf(it) {
         ? 'cm'
         : it.k === 'ammo'
           ? 'ca'
-          : it.k === 'thr'
+          : it.k === 'thr' || it.k === 'trap'
             ? 'cx'
-            : 'cg';
+            : it.k === 'book'
+              ? 'ct'
+              : 'cg';
 }
 // wear: 0 to 1 left, or -1 for things that do not wear
 function wearOf(it) {
@@ -167,7 +175,23 @@ function itemInfo(it) {
           ' AP · ' +
           (W.noise ? 'heard ' + W.noise + ' m' : 'silent');
   if (it.k === 'tool')
-    return it.u + ' ' + Gm.TOOL[it.t].unit + (it.t === 'crowbar' ? ' · opens latched things (Pry)' : ' · no use yet');
+    return (
+      it.u +
+      ' ' +
+      Gm.TOOL[it.t].unit +
+      (it.t === 'crowbar'
+        ? ' · opens latched things (Pry)'
+        : it.t === 'bandage'
+          ? ' · stops bleeding (USE when hurt)'
+          : it.t === 'hammer'
+            ? ' · drives nails and stakes (MAKE)'
+            : it.t === 'pliers'
+              ? ' · cuts and twists wire (MAKE)'
+            : ' · no use yet')
+    );
+  if (it.k === 'mat') return it.n + ' · for making things (MAKE) · weighs nothing';
+  if (it.k === 'book') return (A.g.s.know.read[it.b] ? 'Read. ' : 'Not read. ') + Gm.BOOK[it.b].txt;
+  if (it.k === 'trap') return it.n + ' · set it from MAKE · ' + Gm.TRAP[it.t].secs + ' s to set';
   if (it.k === 'ammo') return it.n + ' rounds · weighs nothing';
   if (it.k === 'thr') return it.n + ' to throw · weighs nothing';
   return it.n + ' · one pack slot each' + (it.k === 'med' ? ' · stops the sickness' : '');
@@ -182,7 +206,7 @@ function rookSide(g, sel) {
     belt = [];
   C.forEach((it, i) => {
     if (it.k === 'wpn') cells.push([it, 'c' + i]);
-    else if (it.k === 'tool' || it.k === 'ammo' || it.k === 'thr') belt.push([it, 'c' + i]);
+    else if (it.k === 'tool' || it.k === 'ammo' || it.k === 'thr' || it.k === 'mat' || it.k === 'book' || it.k === 'trap') belt.push([it, 'c' + i]);
     else for (let u = 0; u < it.n; u++) cells.push([Object.assign({}, it, { n: 1 }), 'c' + i]);
   });
   let h =
@@ -229,7 +253,7 @@ function rookSide(g, sel) {
       : '<div class="sl e' + (i >= Gm.PACK.free ? ' hv' : '') + '"></div>';
   h += '</div>';
   h += '<div class="lab">BELT · NO SLOT</div><div class="grid g6">';
-  for (let i = 0; i < Math.max(6, belt.length); i++)
+  for (let i = 0; i < Math.ceil(Math.max(6, belt.length) / 6) * 6; i++)
     h += belt[i] ? slot(belt[i][0], belt[i][1], sel) : '<div class="sl e"></div>';
   h += '</div>';
   return h;
@@ -269,7 +293,7 @@ function invScreen(mode) {
   chainClear();
   let p = pickedOf(g, A.isel, c);
   if (!p) A.isel = null;
-  let h = '<div class="inv">';
+  let h = '<div class="inv">' + (c || !s.know ? '' : kitTabs('kit'));
   if (c) {
     const L = Gm.boxItems(c);
     h +=
@@ -300,7 +324,7 @@ function invScreen(mode) {
       acts.push([
         'T',
         p.i,
-        p.it.k === 'wpn' || p.it.k === 'tool' || p.it.k === 'ammo' || p.it.k === 'thr' || p.it.n === 1
+        p.it.k === 'wpn' || p.it.k === 'tool' || p.it.k === 'ammo' || p.it.k === 'thr' || p.it.k === 'mat' || p.it.k === 'book' || p.it.k === 'trap' || p.it.n === 1
           ? 'TAKE'
           : 'TAKE ONE',
       ]);
@@ -308,7 +332,7 @@ function invScreen(mode) {
       acts.push([
         'P',
         p.i,
-        p.it.k === 'thr' || (p.it.k !== 'wpn' && p.it.k !== 'tool' && p.it.k !== 'ammo' && p.it.n > 1)
+        p.it.k === 'thr' || (p.it.k !== 'wpn' && p.it.k !== 'tool' && p.it.k !== 'ammo' && p.it.k !== 'mat' && p.it.k !== 'book' && p.it.k !== 'trap' && p.it.n > 1)
           ? 'PUT ONE'
           : 'PUT',
       ]);
@@ -324,7 +348,7 @@ function invScreen(mode) {
       (c ? 'Tap a thing' : 'Inventory') +
       '</b><i>' +
       (c
-        ? 'Pick it, then Take or Put. Free while it is open.'
+        ? 'Pick it, then Take or Put. Free while it is open.' + (c.hid && c.hid.length ? ' He has not been through all of it: close and search again.' : c.seen && c.hid ? ' Nothing more is hidden here.' : '')
         : 'Tap a thing to see it. Pack slots past the third slow him.') +
       '</i></div></div>';
   h +=
@@ -342,6 +366,7 @@ function invScreen(mode) {
       )
       .join('') +
     (c ? '<button data-ta="1"' + (Gm.boxItems(c).length ? '' : ' disabled') + '>TAKE ALL</button>' : '') +
+    (c && c.t === 'zdead' && Gm.studyT(g) === c ? '<button data-cut="1">CUT IT OPEN</button>' : '') +
     '<button data-cl="1" class="cl">CLOSE</button></div></div>';
   if (!c)
     h +=
@@ -358,6 +383,14 @@ function invScreen(mode) {
   const m = modal(h);
   m.firstChild.classList.add('invc');
   const again = () => invScreen(mode);
+  if (!c && s.know) tabWire(m);
+  const cut = m.querySelector('[data-cut]');
+  if (cut)
+    cut.onclick = () => {
+      A.isel = null;
+      A.boxUp = false;
+      startWork(['D']);
+    };
   m.querySelectorAll('[data-s]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -408,6 +441,7 @@ function showKit() {
   invScreen('kit');
 }
 function boxName(c) {
+  if (Gm.placeName) return Gm.placeName(c) + (c.t === 'zdead' && c.life ? ' · ' + Gm.LIFEN[c.life] : '');
   return c.t === 'zdead'
     ? 'The body'
     : c.cab

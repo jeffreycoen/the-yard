@@ -9,7 +9,7 @@ const ZPART = [0, 16, 13, 15, 9, 14, 3]; // its links for the picker: hull, head
 const ZD = {
   farIT: 12,
   farD: 6,
-  more: 5,
+  more: 11,
   right: 1,
   retry: 8,
   gasTry: 4e6,

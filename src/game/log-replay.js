@@ -15,6 +15,14 @@ function cmd(g, c) {
   } else if (c[0] === 'P') {
     if (!applyPut(g, c[1])) return false;
   } else if (c[0] === 'C') {
+  } else if (c[0] === 'K') {
+    if (!applyCraft(g, c[1])) return false;
+  } else if (c[0] === 'B') {
+    if (!applyRead(g, c[1])) return false;
+  } else if (c[0] === 'D') {
+    if (!applyStudy(g)) return false;
+  } else if (c[0] === 'R') {
+    if (!applyTrap(g, c[1])) return false;
   } else if (c[0] === 'l') {
     if (!applyLive(g, c[1])) return false;
   } else if (c[0] === 'w') {
@@ -232,6 +240,29 @@ function preview(g, verb, qx, qz, part) {
 }
 
 G.game = {
+  YGEN,
+  MATN,
+  BOOKN,
+  BOOK,
+  BOOKV,
+  TRAP,
+  TRAPV,
+  RCP,
+  RCPV,
+  PLACE,
+  LIFEN,
+  placeName,
+  craftLacks,
+  craftSecs,
+  trapLacks,
+  trapSpot,
+  useInfo,
+  studyT,
+  benchNear,
+  hasBlade,
+  scavChance,
+  _trapSet: trapSet,
+  ZDIE,
   zAlert,
   zwFK,
   zwOff,

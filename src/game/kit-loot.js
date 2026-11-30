@@ -129,7 +129,13 @@ function itemName(it) {
         ? AMMON[it.a]
         : it.k === 'thr'
           ? THRN[it.t]
-          : LOOTN[it.k];
+          : it.k === 'mat'
+            ? MATN[it.m]
+            : it.k === 'book'
+              ? BOOKN[it.b]
+              : it.k === 'trap'
+                ? TRAP[it.t].n
+                : LOOTN[it.k];
 }
 // what Rook carries, as a list of the same things (the order is fixed, so a logged index means the same thing on replay)
 function carried(g) {
@@ -141,6 +147,9 @@ function carried(g) {
   for (const t of Object.keys(k.tools).sort()) if (k.tools[t] > 0) L.push({ k: 'tool', t, u: k.tools[t], n: 1 });
   for (const a of Object.keys(AMMON)) if (k.ammo[a] > 0) L.push({ k: 'ammo', a, n: k.ammo[a] });
   for (const t of THRV.concat(['gren'])) if (k.thr[t] > 0) L.push({ k: 'thr', t, n: k.thr[t] });
+  for (const m of Object.keys(MATN)) if (k.mats && k.mats[m] > 0) L.push({ k: 'mat', m, n: k.mats[m] });
+  for (const b of Object.keys(BOOKN)) if (k.books && k.books[b] > 0) L.push({ k: 'book', b, n: k.books[b] });
+  for (const t of Object.keys(TRAP)) if (k.traps && k.traps[t] > 0) L.push({ k: 'trap', t, n: k.traps[t] });
   return L;
 }
 function openBox(g) {
@@ -148,7 +157,7 @@ function openBox(g) {
     o = op(g);
   if (s.open == null || s.over || s.res || s.phase !== 'player' || !o || !alive(o)) return null;
   const c = s.ents[s.open];
-  if (!c || Math.hypot(px(g, c.b) - px(g, o.b), pz(g, c.b) - pz(g, o.b)) > 2.2) return null;
+  if (!c || (c.t === 'car' ? sideDist(g, o, c) > 1.4 : Math.hypot(px(g, c.b) - px(g, o.b), pz(g, c.b) - pz(g, o.b)) > 2.2)) return null;
   return c;
 }
 function applyTake(g, i) {
@@ -180,6 +189,11 @@ function applyTake(g, i) {
   } else if (it.k === 'thr') {
     k.thr[it.t] += it.n;
     L.splice(i, 1);
+  } else if (it.k === 'mat' || it.k === 'book' || it.k === 'trap') {
+    const B = it.k === 'mat' ? k.mats : it.k === 'book' ? k.books : k.traps,
+      id = it.k === 'mat' ? it.m : it.k === 'book' ? it.b : it.t;
+    B[id] = (B[id] | 0) + it.n;
+    L.splice(i, 1);
   } else {
     if ((o.load | 0) >= PACK.cap) return false;
     s.loot[it.k]++;
@@ -199,7 +213,7 @@ function applyPut(g, i) {
   const k = s.kit,
     L = boxItems(c);
   const add = (x) => {
-    const m = L.find((y) => y.k === x.k && y.k !== 'wpn' && y.k !== 'tool' && y.a === x.a && y.t === x.t);
+    const m = L.find((y) => y.k === x.k && y.k !== 'wpn' && y.k !== 'tool' && y.a === x.a && y.t === x.t && y.m === x.m && y.b === x.b);
     if (m) m.n += x.n;
     else L.push(x);
   };
@@ -216,6 +230,11 @@ function applyPut(g, i) {
   } else if (it.k === 'thr') {
     k.thr[it.t]--;
     add({ k: 'thr', t: it.t, n: 1 });
+  } else if (it.k === 'mat' || it.k === 'book' || it.k === 'trap') {
+    const B = it.k === 'mat' ? k.mats : it.k === 'book' ? k.books : k.traps,
+      id = it.k === 'mat' ? it.m : it.k === 'book' ? it.b : it.t;
+    delete B[id];
+    add(Object.assign({}, it));
   } else {
     s.loot[it.k]--;
     if (o.load > 0) o.load--;

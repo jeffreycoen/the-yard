@@ -28,6 +28,8 @@ function tick(g) {
   mechTick(g);
   if (s.yard) glassCheck(g);
   if (s.pry) pryStep(g);
+  if (s.busy) busyStep(g);
+  if (s.yard) trapStep(g);
   if (s.lift) liftStep(g);
   if (s.walk) walkStep(g);
   else if (s.live && r.slice) stickStep(g);

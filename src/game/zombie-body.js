@@ -190,14 +190,30 @@ function mechContacts(g, cw, mech) {
       continue;
     cand.push(j);
   }
+  /* (version 81) a link held at rest by rule (unaware, or dead and settled) neither moves nor is moved, so its meeting another link at rest, or a thing that is
+     fixed or asleep, changes nothing and is not worked out: such a link is tried only against the links and things that can move. This is what lets more of them stand in the yard. */
+  const RS = new Uint8Array(nL),
+    act = [],
+    candD = [];
+  for (let a = 0; a < nL; a++) {
+    const l = L[a];
+    if (l.frozen && l._zm && !l._zm.zwA) RS[a] = 1;
+    else act.push(a);
+  }
+  for (let ci = 0; ci < cand.length; ci++) if (!(I[cand[ci] * NI + IO.FL] & (FL.F_STATIC | FL.F_SLEEP))) candD.push(cand[ci]);
+  let ap = 0;
   for (let a = 0; a < nL; a++) {
     const la = L[a],
       si = la.si,
       k = si * 6;
     const moving = la.v.x * la.v.x + la.v.y * la.v.y + la.v.z * la.v.z > 0.0025;
-    for (let b = a + 1; b < nL; b++) {
+    const rest = RS[a] === 1,
+      CN = rest ? candD : cand;
+    while (ap < act.length && act[ap] <= a) ap++;
+    for (let bi = rest ? ap : a + 1, bn = rest ? act.length : nL; bi < bn; bi++) {
       // links not joined through a hinge chain may touch (foot against foot)
-      const lb = L[b],
+      const b = rest ? act[bi] : bi,
+        lb = L[b],
         kb = lb.si * 6;
       if (
         AB[k] > AB[kb + 3] ||
@@ -216,8 +232,8 @@ function mechContacts(g, cw, mech) {
       w.collide(lo, hi);
       emit(la, lb, null, lo, hi);
     }
-    for (let ci = 0; ci < cand.length; ci++) {
-      const j = cand[ci],
+    for (let ci = 0; ci < CN.length; ci++) {
+      const j = CN[ci],
         fl = I[j * NI + IO.FL];
       const kb = j * 6;
       if (
@@ -229,6 +245,7 @@ function mechContacts(g, cw, mech) {
         AB[kb + 2] > AB[k + 5]
       )
         continue;
+      if (rest && fl & (FL.F_STATIC | FL.F_SLEEP)) continue;
       if (fl & FL.F_SLEEP && moving) w.wakeIsland(j);
       const lo = si < j ? si : j,
         hi = si < j ? j : si;
