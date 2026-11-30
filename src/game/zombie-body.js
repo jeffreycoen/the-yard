@@ -220,17 +220,36 @@ function mechContacts(g, cw, mech) {
     const P = GB[p];
     for (let q = 0; q < nG; q++) {
       const Q = GB[q];
-      meet[p * nG + q] = p === q || !(P[0] > Q[3] || Q[0] > P[3] || P[1] > Q[4] || Q[1] > P[4] || P[2] > Q[5] || Q[2] > P[5]) ? 1 : 0;
+      meet[p * nG + q] =
+        p === q || !(P[0] > Q[3] || Q[0] > P[3] || P[1] > Q[4] || Q[1] > P[4] || P[2] > Q[5] || Q[2] > P[5]) ? 1 : 0;
     }
     const cg = (P[6] = []);
     for (let ci = 0; ci < cand.length; ci++) {
       const kb = cand[ci] * 6;
-      if (P[0] > AB[kb + 3] || AB[kb] > P[3] || P[1] > AB[kb + 4] || AB[kb + 1] > P[4] || P[2] > AB[kb + 5] || AB[kb + 2] > P[5]) continue;
+      if (
+        P[0] > AB[kb + 3] ||
+        AB[kb] > P[3] ||
+        P[1] > AB[kb + 4] ||
+        AB[kb + 1] > P[4] ||
+        P[2] > AB[kb + 5] ||
+        AB[kb + 2] > P[5]
+      )
+        continue;
       cg.push(cand[ci]);
     }
   }
   /* (version 84) a link held at rest by rule (unaware, or dead and settled; not one in the scripted walk) neither moves nor is moved, so its meeting another link at rest,
      or a thing that is fixed or asleep, changes nothing and is not worked out. With the boxes above this is what lets twelve stand in the yard for less work than six did. */
+  const gS = new Int32Array(nG).fill(-1),
+    gE = new Int32Array(nG),
+    gFz = new Uint8Array(nG).fill(1);
+  for (let a = 0; a < nL; a++) {
+    const q = grp[a];
+    if (gS[q] < 0) gS[q] = a;
+    else if (gE[q] !== a) throw new Error('mechContacts: the links of one body are not listed together');
+    gE[q] = a + 1;
+    if (!L[a].frozen) gFz[q] = 0;
+  } /* where each body's links start and end in the list, and whether all of it is held by rule */
   const RS = new Uint8Array(nL);
   for (let a = 0; a < nL; a++) if (L[a].frozen && L[a]._zm && !L[a]._zm.zwA) RS[a] = 1;
   for (let a = 0; a < nL; a++) {
@@ -238,28 +257,37 @@ function mechContacts(g, cw, mech) {
       si = la.si,
       k = si * 6;
     const moving = la.v.x * la.v.x + la.v.y * la.v.y + la.v.z * la.v.z > 0.0025;
-    for (let b = a + 1; b < nL; b++) {
-      // links not joined through a hinge chain may touch (foot against foot)
-      if (RS[a] && RS[b]) continue;
-      if (grp[a] === grp[b] ? la.frozen && L[b].frozen : !meet[grp[a] * nG + grp[b]]) continue; /* two parts of one body that is held by rule cannot push each other */
-      const lb = L[b],
-        kb = lb.si * 6;
-      if (
-        AB[k] > AB[kb + 3] ||
-        AB[kb] > AB[k + 3] ||
-        AB[k + 1] > AB[kb + 4] ||
-        AB[kb + 1] > AB[k + 4] ||
-        AB[k + 2] > AB[kb + 5] ||
-        AB[kb + 2] > AB[k + 5]
-      )
-        continue; /* boxes apart first: cheaper than the lookup below, and the same pairs pass both */
-      const key = la.id < lb.id ? la.id * 100000 + lb.id : lb.id * 100000 + la.id;
-      if (pairs.has(key)) continue;
-      const lo = si < lb.si ? si : lb.si,
-        hi = si < lb.si ? lb.si : si;
-      w.nc = 0;
-      w.collide(lo, hi);
-      emit(la, lb, null, lo, hi);
+    const ga = grp[a];
+    /* (version 84) the other links are gone through a body at a time, in the same order as before: a body whose box is apart from this link's body is passed over
+       whole, and so are the rest of this link's own body when all of it is held by rule. With twelve zombies the link-by-link pass was a quarter of all the work. */
+    for (let q = ga; q < nG; q++) {
+      if (q === ga ? la.frozen && gFz[q] : !meet[ga * nG + q]) continue;
+      const b0 = q === ga ? a + 1 : gS[q],
+        b1 = gE[q];
+      for (let b = b0; b < b1; b++) {
+        // links not joined through a hinge chain may touch (foot against foot)
+        if (RS[a] && RS[b]) continue;
+        if (q === ga && la.frozen && L[b].frozen)
+          continue; /* two parts of one body that is held by rule cannot push each other */
+        const lb = L[b],
+          kb = lb.si * 6;
+        if (
+          AB[k] > AB[kb + 3] ||
+          AB[kb] > AB[k + 3] ||
+          AB[k + 1] > AB[kb + 4] ||
+          AB[kb + 1] > AB[k + 4] ||
+          AB[k + 2] > AB[kb + 5] ||
+          AB[kb + 2] > AB[k + 5]
+        )
+          continue; /* boxes apart first: cheaper than the lookup below, and the same pairs pass both */
+        const key = la.id < lb.id ? la.id * 100000 + lb.id : lb.id * 100000 + la.id;
+        if (pairs.has(key)) continue;
+        const lo = si < lb.si ? si : lb.si,
+          hi = si < lb.si ? lb.si : si;
+        w.nc = 0;
+        w.collide(lo, hi);
+        emit(la, lb, null, lo, hi);
+      }
     }
     const cg = GB[grp[a]][6];
     for (let ci = 0; ci < cg.length; ci++) {
