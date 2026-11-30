@@ -57,6 +57,7 @@ const PLACE = {
       ['good', 'food', 3, 1, 1],
       ['mat', 'spirits', 3, 1, 1],
       ['ammo', 'a45', 3, 4, 10],
+      ['ammo', 'a300', 2, 3, 5], // (version 111) silenced rifle rounds
       ['mat', 'cord', 3, 1, 2],
       ['book', 'aid', 2],
       ['book', 'trap', 2],
@@ -183,6 +184,7 @@ const PLACE = {
     rows: [
       ['ammo', 'a45', 5, 3, 9],
       ['ammo', 'a556', 3, 6, 20],
+      ['ammo', 'a300', 2, 3, 5], // (version 111) silenced rifle rounds
       ['mat', 'cloth', 2, 1, 1],
     ],
   },
@@ -212,6 +214,7 @@ const PLACE = {
     rows: [
       ['mat', 'cord', 4, 1, 2],
       ['ammo', 'a22', 3, 4, 10],
+      ['ammo', 'a300', 4, 3, 8], // (version 111) rounds for the silenced rifle: a hunter's quiet rifle (my counts and weights, as all here)
       ['book', 'trap', 2],
       ['good', 'food', 2, 1, 1],
     ],
