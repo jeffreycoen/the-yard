@@ -33,7 +33,23 @@ const RIGC = {
   cut: { knife: 1.5, hatchet: 0.6, noise: 3 }, // seconds to cut a loaded rope through at Hand weapons 50
   // what a part bears before it is crushed, newtons: my numbers, from memory of published tests on people (skull and chest about 3 to 5 kN, pelvis about 8 kN, the long
   // bones a few kN across the shaft); give: how far the load sinks into a part that gives way, as a share of its thickness (my guess)
-  crush: { N: { head: 5000, chest: 3300, pelvis: 8000, thigh: 4500, shank: 3500, foot: 2500, uarm: 2500, farm: 1500, hand: 1000 }, give: 0.4, down: 0.7, steps: 4, rest: 60 },
+  crush: {
+    N: {
+      head: 5000,
+      chest: 3300,
+      pelvis: 8000,
+      thigh: 4500,
+      shank: 3500,
+      foot: 2500,
+      uarm: 2500,
+      farm: 1500,
+      hand: 1000,
+    },
+    give: 0.4,
+    down: 0.7,
+    steps: 4,
+    rest: 60,
+  },
   near: 0.03,
   aim: 0.6,
   quiet: 3.5,

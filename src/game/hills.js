@@ -112,7 +112,7 @@ function hillSpot(M, occ, L, R) {
   if (G._noRigs || G._noHill) return null;
   const rk = new RNG((M.seed ^ 0x4b11) >>> 0),
     S0 = M.start;
-  if (L.bw) occ = occ.concat([[L.bw[0] - 1.5, L.bw[1] - 0.4, L.bw[0] + 1.5, L.bw[1] + 2.2]]); // the brick wall, and the ground it falls on where two of the dead stand
+  occ = occ.concat((L.walls || []).map((q) => q.keep)); // the brick wall and the ruin, with the ground each keeps clear, where some of the dead stand
   let h = null;
   for (const sz of HILLC.sizes)
     for (let k = 0; k < 500 && !h; k++) {
@@ -147,10 +147,11 @@ function hillSpot(M, occ, L, R) {
       ];
     };
   let n = 0;
-  const fixed = L.bw ? 2 : 0; // the two behind the brick wall keep their places
+  const fixed = (L.bw ? 2 : 0) + (L.ruin ? RUIN.dead.length : 0); // those behind the brick wall and inside the ruin keep their places
   for (let i = fixed; i < L.z.length; i++) {
     const p = uv(L.z[i]);
-    if (p[0] > -h.top - h.back - 0.8 && p[0] < h.run + 0.6 && Math.abs(p[1]) < h.half + h.side + 0.8 && n < 3) L.z[i] = spot(n++);
+    if (p[0] > -h.top - h.back - 0.8 && p[0] < h.run + 0.6 && Math.abs(p[1]) < h.half + h.side + 0.8 && n < 3)
+      L.z[i] = spot(n++);
     else if (p[0] >= h.run + 0.6 && p[0] < h.run + HILLC.out && Math.abs(p[1]) < 1) n++;
   }
   for (let i = L.z.length - 1; i >= fixed && n < HILLC.foot; i--) {
@@ -207,7 +208,13 @@ function hillPlace(g, ent) {
     ],
     own = (b) => ((w.I[b * NI + IO.OW] = e.id), b),
     len = Math.min(4, 2 * h.half - 0.8),
-    Lg = { n: C0.log.n, r: C0.log.r, len, balls: 2 * Math.round((len - 2 * C0.log.r) / (2 * C0.log.ball)) + 1, kg: Math.round(C0.log.kgm * len) };
+    Lg = {
+      n: C0.log.n,
+      r: C0.log.r,
+      len,
+      balls: 2 * Math.round((len - 2 * C0.log.r) / (2 * C0.log.ball)) + 1,
+      kg: Math.round(C0.log.kgm * len),
+    };
   e.kg = Lg.n * Lg.kg;
   e.logKg = Lg.kg;
   e.bods = [];
@@ -237,12 +244,16 @@ function hillPlace(g, ent) {
   {
     const p = at(C0.stake.at, 0.2, 0),
       tie = at(C0.stake.at, 0.08, 0),
-      st = own(w.addBox(p[0], p[1], p[2], 0.05, C0.stake.h, 0.05, 0, { kind: K.CRATE, friction: 0.6, q: yawQ(h.ux, h.uz) }));
+      st = own(
+        w.addBox(p[0], p[1], p[2], 0.05, C0.stake.h, 0.05, 0, { kind: K.CRATE, friction: 0.6, q: yawQ(h.ux, h.uz) }),
+      );
     e.posts.push(st);
     e.P = tie;
     e.C = [p[0], p[1] + C0.stake.h + 0.05, p[2]];
     e.j = w.joint(st, e.load, tie[0], tie[1], tie[2], RIGC.rope.hold, undefined, false);
-    e.b = own(w.addBox(e.C[0], e.C[1], e.C[2], 0.04, 0.1, 0.04, 0, { kind: K.CRATE, friction: 0.6, q: yawQ(h.ux, h.uz) }));
+    e.b = own(
+      w.addBox(e.C[0], e.C[1], e.C[2], 0.04, 0.1, 0.04, 0, { kind: K.CRATE, friction: 0.6, q: yawQ(h.ux, h.uz) }),
+    );
     w.I[e.b * NI + IO.FL] |= FL.F_GHOST;
   }
   e.tens = Math.round(Lg.n * Lg.kg * 9.81 * sn); // the logs' weight down the slope

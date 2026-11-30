@@ -57,7 +57,24 @@
       qz /= n;
       qw /= n;
     }
-    RR.push((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, qx, qy, qz, qw, r, l / 2, r, 3, col[0] * tint * tr, col[1] * tint * tg, col[2] * tint * tb, mat, 1);
+    RR.push(
+      (x0 + x1) / 2,
+      (y0 + y1) / 2,
+      (z0 + z1) / 2,
+      qx,
+      qy,
+      qz,
+      qw,
+      r,
+      l / 2,
+      r,
+      3,
+      col[0] * tint * tr,
+      col[1] * tint * tg,
+      col[2] * tint * tb,
+      mat,
+      1,
+    );
   }
   // a part in the body's local frame; ax = extra rotation about local x
   function part(lx, ly, lz, sx, sy, sz, shape, col, mat, ax) {
@@ -689,7 +706,12 @@
     GUNPR = null; // (version 84) the held body's own sizes (game.js gunProf): where its middle and its grips are
   function setGun(id, prof, wid) {
     GUNPR = prof || Gm.GUNB;
-    GUNID = wid === 'p45' ? 'p45' : id === 'p45' ? 'r22' : id; /* the pistol is drawn when the body in his hands is the pistol's */
+    GUNID =
+      wid === 'p45'
+        ? 'p45'
+        : id === 'p45'
+          ? 'r22'
+          : id; /* the pistol is drawn when the body in his hands is the pistol's */
   }
   function pistol45() {
     // the .45: a dark steel slide and frame, the grip under his front hand, the muzzle at z 0.36 where its rounds leave (game.js MUZ)
@@ -1727,7 +1749,17 @@
           if (xa < 0) xa = 0;
           if (xb > len) xb = len;
           const v = (((b * 31 + c * 37 + i) * 2654435761) >>> 0) / 4294967296;
-          part(-hx + (xa + xb) / 2, y, 0, (xb - xa) / 2, e.bhy, hz, SOFT, [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04], MAT.GEAR);
+          part(
+            -hx + (xa + xb) / 2,
+            y,
+            0,
+            (xb - xa) / 2,
+            e.bhy,
+            hz,
+            SOFT,
+            [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04],
+            MAT.GEAR,
+          );
         }
       }
       return;
@@ -1747,7 +1779,17 @@
         part(0, 0, 0, hx, hy, hz, 2, WOOD, MAT.GEAR);
         part(0, hy + 0.001, 0, 0.004, 0.002, hz, 2, [0.25, 0.18, 0.1], MAT.GEAR); // the join between the two planks
         for (let i = 0; i < 16; i++)
-          part(hx * (-0.86 + ((i >> 1) * 1.72) / 7), hy + 0.04, hz * (i & 1 ? 0.5 : -0.5) + ((i >> 1) & 1 ? 0.02 : -0.02), 0.006, 0.04, 0.006, 2, STEEL, MAT.METAL);
+          part(
+            hx * (-0.86 + ((i >> 1) * 1.72) / 7),
+            hy + 0.04,
+            hz * (i & 1 ? 0.5 : -0.5) + ((i >> 1) & 1 ? 0.02 : -0.02),
+            0.006,
+            0.04,
+            0.006,
+            2,
+            STEEL,
+            MAT.METAL,
+          );
         part(hx + 0.03, hy + 0.01, 0, 0.03, 0.006, 0.05, 2, RAG, MAT.GEAR);
       } else if (e.k === 'jaw') {
         const DARK = [0.3, 0.31, 0.33];
@@ -1756,12 +1798,14 @@
         if (e.sprung) {
           // shut: the two jaws stand together over the pan
           part(0, hy * 1.6, 0, hx * 0.8, hy * 1.8, 0.012, 2, STEEL, MAT.METAL);
-          for (let i = 0; i < 7; i++) part(hx * (-0.66 + i * 0.22), hy * 3.6, 0, 0.012, 0.016, 0.016, 2, STEEL, MAT.METAL);
+          for (let i = 0; i < 7; i++)
+            part(hx * (-0.66 + i * 0.22), hy * 3.6, 0, 0.012, 0.016, 0.016, 2, STEEL, MAT.METAL);
         } else {
           // open: a jaw lying out to each side, teeth up, the pan between
           for (const sg of [-1, 1]) {
             part(0, 0, sg * hz * 0.85, hx * 0.8, 0.012, 0.014, 2, STEEL, MAT.METAL);
-            for (let i = 0; i < 7; i++) part(hx * (-0.66 + i * 0.22), 0.03, sg * hz * 0.85, 0.01, 0.02, 0.01, 2, STEEL, MAT.METAL);
+            for (let i = 0; i < 7; i++)
+              part(hx * (-0.66 + i * 0.22), 0.03, sg * hz * 0.85, 0.01, 0.02, 0.01, 2, STEEL, MAT.METAL);
           }
           part(0, 0, 0, hx * 0.4, 0.008, hz * 0.4, 2, [0.55, 0.42, 0.2], MAT.METAL);
         }
@@ -1805,11 +1849,31 @@
             dz = Fw[z + O.PZ] - Fw[a + O.PZ],
             l = Math.hypot(dx, dy, dz) || 1,
             k = hx / l;
-          segW(Fw[a + O.PX] - dx * k, Fw[a + O.PY] - dy * k, Fw[a + O.PZ] - dz * k, Fw[z + O.PX] + dx * k, Fw[z + O.PY] + dy * k, Fw[z + O.PZ] + dz * k, hx, BARK, MAT.GEAR);
+          segW(
+            Fw[a + O.PX] - dx * k,
+            Fw[a + O.PY] - dy * k,
+            Fw[a + O.PZ] - dz * k,
+            Fw[z + O.PX] + dx * k,
+            Fw[z + O.PY] + dy * k,
+            Fw[z + O.PZ] + dz * k,
+            hx,
+            BARK,
+            MAT.GEAR,
+          );
           for (const sg of [-1, 1]) {
             const o2 = sg < 0 ? a : z,
               q = sg * (k + 0.004);
-            segW(Fw[o2 + O.PX] + dx * (q - sg * 0.002), Fw[o2 + O.PY] + dy * (q - sg * 0.002), Fw[o2 + O.PZ] + dz * (q - sg * 0.002), Fw[o2 + O.PX] + dx * q, Fw[o2 + O.PY] + dy * q, Fw[o2 + O.PZ] + dz * q, hx * 0.92, CUTW, MAT.GEAR); // the sawn end
+            segW(
+              Fw[o2 + O.PX] + dx * (q - sg * 0.002),
+              Fw[o2 + O.PY] + dy * (q - sg * 0.002),
+              Fw[o2 + O.PZ] + dz * (q - sg * 0.002),
+              Fw[o2 + O.PX] + dx * q,
+              Fw[o2 + O.PY] + dy * q,
+              Fw[o2 + O.PZ] + dz * q,
+              hx * 0.92,
+              CUTW,
+              MAT.GEAR,
+            ); // the sawn end
           }
         }
         if (b === e.load && held) {
@@ -1830,8 +1894,10 @@
         if (e.lk === 'bricks') {
           part(0, -hy + 0.07, 0, hx, 0.07, hz, 0, [0.5, 0.36, 0.2], MAT.GEAR); // the pallet
           part(0, 0.07, 0, hx * 0.94, hy - 0.07, hz * 0.94, 0, [0.56, 0.24, 0.16], MAT.GEAR);
-          for (const k of [-0.5, 0, 0.5]) part(0, 0.07 + (hy - 0.07) * k, 0, hx * 0.95, 0.012, hz * 0.95, 0, [0.36, 0.15, 0.1], MAT.GEAR); // courses
-          for (const k of [-0.55, 0.55]) part(hx * k, 0.02, 0, 0.025, hy + 0.012, hz + 0.012, 0, [0.1, 0.1, 0.11], MAT.METAL); // straps
+          for (const k of [-0.5, 0, 0.5])
+            part(0, 0.07 + (hy - 0.07) * k, 0, hx * 0.95, 0.012, hz * 0.95, 0, [0.36, 0.15, 0.1], MAT.GEAR); // courses
+          for (const k of [-0.55, 0.55])
+            part(hx * k, 0.02, 0, 0.025, hy + 0.012, hz + 0.012, 0, [0.1, 0.1, 0.11], MAT.METAL); // straps
         } else if (e.lk === 'engine') {
           const IRON = [0.2, 0.21, 0.23],
             OIL = [0.1, 0.1, 0.11],
@@ -1842,7 +1908,8 @@
           part(0, -hy * 0.9, 0, hx * 0.74, hy * 0.1, hz * 0.6, 2, OIL, MAT.METAL); // the sump
           part(-hx * 0.9, -hy * 0.1, 0, hx * 0.1, hy * 0.85, hz, 3, IRON, MAT.METAL, Math.PI / 2); // the flywheel housing
           part(hx * 0.9, -hy * 0.3, 0, hx * 0.06, hy * 0.5, hz * 0.6, 3, OIL, MAT.METAL, Math.PI / 2); // the front pulley
-          for (let i = 0; i < 6; i++) part(hx * (-0.62 + i * 0.25), hy * 0.45, hz * 0.78, 0.04, 0.05, hz * 0.2, 3, IRON, MAT.METAL); // the exhaust ports
+          for (let i = 0; i < 6; i++)
+            part(hx * (-0.62 + i * 0.25), hy * 0.45, hz * 0.78, 0.04, 0.05, hz * 0.2, 3, IRON, MAT.METAL); // the exhaust ports
           part(0, hy * 0.2, -hz * 0.85, hx * 0.6, hy * 0.12, hz * 0.14, 3, OIL, MAT.METAL); // the inlet
         } else if (e.lk === 'drum') {
           part(0, 0, 0, hx, hy, hz, 3, [0.2, 0.32, 0.42], MAT.METAL);
@@ -2766,7 +2833,8 @@
         addLight(P.x, 0.9 + r * 0.5, P.z, 5 + r * 5, 1.3, 0.62 + 0.1 * Math.sin(t / 60 + P.x), 0.2, 3);
       } /* (version 81) a fuel fire lights the yard round it, flickering */
     for (const e of g.s.ents)
-      if (e.lit && e.b != null) addLight(g.w.F[e.b * S], 1.0, g.w.F[e.b * S + 2], 5, 1.3, 0.62 + 0.1 * Math.sin(t / 50 + e.id), 0.2, 3); // a body alight
+      if (e.lit && e.b != null)
+        addLight(g.w.F[e.b * S], 1.0, g.w.F[e.b * S + 2], 5, 1.3, 0.62 + 0.1 * Math.sin(t / 50 + e.id), 0.2, 3); // a body alight
     const w = g.w,
       F = w.F,
       I = w.I;

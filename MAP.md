@@ -23,7 +23,7 @@ The two largest, `game.js` and `app.js`, are kept as folders of smaller files by
 
 ### Finding your way in `game/` and `app/`
 
-Each part's first line names its job, and the file names follow it: for example `game/zombie-crawl.js`, `game/rounds-in-flesh.js`, `game/wounds.js`, `game/weapons-aim.js`, `app/sticks-reticle.js`, `app/focus.js`, `app/hud.js`. Within a part, big sections open with a comment whose first words are in capitals (`THE ARMY CRAWL`, `WOUNDS ADD UP`, `THE CARRIED RETICLE`), so searching the folder for a heading finds it. The mortared brick wall, its shove, and what falling masonry does to a zombie are in `game/masonry.js` (the mortar joint itself is in `core.js`, MORTAR JOINTS). The loads left hanging in the yard, their ropes and what they do to the dead are in `game/rigs.js`. What places hold, recipes, reading, and traps are in `game/craft.js`; their screens and the USE card in `app/craft-ui.js`. Rounds through the zombie are `zRound`, blows are `zBlow`, and wound effects are `zMechMul` and `zAfter`.
+Each part's first line names its job, and the file names follow it: for example `game/zombie-crawl.js`, `game/rounds-in-flesh.js`, `game/wounds.js`, `game/weapons-aim.js`, `app/sticks-reticle.js`, `app/focus.js`, `app/hud.js`. Within a part, big sections open with a comment whose first words are in capitals (`THE ARMY CRAWL`, `WOUNDS ADD UP`, `THE CARRIED RETICLE`), so searching the folder for a heading finds it. The mortared brick wall, its shove, and what falling masonry does to a zombie are in `game/masonry.js` (the mortar joint itself is in `core.js`, MORTAR JOINTS). The loads left hanging in the yard, their ropes and what they do to the dead are in `game/rigs.js`. The hill, the log pile on it and Rook's footing on a slope are in `game/hills.js` (the ground's height itself is `hillAt` in `walker.js`). What places hold, recipes, reading, and traps are in `game/craft.js`; their screens and the USE card in `app/craft-ui.js`. Rounds through the zombie are `zRound`, blows are `zBlow`, and wound effects are `zMechMul` and `zAfter`.
 
 ## Tools (`tools/`)
 
@@ -36,6 +36,7 @@ Run these from the repository root.
 - `mkref.cjs [seed]`: records a new reference run into `src/ref.js`.
 - `wall-test.cjs <seed> [stand|shove|grenade|cost]` (`WALL=1..3` for the ruin's walls, `SIDE=-1` to push from the other face): the brick wall: does it stand when woken, what a shove or a grenade does to it and to the dead behind it, and what it costs a step. `wallshot.cjs <outdir> phone|desktop <seed>`: pictures of it in the page.
 - `rig-test.cjs <seed> [secs]`: lets each rig in the yard go and prints what the load did (energy handed over, wounds, who died, time per step).
+- `log-test.cjs <seed> [secs] [hold]`: the log pile on the hill: does it lie still while held, how fast the logs go when let go, and what they do to the dead at the foot.
 - `rope-shot.cjs <seed> [range] [shots] [slot]`: he shoots a rig's rope where it is made fast; prints what each round cut.
 - `trap-test.cjs <seed> <wire|cordwire|spikes|jaw|none> [range] [dist]`: a zombie walks at him through a trap (`TIED=1`: a wire tied off at both ends).
 - `zbench.cjs`: the zombie movement bench.

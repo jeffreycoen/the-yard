@@ -32,7 +32,14 @@ const step = (n) => {
       console.log(
         '  t',
         (i / 60).toFixed(2),
-        e.logs.map((r) => uv(F[r[0] * S], F[r[0] * S + 2])[0].toFixed(2) + '/' + Math.hypot(F[r[0] * S + 7], F[r[0] * S + 8], F[r[0] * S + 9]).toFixed(1)).join('  '),
+        e.logs
+          .map(
+            (r) =>
+              uv(F[r[0] * S], F[r[0] * S + 2])[0].toFixed(2) +
+              '/' +
+              Math.hypot(F[r[0] * S + 7], F[r[0] * S + 8], F[r[0] * S + 9]).toFixed(1),
+          )
+          .join('  '),
       );
   }
   return [t / n, worst];
