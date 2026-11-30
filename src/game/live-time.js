@@ -97,7 +97,12 @@ function applyWait(g, n, sx, sz, ax, az, fv, fq0, fq1, fp, fy, fr, hx, hz) {
   };
   liveGo(g, 1, s.res.slice);
   const o = op(g);
-  if (o && sx != null && o.hidden < 0 && o.st !== ST.DOWN) {
+  const shut = s.hide && !s.hide.worn; // (version 106) shut in a place to hide: he stays as he is, and does not attack from in there (hide.js)
+  if (shut || s.hide) {
+    fv = 0;
+    s.pf = null;
+  }
+  if (o && sx != null && o.hidden < 0 && o.st !== ST.DOWN && !shut) {
     const l = Math.hypot(sx, sz);
     s.stick = l > 0.5 ? [sx / Math.max(100, l), sz / Math.max(100, l)] : null;
     if (s.stick && !o.stk) {
@@ -106,7 +111,7 @@ function applyWait(g, n, sx, sz, ax, az, fv, fq0, fq1, fp, fy, fr, hx, hz) {
       g.w.F[o.b * S + O.FR] = 0;
     }
   } else s.stick = null;
-  s.aimd = ax || az ? [ax, az] : null;
+  s.aimd = (ax || az) && !shut ? [ax, az] : null;
   s.aimTb = null;
   s.aimFy = s.aimd && fy != null ? fy / 1e5 : null;
   s.aimX = fr ? fr / 100 : null; // fy, fr: the line up or down to the spot aimed at (hundred-thousandths of a radian) and its range (cm), from the muzzle

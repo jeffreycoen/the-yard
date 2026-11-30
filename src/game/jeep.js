@@ -408,7 +408,7 @@ function applyJeepSeat(g) {
   const s = g.s,
     e = jeepOf(g),
     o = op(g);
-  if (!s.yard || !e || !o || !alive(o) || s.over || s.busy || s.phase !== 'player' || o.st === ST.DOWN) return false;
+  if (!s.yard || !e || !o || !alive(o) || s.over || s.busy || s.hide || s.phase !== 'player' || o.st === ST.DOWN) return false;
   if (s.drive) {
     if (Math.abs(jeepSpeed(g, e)) > JEEP.outV) return false;
     jeepLeave(g, e, 0);

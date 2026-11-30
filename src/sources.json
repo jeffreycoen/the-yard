@@ -39,6 +39,7 @@
       "rigs.js",
       "hills.js",
       "jeep.js",
+      "hide.js",
       "verbs-close-moves.js",
       "barks-overwatch.js",
       "stance.js",

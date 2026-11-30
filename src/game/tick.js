@@ -50,6 +50,7 @@ function tick(g) {
   if (s.walk) walkStep(g);
   else if (s.live && r.slice) stickStep(g);
   if (s.yard) jeepStep(g); /* (version 103) the driver, the engine and the fuel (jeep.js) */
+  if (s.hide) hideStep(g); /* (version 106) in a place to hide, or under the box (hide.js) */
   if (s.yard) gunStep(g);
   if (s.burst && (s.steps | 0) >= s.burst.at) {
     const B = s.burst,

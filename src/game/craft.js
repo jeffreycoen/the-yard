@@ -719,7 +719,9 @@ function busyStep(g) {
   else if (j.k === 'pick') pickDone(g, j.c);
   else if (j.k === 'cut')
     rigCutDone(g, j.c); // a rig's rope (rigs.js)
-  else if (j.k === 'fill') jeepFillDone(g, j); // petrol into the jeep (jeep.js)
+  else if (j.k === 'fill')
+    jeepFillDone(g, j); // petrol into the jeep (jeep.js)
+  else if (j.k === 'hide') hideIn(g, j); // into a place to hide, or under the box (hide.js)
 }
 
 // =============================== TRAPS =================================
@@ -1365,6 +1367,8 @@ function usables(g) {
       }); // done: searched right through and emptied
     } else if (e.t === 'trap' && (e.st === ST.OK || (e.sprung && e.st === ST.DOWN)))
       out.push({ id: e.id, name: TRAP[e.k].n + (e.sprung ? ', shut' : ''), bodies: e.parts || [e.b] });
+    else if (e.t === 'hide' && !e.folded && !(s.hide && s.hide.worn && s.hide.id === e.id))
+      out.push({ id: e.id, name: HIDEK[e.k].n, bodies: e.parts }); // (version 106) a place to hide (hide.js)
     else if (e.t === 'rig' && e.st === ST.OK) out.push({ id: e.id, name: RIGC[e.k].n, bodies: [e.b] }); // where a rig's rope is made fast (rigs.js)
   }
   for (const W of s.walls || []) {
@@ -1452,6 +1456,7 @@ function useInfo(g) {
   if (!s.yard || !o || !alive(o)) return null;
   if (s.busy) return { busy: 1, name: s.busy.txt, left: Math.ceil(s.busy.n / 60), frac: 1 - s.busy.n / s.busy.n0 };
   if (s.drive) return jeepUse(g); // (version 103) in the jeep: getting out is all USE does
+  if (s.hide) return hideUse(g); // (version 106) hidden: getting out, or the box off, is all USE does
   const prone = o.stance === STANCE.PRONE;
   const rg = rigNear(g);
   if (rg) return rigUse(g, rg); // a rope to cut (rigs.js)
@@ -1508,6 +1513,8 @@ function useInfo(g) {
     };
   const jp = jeepUse(g);
   if (jp) return jp; // (version 103) beside the jeep: get in, or pour petrol in
+  const hu = hideUse(g);
+  if (hu) return hu; // (version 106) before a door to hide behind, or by a carton (hide.js)
   const c = cacheNear(g),
     tr = c ? null : trapNear(g);
   if (tr)
@@ -1544,5 +1551,5 @@ function useInfo(g) {
       study: !!studyT(g),
     };
   }
-  return healInfo(g); // nothing in reach: USE treats him instead
+  return boxUse(g) || healInfo(g); // nothing in reach: the box he carries goes on (version 106); with no box, USE treats him instead
 }

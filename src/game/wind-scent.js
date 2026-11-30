@@ -55,7 +55,10 @@ function scentStep(g) {
     p[3] += Math.sqrt(wd[0] * wd[0] + wd[1] * wd[1]) * DT;
     if (p[2] > SCENT.life * 60) P.splice(i, 1);
   }
-  if (o && alive(o) && (s.steps | 0) % SCENT.every === 0) P.push([px(g, o.b), pz(g, o.b), 0, 0]);
+  if (o && alive(o) && (s.steps | 0) % SCENT.every === 0) {
+    const k = s.hide ? HIDEK[s.hide.k].seal : 1; // (version 106) shut in a place to hide, a share of his smell gets out (hide.js)
+    P.push(k < 1 ? [px(g, o.b), pz(g, o.b), 0, 0, k] : [px(g, o.b), pz(g, o.b), 0, 0]);
+  }
 }
 function scentAt(g, x, z) {
   const P = g.s.scent;
@@ -73,7 +76,7 @@ function scentAt(g, x, z) {
       v *= v;
       v *= v;
       v *= v;
-      c += v / (2 * Math.PI * s2);
+      c += ((p[4] == null ? 1 : p[4]) * v) / (2 * Math.PI * s2);
     }
   }
   return c;
@@ -114,7 +117,18 @@ function zSense(g, e, o) {
     d < V.near ||
     !V.cone ||
     (Math.sin(V.yaw) * (ox - V.x) + Math.cos(V.yaw) * (oz - V.z)) / (d || 1) > Math.cos(V.half);
-  if (d < R && inCone && (o.hidden < 0 || s.ents[o.hidden].t === 'box') && los(g, e, o)) {
+  if (s.hide && e.sawIn === s.hide.id) {
+    // (version 106) it watched him go in: it knows where he is and goes to it, and stays at it until he comes out (hide.js)
+    const H = s.ents[s.hide.id];
+    e.know = s.hide.worn ? [ox, oz] : [px(g, H.b), pz(g, H.b)];
+    e.knowBy = 'sight';
+    e.smelt = 0;
+    return e.know;
+  }
+  if (
+    (d < R && inCone && (o.hidden < 0 || s.ents[o.hidden].t === 'box') && los(g, e, o)) ||
+    zSeesBox(g, e, o) /* (version 106) the box he wears, seen moving (hide.js) */
+  ) {
     e.know = [ox, oz];
     e.knowBy = 'sight';
     e.smelt = 0;

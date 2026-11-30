@@ -1747,7 +1747,17 @@
            pixels long, and drawing each one cost more than the whole rest of the picture once the station's buildings stood in view (my number) */
         for (let c = 0; c < e.courses; c++) {
           const v = (((b * 31 + c * 37) * 2654435761) >>> 0) / 4294967296;
-          part(0, -hy + e.J + e.bhy + c * e.uy, 0, hx, e.bhy, hz, SOFT, [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04], MAT.GEAR);
+          part(
+            0,
+            -hy + e.J + e.bhy + c * e.uy,
+            0,
+            hx,
+            e.bhy,
+            hz,
+            SOFT,
+            [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04],
+            MAT.GEAR,
+          );
         }
         return;
       }
@@ -2029,7 +2039,8 @@
     if (kind === K.CRATE && e && e.t === 'canopy') {
       if (b === e.roof) {
         // the canopy's roof: only its white fascia round the edge and two cross beams are drawn, so the forecourt under it can be seen (the body is the whole roof)
-        for (const k of [-0.33, 0.33]) part(0, hy * 0.5, k * 2 * hz, hx, hy * 0.4, 0.06, 0, [0.55, 0.56, 0.58], MAT.METAL);
+        for (const k of [-0.33, 0.33])
+          part(0, hy * 0.5, k * 2 * hz, hx, hy * 0.4, 0.06, 0, [0.55, 0.56, 0.58], MAT.METAL);
         for (const sx of [-1, 1]) {
           part(sx * hx, 0, 0, 0.04, hy, hz, 0, [0.85, 0.85, 0.82], MAT.PAINT);
           part(0, 0, sx * hz, hx, hy, 0.04, 0, [0.85, 0.85, 0.82], MAT.PAINT);
@@ -2249,6 +2260,38 @@
     }
     if (kind === K.CHARGE) addLight(bx, by + 0.3, bz, 3, 1, 0.4, 0.1, 3);
     if (e && (e.t === 'car' || e.t === 'cartop' || e.t === 'cont')) vehDress(e, hx, hy, hz);
+    if (e && e.t === 'hide' && e.parts) hideDress(e, b, hx, hy, hz);
+  }
+  // (version 106) what makes a place to hide read as what it is: drawn only, the bodies are its panels (hide.js)
+  function hideDress(e, b, hx, hy, hz) {
+    const P = e.parts,
+      door = P[P.length - 1],
+      lid = e.k === 'carton' ? P[0] : P[1],
+      dk = [e.col[0] * 0.5, e.col[1] * 0.5, e.col[2] * 0.5];
+    if (b === door && e.k !== 'carton') {
+      // the door's (or the front's) handle, and a seam round it
+      const steel = [0.62, 0.64, 0.66];
+      if (e.k === 'wardrobe' || e.k === 'cabinet') {
+        part(hx * 0.62, 0.05, hz + 0.012, 0.012, 0.09, 0.012, 0, steel, MAT.METAL);
+        part(0, 0, hz + 0.003, 0.006, hy * 0.97, 0.003, 0, dk, MAT.METAL);
+      } else if (e.k === 'crate') {
+        for (const sy of [-0.6, 0, 0.6]) part(0, hy * sy, hz + 0.008, hx * 0.98, 0.045, 0.008, 0, dk, MAT.GEAR);
+        part(0, 0, hz + 0.01, 0.045, hy * 0.95, 0.008, 0, dk, MAT.GEAR);
+      } else {
+        part(0, hy * 0.55, hz + 0.02, hx * 0.5, 0.02, 0.02, 0, steel, MAT.METAL);
+        part(0, -hy * 0.82, hz + 0.004, hx * 0.98, hy * 0.12, 0.004, 0, dk, MAT.METAL);
+      }
+    } else if (b === lid) {
+      if (e.k === 'carton') {
+        part(0, hy + 0.002, 0, 0.03, 0.002, hz * 0.98, 0, [0.78, 0.7, 0.52], MAT.GEAR); // the tape down the middle of the top
+        part(0, hy + 0.002, 0, hx * 0.98, 0.0015, 0.004, 0, dk, MAT.GEAR); // where the flaps meet
+      } else if (e.k === 'dumpster' || e.k === 'bin') {
+        part(0, hy + 0.01, 0, hx * 1.03, 0.012, hz * 1.03, 0, dk, MAT.METAL); // its lid, a little over the walls
+        part(0, hy + 0.025, hz * 0.85, hx * 0.4, 0.012, 0.03, 0, [0.62, 0.64, 0.66], MAT.METAL);
+      } else if (e.k === 'crate') {
+        for (const sx of [-0.66, 0, 0.66]) part(hx * sx, hy + 0.006, 0, 0.05, 0.006, hz, 0, dk, MAT.GEAR);
+      }
+    }
   }
   // what makes a box read as a container, a car or a van: drawn only, the body is the box (version 65)
   function vehDress(e, hx, hy, hz) {
@@ -2489,11 +2532,22 @@
         PAINTW = [0.78, 0.76, 0.66];
       box(rd.x, 0.006, 0, rd.hw, 0.012, HHm, ASPH, MAT.FLOOR);
       for (const sg of [-1, 1]) box(rd.x + sg * (rd.hw - 0.25), 0.018, 0, 0.06, 0.004, HHm, PAINTW, MAT.FLOOR, 0.8);
-      for (let z = -HHm + 1.5; z < HHm; z += 9) box(rd.x, 0.018, z, 0.07, 0.004, 1.5, [0.85, 0.7, 0.25], MAT.FLOOR, 0.85);
+      for (let z = -HHm + 1.5; z < HHm; z += 9)
+        box(rd.x, 0.018, z, 0.07, 0.004, 1.5, [0.85, 0.7, 0.25], MAT.FLOOR, 0.85);
       const T = M.lay.sta;
       if (T) {
         const fc = M.lay.res[1];
-        if (fc) box((fc[0] + fc[2]) / 2, 0.006, (fc[1] + fc[3]) / 2, (fc[2] - fc[0]) / 2, 0.012, (fc[3] - fc[1]) / 2, [0.42, 0.42, 0.42], MAT.FLOOR);
+        if (fc)
+          box(
+            (fc[0] + fc[2]) / 2,
+            0.006,
+            (fc[1] + fc[3]) / 2,
+            (fc[2] - fc[0]) / 2,
+            0.012,
+            (fc[3] - fc[1]) / 2,
+            [0.42, 0.42, 0.42],
+            MAT.FLOOR,
+          );
         for (const q of T.islands) {
           box(q[0], 0.06, q[1], q[2] + 0.08, 0.06, q[3] + 0.08, [0.6, 0.58, 0.5], MAT.WALL);
           box(q[0], 0.121, q[1], q[2] + 0.081, 0.003, 0.12, [0.85, 0.7, 0.2], MAT.FLOOR);

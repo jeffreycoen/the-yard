@@ -284,6 +284,7 @@ function stickStep(g) {
     F = w.F,
     o = op(g);
   if (!o) return;
+  if (s.hide && !s.hide.worn) return; /* (version 106) shut in a place to hide: he does not turn or move in there (hide.js) */
   if (s.aimd && o.hidden < 0 && !(s.yard && gunOk(g, o))) {
     const l = Math.hypot(s.aimd[0], s.aimd[1]) || 1;
     turnBody(w, o.b, s.aimd[0] / l, s.aimd[1] / l, STICK.turnAim);

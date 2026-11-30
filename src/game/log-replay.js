@@ -44,6 +44,10 @@ function cmd(g, c) {
     if (!applyJeepSeat(g)) return false;
   } else if (c[0] === 'G') {
     if (!applyJeepFill(g)) return false;
+  } else if (c[0] === 'Y') {
+    if (!applyHide(g)) return false;
+  } else if (c[0] === 'Z') {
+    if (!applyBox(g)) return false;
   } else if (c[0] === 'l') {
     if (!applyLive(g, c[1])) return false;
   } else if (c[0] === 'w') {
@@ -274,6 +278,16 @@ function preview(g, verb, qx, qz, part) {
 }
 
 G.game = {
+  HIDEK,
+  hideEnts,
+  hideNear,
+  hideAt,
+  hideUse,
+  boxUse,
+  zSeesHim,
+  zSeesBox,
+  hideBuild,
+  mechSync,
   YGEN,
   MATN,
   BOOKN,
