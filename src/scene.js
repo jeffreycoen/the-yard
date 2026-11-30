@@ -959,7 +959,16 @@
       [0.3, 0.12, 0.06],
       null,
     ]);
+    const cap = pick([
+      [0.36, 0.1, 0.09],
+      [0.12, 0.16, 0.26],
+      [0.2, 0.2, 0.2],
+      [0.3, 0.26, 0.12],
+    ]);
     return (_zLook[seed] = {
+      hs: Math.floor(r() * 4) /* hair: 0 short, 1 nearly bald, 2 long, 3 a knitted cap */,
+      CAP: cap,
+      CAPD: sc(cap, 0.7),
       SK,
       SKD: sc(SK, 0.76),
       CT: coat,
@@ -1054,6 +1063,28 @@
     if (!L) M.set(best, (L = []));
     L.push(bl);
     if (L.length > 6) L.shift();
+  }
+  // which of a zombie's parts end in a stump: read from its real joints each time one more has torn. Part number -> list of joint places in that part's own frame.
+  const STUMP = new WeakMap();
+  function stumps(g, e) {
+    const m = Gm.zOf ? Gm.zOf(g, e) : null;
+    if (!m || !m.joints) return null;
+    let n = 0;
+    for (const j of m.joints) if (j.torn) n++;
+    if (!n) return null;
+    let c = STUMP.get(e);
+    if (c && c.n === n) return c.by;
+    const by = {},
+      k = 0.25;
+    for (const j of m.joints) {
+      if (!j.torn) continue;
+      const ia = m.links.indexOf(j.a),
+        ib = m.links.indexOf(j.b);
+      if (ia >= 0 && j.rA) (by[ia] || (by[ia] = [])).push([j.rA.x * k, j.rA.y * k, j.rA.z * k]);
+      if (ib >= 0 && j.rB) (by[ib] || (by[ib] = [])).push([j.rB.x * k, j.rB.y * k, j.rB.z * k]);
+    }
+    STUMP.set(e, { n, by });
+    return by;
   }
   function drawBody(g, w, b, t, opt) {
     const F = w.F,
@@ -1206,6 +1237,28 @@
           TH = [0.62, 0.57, 0.42];
         tint = dead ? 0.6 : 1;
         if (!ghost) {
+          // STUMPS (drawn only): where one of its joints has really torn, both ends show raw flesh with the bone standing out, at the joint's own place on each part
+          const SM = stumps(g, e);
+          if (SM && SM[i])
+            for (const q of SM[i]) {
+              const rr = Math.min(hx, hz) * 0.95,
+                ax = Math.max(-hx, Math.min(hx, q[0])),
+                ay = Math.max(-hy, Math.min(hy, q[1])),
+                az = Math.max(-hz, Math.min(hz, q[2]));
+              part(ax, ay, az, rr * 0.92, rr * 0.5, rr * 0.92, ELL, [0.16, 0.03, 0.025], MAT.GEAR);
+              part(
+                ax,
+                ay + Math.sign(ay || 1) * rr * 0.3,
+                az,
+                rr * 0.6,
+                rr * 0.35,
+                rr * 0.6,
+                ELL,
+                [0.07, 0.14, 0.02],
+                MAT.GEAR,
+              );
+              part(ax, ay + Math.sign(ay || 1) * rr * 0.55, az, rr * 0.3, rr * 0.5, rr * 0.3, 3, BN, MAT.SKIN);
+            }
           const WL = CSC && CSC.wounds && CSC.wounds.get(b);
           if (WL)
             for (const q of WL) {
@@ -1248,7 +1301,7 @@
           part(0, hy * 0.72, hz * 0.93, hx * 0.14, hy * 0.11, hz * 0.04, BOXS, [0.45, 0.42, 0.35], MAT.GEAR);
           part(0, hy * 0.35, -hz * 0.9, hx * 0.8, hy * 0.35, hz * 0.06, SOFT, SH, MAT.CLOTH);
           part(0, -hy * 0.1, hz * 0.88, hx * 0.06, hy * 0.6, hz * 0.04, BOXS, TRD, MAT.CLOTH);
-          part(hx * 0.35, -hy * 0.15, hz * 0.89, hx * 0.3, hy * 0.45, 0.01, BOXS, BR, MAT.SKIN);
+          part(hx * 0.35, -hy * 0.15, hz * 0.89, hx * 0.3, hy * 0.45, 0.01, ELL, BR, MAT.SKIN);
         } else if (i >= 1 && i <= 12) {
           if (li2 === 1 || li2 === 2)
             part(0, 0, 0, hx * 0.9, hy, hz * 0.9, ELL, TR, MAT.CLOTH); // hip joint, in the trousers
@@ -1257,8 +1310,8 @@
             part(0, -hy * 0.86, hz * 0.2, hx * 0.72, hy * 0.13, hz * 0.7, ELL, TRD, MAT.CLOTH);
             part(hx * 0.5, hy * 0.1, 0, hx * 0.05, hy * 0.8, hz * 0.6, BOXS, TRD, MAT.CLOTH);
             if (left) {
-              part(hx * 0.2, -hy * 0.35, hz * 0.84, hx * 0.42, hy * 0.3, 0.012, BOXS, SKD, MAT.SKIN);
-              part(hx * 0.25, -hy * 0.42, hz * 0.85, hx * 0.2, hy * 0.12, 0.012, BOXS, BR, MAT.SKIN);
+              part(hx * 0.2, -hy * 0.35, hz * 0.84, hx * 0.42, hy * 0.3, 0.012, ELL, SKD, MAT.SKIN);
+              part(hx * 0.25, -hy * 0.42, hz * 0.85, hx * 0.2, hy * 0.12, 0.012, ELL, BR, MAT.SKIN);
             }
           } // thigh: trouser seam, a knee; a tear on the left showing a bite
           else if (li2 === 4) {
@@ -1266,9 +1319,9 @@
               part(0, -hy * 0.05, 0, hx * 0.6, hy * 0.95, hz * 0.62, 3.3, SK, MAT.SKIN);
               part(0, hy * 0.2, -hz * 0.25, hx * 0.62, hy * 0.45, hz * 0.45, 3.3, SK, MAT.SKIN);
               part(0, hy * 0.8, 0, hx * 0.84, hy * 0.2, hz * 0.84, SOFT, TRD, MAT.CLOTH);
-              part(0, -hy * 0.1, hz * 0.6, hx * 0.32, hy * 0.25, 0.012, BOXS, BR, MAT.SKIN);
-              part(-hx * 0.2, -hy * 0.45, hz * 0.55, hx * 0.15, hy * 0.35, 0.01, BOXS, LV, MAT.SKIN);
-              part(hx * 0.15, -hy * 0.15, hz * 0.64, hx * 0.08, hy * 0.1, 0.01, BOXS, BN, MAT.SKIN);
+              part(0, -hy * 0.1, hz * 0.6, hx * 0.32, hy * 0.25, 0.012, ELL, BR, MAT.SKIN);
+              part(-hx * 0.2, -hy * 0.45, hz * 0.55, hx * 0.15, hy * 0.35, 0.01, ELL, LV, MAT.SKIN);
+              part(hx * 0.15, -hy * 0.15, hz * 0.64, hx * 0.08, hy * 0.1, 0.01, ELL, BN, MAT.SKIN);
             } else {
               part(0, 0, 0, hx * 0.78, hy, hz * 0.78, 3.25, TR, MAT.CLOTH);
               part(0, -hy * 0.85, 0, hx * 0.84, hy * 0.15, hz * 0.84, SOFT, TRD, MAT.CLOTH);
@@ -1291,7 +1344,7 @@
                   t === 1 ? LV : SKD,
                   MAT.SKIN,
                 );
-              part(0, -hy * 0.2, hz * 0.2, hx * 0.5, hy * 0.5, 0.01, BOXS, LV, MAT.SKIN);
+              part(0, -hy * 0.2, hz * 0.2, hx * 0.5, hy * 0.5, 0.01, ELL, LV, MAT.SKIN);
             } else {
               part(0, -hy * 0.15, hz * 0.03, hx * 0.95, hy * 0.85, hz * 0.97, SOFT, [0.08, 0.07, 0.06], MAT.GEAR);
               part(0, -hy * 0.84, hz * 0.02, hx * 0.98, hy * 0.16, hz * 0.99, SOFT, [0.03, 0.03, 0.03], MAT.GEAR);
@@ -1322,25 +1375,25 @@
           for (let r = 0; r < 3; r++)
             part(hx * 0.15, hy * (0.42 - r * 0.25), hz * 0.93, hx * 0.13, hy * 0.035, hz * 0.03, ELL, BN, MAT.SKIN);
           part(-hx * 0.25, -hy * 0.55, hz * 0.9, hx * 0.15, hy * 0.25, hz * 0.03, BOXS, [0.33, 0.3, 0.22], MAT.CLOTH);
-          part(-hx * 0.12, -hy * 0.3, hz * 0.91, hx * 0.1, hy * 0.6, hz * 0.03, BOXS, BR, MAT.SKIN);
-          part(-hx * 0.02, hy * 0.55, hz * 0.9, hx * 0.14, hy * 0.3, hz * 0.04, BOXS, BRF, MAT.SKIN);
+          part(-hx * 0.12, -hy * 0.3, hz * 0.91, hx * 0.1, hy * 0.6, hz * 0.03, ELL, BR, MAT.SKIN);
+          part(-hx * 0.02, hy * 0.55, hz * 0.9, hx * 0.14, hy * 0.3, hz * 0.04, ELL, BRF, MAT.SKIN);
           part(hx * 0.62, hy * 0.62, hz * 0.3, hx * 0.24, hy * 0.3, hz * 0.4, ELL, BR, MAT.SKIN);
           part(hx * 0.62, hy * 0.66, hz * 0.35, hx * 0.14, hy * 0.18, hz * 0.3, ELL, BRF, MAT.SKIN);
           part(0, hy * 0.86, hz * 0.12, hx * 0.2, hy * 0.14, hz * 0.2, 3, SK, MAT.SKIN);
-          part(hx * 0.1, hy * 0.86, hz * 0.3, hx * 0.04, hy * 0.12, hz * 0.03, BOXS, VN, MAT.SKIN);
+          part(hx * 0.1, hy * 0.86, hz * 0.3, hx * 0.04, hy * 0.12, hz * 0.03, ELL, VN, MAT.SKIN);
         } else if ((i === 14 || i === 15) && e.parts.length > 19) {
           const cs = i === 14 ? CT : CTD;
           part(0, hy * 0.8, 0, hx, hy * 0.2, hz * 0.96, ELL, cs, MAT.CLOTH);
           part(0, 0, 0, hx * 0.95, hy * 0.95, hz * 0.9, 3.15, cs, MAT.CLOTH);
           part(0, -hy * 0.85, 0, hx * 0.98, hy * 0.14, hz * 0.94, SOFT, CTD, MAT.CLOTH);
-          if (i === 15) part(0, -hy * 0.2, hz * 0.9, hx * 0.42, hy * 0.3, hz * 0.04, BOXS, BR, MAT.CLOTH);
+          if (i === 15) part(0, -hy * 0.2, hz * 0.9, hx * 0.42, hy * 0.3, hz * 0.04, ELL, BR, MAT.CLOTH);
         } // upper arm: a coat sleeve torn off at the elbow
         else if (i === 19 || i === 20) {
           // forearm: grey skin with dark veins from the elbow to an open hand, fingers curled
           part(0, hy * 0.82, 0, hx * 0.82, hy * 0.18, hz * 0.82, ELL, SKD, MAT.SKIN);
           part(0, hy * 0.05, 0, hx * 0.78, hy * 0.72, hz * 0.76, 3.3, SK, MAT.SKIN);
-          part(0, hy * 0.05, hz * 0.74, hx * 0.14, hy * 0.55, hz * 0.04, BOXS, VN, MAT.SKIN);
-          part(hx * 0.7, -hy * 0.15, 0, hx * 0.1, hy * 0.35, hz * 0.4, BOXS, LV, MAT.SKIN);
+          part(0, hy * 0.05, hz * 0.74, hx * 0.14, hy * 0.55, hz * 0.04, ELL, VN, MAT.SKIN);
+          part(hx * 0.7, -hy * 0.15, 0, hx * 0.1, hy * 0.35, hz * 0.4, ELL, LV, MAT.SKIN);
           part(0, -hy * 0.78, hz * 0.05, hx * 0.62, hy * 0.12, hz * 0.88, SOFT, SKD, MAT.SKIN);
           for (let f = 0; f < 4; f++)
             part(
@@ -1356,7 +1409,7 @@
               0.3,
             );
           part(hx * 0.55, -hy * 0.8, hz * 0.62, hx * 0.3, hy * 0.08, hz * 0.14, 3, SKD, MAT.SKIN);
-          if (i === 20) part(0, hy * 0.3, hz * 0.76, hx * 0.42, hy * 0.25, hz * 0.04, BOXS, BR, MAT.SKIN);
+          if (i === 20) part(0, hy * 0.3, hz * 0.76, hx * 0.42, hy * 0.25, hz * 0.04, ELL, BR, MAT.SKIN);
         } else if (i === 14 || i === 15) {
           // arms: a coat sleeve torn off at the elbow, then grey skin with dark veins; the hand hangs open, fingers curled
           const cs = i === 14 ? CT : CTD;
@@ -1364,8 +1417,8 @@
           part(0, hy * 0.5, 0, hx * 0.95, hy * 0.42, hz * 0.9, 3.15, cs, MAT.CLOTH);
           part(0, hy * 0.08, 0, hx * 0.98, hy * 0.06, hz * 0.94, SOFT, CTD, MAT.CLOTH);
           part(0, -hy * 0.38, 0, hx * 0.7, hy * 0.42, hz * 0.68, 3.3, SK, MAT.SKIN);
-          part(0, -hy * 0.4, hz * 0.66, hx * 0.12, hy * 0.32, hz * 0.03, BOXS, VN, MAT.SKIN);
-          part(hx * 0.6, -hy * 0.55, 0, hx * 0.1, hy * 0.22, hz * 0.4, BOXS, LV, MAT.SKIN);
+          part(0, -hy * 0.4, hz * 0.66, hx * 0.12, hy * 0.32, hz * 0.03, ELL, VN, MAT.SKIN);
+          part(hx * 0.6, -hy * 0.55, 0, hx * 0.1, hy * 0.22, hz * 0.4, ELL, LV, MAT.SKIN);
           part(0, -hy * 0.85, hz * 0.05, hx * 0.62, hy * 0.07, hz * 0.85, SOFT, SKD, MAT.SKIN);
           for (let f = 0; f < 4; f++)
             part(
@@ -1381,7 +1434,7 @@
               0.3,
             );
           part(hx * 0.55, -hy * 0.86, hz * 0.62, hx * 0.3, hy * 0.06, hz * 0.14, 3, SKD, MAT.SKIN);
-          if (i === 15) part(0, -hy * 0.25, hz * 0.68, hx * 0.42, hy * 0.18, hz * 0.03, BOXS, BR, MAT.SKIN);
+          if (i === 15) part(0, -hy * 0.25, hz * 0.68, hx * 0.42, hy * 0.18, hz * 0.03, ELL, BR, MAT.SKIN);
         } else if (i === 23) {
           /* the waist's bend: hidden inside the coat at the hips */
         } else if (i === 21 || i === 22)
@@ -1412,11 +1465,28 @@
           part(0, -hy * 0.44, hz * 0.85, hx * 0.25, hy * 0.04, hz * 0.05, BOXS, TH, MAT.SKIN);
           part(0, -hy * 0.7, hz * 0.6, hx * 0.5, hy * 0.14, hz * 0.42, SOFT, SK, MAT.SKIN, 0.35);
           part(0, -hy * 0.63, hz * 0.8, hx * 0.22, hy * 0.035, hz * 0.04, BOXS, TH, MAT.SKIN, 0.35);
-          part(hx * 0.12, -hy * 0.86, hz * 0.72, hx * 0.16, hy * 0.12, hz * 0.03, BOXS, BR, MAT.SKIN);
-          part(-hx * 0.45, hy * 0.35, hz * 0.4, hx * 0.2, hy * 0.18, hz * 0.2, ELL, LV, MAT.SKIN);
-          part(-hx * 0.25, hy * 0.78, -hz * 0.15, hx * 0.5, hy * 0.2, hz * 0.6, ELL, HR, MAT.CLOTH);
-          part(hx * 0.4, hy * 0.6, -hz * 0.45, hx * 0.42, hy * 0.25, hz * 0.4, ELL, HR, MAT.CLOTH);
-          part(-hx * 0.55, hy * 0.2, -hz * 0.6, hx * 0.3, hy * 0.45, hz * 0.3, ELL, HR, MAT.CLOTH);
+          part(hx * 0.12, -hy * 0.86, hz * 0.72, hx * 0.16, hy * 0.12, hz * 0.03, ELL, BR, MAT.SKIN);
+          part(-hx * 0.62, hy * 0.3, hz * 0.45, hx * 0.2, hy * 0.2, hz * 0.2, ELL, LV, MAT.SKIN); // a livid bruise on the temple
+          if (LK.hs === 3) {
+            // a knitted cap pulled down, its turned-up band
+            part(0, hy * 0.5, -hz * 0.06, hx * 0.97, hy * 0.52, hz * 0.97, ELL, LK.CAP, MAT.CLOTH);
+            part(0, hy * 0.3, -hz * 0.05, hx * 0.99, hy * 0.12, hz * 0.99, 3, LK.CAPD, MAT.CLOTH);
+          } else if (LK.hs === 2) {
+            // long lank hair down the back and sides
+            part(0, hy * 0.45, -hz * 0.2, hx * 0.94, hy * 0.56, hz * 0.84, ELL, HR, MAT.CLOTH);
+            part(0, -hy * 0.2, -hz * 0.62, hx * 0.8, hy * 0.75, hz * 0.36, SOFT, HR, MAT.CLOTH);
+            for (const sd of [-1, 1])
+              part(sd * hx * 0.8, -hy * 0.1, -hz * 0.1, hx * 0.18, hy * 0.6, hz * 0.4, ELL, HR, MAT.CLOTH);
+          } else if (LK.hs === 1) {
+            // nearly bald: thin tufts over the ears and at the back
+            for (const sd of [-1, 1])
+              part(sd * hx * 0.8, hy * 0.2, -hz * 0.25, hx * 0.2, hy * 0.26, hz * 0.5, ELL, HR, MAT.CLOTH);
+            part(0, hy * 0.15, -hz * 0.72, hx * 0.7, hy * 0.3, hz * 0.26, ELL, HR, MAT.CLOTH);
+          } else {
+            // short matted hair, back from the brow
+            part(0, hy * 0.46, -hz * 0.2, hx * 0.93, hy * 0.56, hz * 0.82, ELL, HR, MAT.CLOTH);
+            part(hx * 0.3, hy * 0.8, hz * 0.2, hx * 0.4, hy * 0.2, hz * 0.4, ELL, HR, MAT.CLOTH);
+          }
         } else {
           part(0, 0, 0, hx * 0.97, hy * 0.96, hz * 0.97, ELL, CTD, MAT.CLOTH);
           part(0, -hy * 0.2, -hz * 0.2, hx * 0.8, hy * 0.7, hz * 0.8, SOFT, CT, MAT.CLOTH);
