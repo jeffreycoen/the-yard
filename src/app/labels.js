@@ -176,6 +176,11 @@ function labels() {
       if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < 1.9 * 1.9) put(x, y + 0.9, z, 'LOOT', 'pred good');
     }
     if (e.t === 'flare' && e.st === ST.OK) put(x, y + 0.5, z, '✹ ' + e.turns, 'st3');
+    if (e.t === 'trap' && e.b === (e.parts ? e.parts[e.parts.length - 1] : e.b) && (e.st === ST.OK || e.sprung) && !A.aim) {
+      // his own traps, named over the ground so they can be found again on a small screen
+      const p = opPos();
+      if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < 16 * 16) put(x, y + 0.55, z, '▲ ' + Gm.TRAP[e.k].n.toUpperCase() + (e.sprung ? ' · SHUT' : ''), 'trapl');
+    }
     if (e.t === 'cache' && e.st === ST.OK && !A.aim) {
       const p = opPos();
       if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < 1.8 * 1.8) {

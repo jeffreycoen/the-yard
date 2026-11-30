@@ -24,6 +24,12 @@ Object.assign(ICO, {
     '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round"><path fill="url(#st-wood)" d="M8 56L13 60L40 26L35 22Z"/><path fill="url(#st-steel)" d="M26 16L40 6L58 22L52 30L44 22L36 28Z"/></g>',
   pliers:
     '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round"><path fill="url(#st-red)" d="M10 58L28 34L33 38L16 61Z"/><path fill="url(#st-red)" d="M54 58L36 34L31 38L48 61Z"/><path fill="url(#st-steel)" d="M26 36L24 10L30 6L33 30Z"/><path fill="url(#st-steel)" d="M38 36L40 10L34 6L31 30Z"/><circle cx="32" cy="35" r="3.5" fill="url(#st-dark)"/></g>',
+  m_petrol:
+    '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round"><path fill="url(#st-red)" d="M14 20H40L50 28V58H14Z"/><path fill="url(#st-dark)" d="M42 22L50 13L55 17L47 26Z"/><path fill="none" stroke-width="5" d="M20 20V12H34V20"/></g><path d="M20 20V12H34V20" fill="none" stroke="url(#st-red)" stroke-width="2.6"/><path d="M32 32Q24 42 28 48Q32 53 36 48Q40 42 32 32Z" fill="#ffb347" stroke="#0a0c0e" stroke-width="1"/>',
+  t_jaw:
+    '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round" fill="url(#st-steel)"><path d="M6 40Q32 4 58 40L52 40L49 33L45 39L41 30L37 37L32 28L27 37L23 30L19 39L15 33L12 40Z"/><path d="M6 44H58V50H6Z"/><ellipse cx="32" cy="47" rx="8" ry="3.5" fill="url(#st-dark)"/><path d="M2 50H14V56H2Z"/></g>',
+  t_fuel:
+    '<ellipse cx="32" cy="46" rx="26" ry="10" fill="#1a1712" stroke="#0a0c0e" stroke-width="1.3"/><ellipse cx="28" cy="44" rx="12" ry="3" fill="#fff" fill-opacity=".12"/><g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round"><path fill="url(#st-red)" d="M30 6H50L56 12V30H30Z" transform="rotate(35 43 18)"/></g><path d="M30 26Q26 34 30 40" stroke="#c9a23a" stroke-width="2.5" fill="none"/>',
   t_wire:
     '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round" fill="url(#st-wood)"><path d="M8 22H16L14 54L12 58L10 54Z"/><path d="M48 22H56L54 54L52 58L50 54Z"/></g><path d="M12 30H52" stroke="#0a0c0e" stroke-width="3.5"/><path d="M12 30H52" stroke="#c3ccd3" stroke-width="1.6"/>',
   t_spikes:
@@ -71,7 +77,7 @@ function useCard() {
       '<em>' +
       u.name.toUpperCase() +
       '</em><b class="' +
-      (u.verb == null ? 'no' : u.p != null && u.p < 50 ? 'mid' : 'ok') +
+      (u.verb == null && !u.cmd ? 'no' : u.p != null && u.p < 50 ? 'mid' : 'ok') +
       '">' +
       u.act +
       (u.p != null ? ' · ' + u.p + '%' : '') +
@@ -84,14 +90,12 @@ function useCard() {
       (u.skill ? ' · ' + u.skill : '') +
       '</span><span>' +
       u.note +
-      ' · heard ' +
-      u.noise +
-      ' m' +
+      (u.noise ? ' · heard ' + u.noise + ' m' : ' · silent') +
       (u.study ? ' · can be cut open' : '') +
       '</span>';
   el.innerHTML = h;
   el.style.display = 'block';
-  $('tuse').classList.toggle('hot', !u.busy && u.verb != null);
+  $('tuse').classList.toggle('hot', !u.busy && (u.verb != null || !!u.cmd));
 }
 // ---- THE MAKE AND NOTES SCREENS ----
 function kitTabs(on) {
@@ -146,7 +150,7 @@ function makeScreen() {
       ? mats.map((m) => '<span>' + svgI('m_' + m) + Gm.MATN[m] + ' <b>' + K2.mats[m] + '</b></span>').join('')
       : '<span class="dim">No materials yet. Search the bench, the pallet, the bin, bags, cars and the dead.</span>') +
     '</div>';
-  const traps = Gm.TRAPV.filter((t) => K2.traps[t] > 0);
+  const traps = Gm.TRAPV.filter((t) => (Gm.TRAP[t].pour ? K2.mats.petrol > 0 : K2.traps[t] > 0));
   if (traps.length) {
     h += '<div class="lab">TRAPS CARRIED · SET JUST AHEAD OF HIM, ACROSS HIS WAY</div>';
     for (const t of traps) {
@@ -157,9 +161,9 @@ function makeScreen() {
         svgI('t_' + t) +
         '<div><b>' +
         T.n +
-        ' × ' +
-        K2.traps[t] +
+        (T.pour ? ' · ' + T.L + ' litres of ' + K2.mats.petrol : ' × ' + K2.traps[t]) +
         '</b><i>' +
+        trapSays(g, t) +
         T.secs +
         ' s to set' +
         (T.noise ? ' · heard ' + T.noise + ' m' : ' · silent') +
@@ -197,6 +201,7 @@ function makeScreen() {
             Gm.MATN[m].toLowerCase() +
             '</q>',
         )
+        .concat(R.thr ? ['<q class="' + (K2.thr[R.thr] > 0 ? 'ok' : 'no') + '">a ' + Gm.THRN[R.thr].toLowerCase() + '</q>'] : [])
         .concat(R.blade ? ['<q class="' + (Gm.hasBlade(s) ? 'ok' : 'no') + '">a blade</q>'] : [])
         .concat(
           R.tool
@@ -207,7 +212,7 @@ function makeScreen() {
     const other = lk.filter((x) => /worn/.test(x));
     h +=
       '<div class="rc"><div class="rt">' +
-      svgI(R.trap ? 't_' + R.trap : id === 'fixbar' ? 'crowbar' : id === 'grip' ? 'm_tape' : 'bandage') +
+      svgI(R.trap ? 't_' + R.trap : id === 'fixbar' ? 'crowbar' : id === 'grip' ? 'm_tape' : id === 'firebottle' ? 'petrol' : id === 'cord' ? 'm_cord' : id === 'scrap' ? 'm_scrap' : 'bandage') +
       '<div><b>' +
       R.n +
       '</b><i>' +
@@ -235,6 +240,22 @@ function makeScreen() {
   tabWire(m);
   m.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => startWork(['K', +b.dataset.mk])));
   m.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => startWork(['R', +b.dataset.set])));
+}
+// one line on what a trap does, with its own numbers, and for a wire what each end would be fixed to from where he stands
+function trapSays(g, t) {
+  const T = Gm.TRAP[t];
+  if (T.pour) return 'A film on the ground that burns once a flame reaches it: a petrol bomb, a grenade, fire next to it.<br>';
+  if (t === 'jaw') return 'Two sprung jaws, ' + T.J + ' J between them, shut on what treads on the pan with ' + T.pan + ' N. On him too.<br>';
+  if (t === 'spikes') return 'Nails up through two planks. A foot coming down with more than ' + T.sole + ' N goes onto one. His too.<br>';
+  if (t === 'rattle') return 'Sounds in wind over ' + T.calm + ' m/s and draws the dead to it.<br>';
+  const e = Gm.wireEnds(g, t, Gm.trapSpot(g, t)),
+    w = (q) => (q.tie ? 'tied to ' + (q.what || 'something solid') : 'a stake'),
+    both = e[0].tie && e[1].tie;
+  return (
+    'Left end: ' + w(e[0]) + '. Right end: ' + w(e[1]) + '. ' +
+    (both ? 'Holds ' + T.line + ' N, what the line holds.' : 'Holds up to ' + Math.min(T.hold, T.line) + ' N; tied off both ends it holds ' + T.line + '.') +
+    ' Run through it and it trips him.<br>'
+  );
 }
 function notesScreen() {
   const g = A.g,

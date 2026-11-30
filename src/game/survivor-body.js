@@ -82,6 +82,12 @@ function opWound(g, o, part, dmg, bleed, cause) {
           ? 'Burned on my '
           : cause === 'fragment'
             ? 'Fragment in my '
+          : cause === 'nail'
+            ? 'A nail went up into my '
+          : cause === 'jaw'
+            ? 'The jaws shut on my '
+          : cause === 'fall'
+            ? 'I came down on my '
           : 'Hit in the ') +
       OPPN[part] +
       '.' +

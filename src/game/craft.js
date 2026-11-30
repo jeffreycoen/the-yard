@@ -13,6 +13,7 @@ const MATN = {
   cord: 'Cord',
   spirits: 'Spirits',
   scrap: 'Scrap metal',
+  petrol: 'Petrol, litres',
 };
 Object.assign(TOOL, {
   hammer: { n: 'Hammer', dur: 30, unit: 'jobs left' },
@@ -23,7 +24,7 @@ const BOOKN = {
   aid: 'First aid leaflet',
   trap: "Trapper's notebook",
 };
-const TRAPN = { wire: 'Tripwire', spikes: 'Spiked board', rattle: 'Can rattle' };
+const TRAPN = { wire: 'Tripwire', cordwire: 'Tripwire (cord)', spikes: 'Spiked boards', rattle: 'Can rattle', jaw: 'Jaw trap' };
 // a table row: [kind, which, weight, least, most]
 const PLACE = {
   bench: {
@@ -35,7 +36,7 @@ const PLACE = {
       ['mat', 'nails', 5, 8, 16],
       ['mat', 'tape', 3, 1, 2],
       ['mat', 'wire', 4, 1, 3],
-      ['mat', 'scrap', 2, 1, 2],
+      ['mat', 'scrap', 4, 1, 3],
       ['book', 'shop', 3],
     ],
   },
@@ -66,7 +67,8 @@ const PLACE = {
     n: 'Oil drum',
     picks: [1, 2],
     rows: [
-      ['good', 'fuel', 6, 1, 2],
+      ['good', 'fuel', 3, 1, 1],
+      ['mat', 'petrol', 6, 1, 3],
       ['mat', 'cloth', 3, 1, 2],
       ['mat', 'scrap', 2, 1, 1],
     ],
@@ -88,6 +90,8 @@ const PLACE = {
       ['mat', 'cord', 3, 1, 1],
       ['mat', 'cloth', 3, 1, 2],
       ['thr', 'flare', 2, 1, 1],
+      ['mat', 'petrol', 3, 1, 2],
+      ['mat', 'scrap', 2, 1, 2],
       ['tool', 'pliers', 2],
       ['good', 'food', 2, 1, 1],
       ['ammo', 'a45', 2, 3, 7],
@@ -107,6 +111,8 @@ const PLACE = {
       ['ammo', 'a556', 2, 10, 30],
       ['book', 'trap', 2],
       ['book', 'shop', 1],
+      ['mat', 'petrol', 3, 1, 3],
+      ['mat', 'scrap', 3, 1, 3],
       ['good', 'med', 1, 1, 1],
     ],
   },
@@ -342,7 +348,7 @@ function yardExtras(g, ent, seed) {
   s.kit.mats = {};
   s.kit.books = {};
   s.kit.traps = {};
-  s.know = { rcp: { bandage: 1, grip: 1, spikes: 1 }, read: {}, dead: 0 };
+  s.know = { rcp: { bandage: 1, grip: 1, spikes: 1, firebottle: 1, cord: 1 }, read: {}, dead: 0 };
 }
 
 // =============================== MAKING THINGS =================================
@@ -389,14 +395,14 @@ const RCP = {
     from: 'shop',
   },
   spikes: {
-    n: 'Spiked board',
-    need: { plank: 1, nails: 8 },
+    n: 'Spiked boards',
+    need: { plank: 2, nails: 16 },
     tool: 'hammer',
     sk: 'mech',
-    secs: 12,
+    secs: 16,
     noise: 12,
-    gives: 'A spiked board to lay down',
-    txt: 'Eight nails driven through a plank, points up. Loud to make.',
+    gives: 'Spiked boards to lay down',
+    txt: 'Two planks side by side, sixteen nails driven through, points up: 30 cm of nails to cross. Loud to make.',
     trap: 'spikes',
   },
   wire: {
@@ -434,6 +440,48 @@ const RCP = {
     trap: 'rattle',
     from: 'trap',
   },
+  jaw: {
+    n: 'Jaw trap',
+    need: { scrap: 3, wire: 1 },
+    tool: 'hammer',
+    bench: 1,
+    sk: 'mech',
+    secs: 20,
+    noise: 14,
+    gives: 'A jaw trap to set',
+    txt: 'Two toothed jaws beaten out of scrap on the bench, a bent leaf of steel for the spring, a pan to tread on. Loud to make.',
+    trap: 'jaw',
+    from: 'shop',
+  },
+  firebottle: {
+    n: 'Petrol bomb',
+    need: { petrol: 1, cloth: 1 },
+    thr: 'bottle',
+    sk: 'mech',
+    secs: 6,
+    gives: 'A petrol bomb to throw',
+    txt: 'A bottle three parts full of petrol, a rag in the neck. SWAP brings it to hand.',
+  },
+  cord: {
+    n: 'Cord from rags',
+    need: { cloth: 2 },
+    blade: 1,
+    sk: 'mech',
+    secs: 8,
+    gives: 'Cord, 1 more',
+    txt: 'Rags cut into strips and plaited.',
+  },
+  scrap: {
+    n: 'Scrap from tin cans',
+    need: { cans: 4 },
+    tool: 'hammer',
+    sk: 'mech',
+    secs: 8,
+    noise: 12,
+    gives: 'Scrap metal, 1 more',
+    txt: 'Cans beaten flat and folded together. Loud.',
+    from: 'shop',
+  },
 };
 const RCPV = Object.keys(RCP); // the order the commands count in
 function hasBlade(s) {
@@ -453,6 +501,7 @@ function craftLacks(g, id) {
   if (!s.know || !s.know.rcp[id]) return ['not known'];
   for (const m in R.need) if ((s.kit.mats[m] | 0) < R.need[m]) out.push(R.need[m] + ' ' + MATN[m].toLowerCase());
   if (R.blade && !hasBlade(s)) out.push('a knife or hatchet');
+  if (R.thr && !((s.kit.thr[R.thr] | 0) > 0)) out.push('a ' + THRN[R.thr].toLowerCase());
   if (R.tool && !((s.kit.tools[R.tool] | 0) > 0)) out.push('a ' + TOOL[R.tool].n.toLowerCase());
   if (R.bench && !benchNear(g)) out.push('the workbench');
   if (id === 'fixbar' && !(s.kit.tools.crowbar > 0 && s.kit.tools.crowbar < TOOL.crowbar.dur))
@@ -509,7 +558,10 @@ function craftDone(g, id) {
     delete k.tools[R.tool];
     radio(g, 'YOU', 'The ' + TOOL[R.tool].n.toLowerCase() + ' is done for.');
   }
+  if (R.thr) k.thr[R.thr]--;
   if (id === 'bandage') k.tools.bandage = (k.tools.bandage | 0) + 2;
+  else if (id === 'firebottle') k.thr.petrol = (k.thr.petrol | 0) + 1;
+  else if (id === 'cord' || id === 'scrap') k.mats[id] = (k.mats[id] | 0) + 1;
   else if (id === 'dressing') k.tools.bandage = (k.tools.bandage | 0) + 3;
   else if (id === 'grip') {
     const wp = wornHand(s),
@@ -531,9 +583,9 @@ function craftDone(g, id) {
 const BOOK = {
   shop: {
     secs: 20,
-    rcp: ['fixbar'],
+    rcp: ['fixbar', 'jaw', 'scrap'],
     sk: ['mech', 5],
-    txt: 'Straightening bent steel, and a steadier hand with tools.',
+    txt: 'Straightening bent steel, a sprung trap from scrap, and a steadier hand with tools.',
   },
   aid: { secs: 15, rcp: ['dressing'], sk: ['med', 10], txt: 'Clean dressings, and how to press a wound shut.' },
   trap: {
@@ -615,7 +667,7 @@ function busyStep(g) {
     if (o && alive(o)) radio(g, 'YOU', 'Stopped: ' + j.txt.toLowerCase() + '. Nothing used.');
     return;
   }
-  const R = j.k === 'craft' ? RCP[j.id] : j.k === 'set' ? TRAP[j.id] : j.k === 'study' ? STUDY : null;
+  const R = j.k === 'craft' ? RCP[j.id] : j.k === 'set' ? TRAP[j.id] : j.k === 'study' ? STUDY : null; // lifting a trap makes no noise
   if (R && R.noise && j.n % 60 === 30) noise(g, j.x, j.z, R.noise, 'work');
   if (--j.n > 0) return;
   s.busy = null;
@@ -623,6 +675,7 @@ function busyStep(g) {
   else if (j.k === 'read') readDone(g, j.id);
   else if (j.k === 'study') studyDone(g, j.c);
   else if (j.k === 'set') trapSet(g, j);
+  else if (j.k === 'pick') pickDone(g, j.c);
 }
 
 // =============================== TRAPS =================================
@@ -631,7 +684,7 @@ function busyStep(g) {
 // THE TRIPWIRE: two stakes driven into the ground 2.4 m apart and a line between them at shin height. The line is a solid body, so a shin that
 // reaches it is stopped there while the rest of the zombie carries on. The push the solver puts on the line is measured each step; when it passes
 // what the stakes hold (set by his Brawn: how hard he drove them) or what the line itself holds, the trap is torn out and lies loose.
-// THE SPIKED BOARD: a plank on the ground with eight 6 cm nails up through it. A part of a zombie pressing down on it with more force than a shoe
+// THE SPIKED BOARDS: two planks side by side on the ground with sixteen nails standing 8 cm up through them. A part of a zombie pressing down on it with more force than a shoe
 // sole stops goes onto a nail: the wound is worked out by the same code as a knife thrust, with the work its own weight does sinking that far.
 // THE CAN RATTLE: cans on a cord from a stake. The wind swings them together: the stronger the wind, the further it is heard. Calm air, no sound.
 // Every size and strength below is my choice, not a measured value.
@@ -647,11 +700,24 @@ const TRAP = {
     line: 1000,
     need: 'hammer or brick',
   },
-  spikes: { n: 'Spiked board', secs: 2, hx: 0.45, hy: 0.012, hz: 0.07, kg: 2.5, sole: 300, nail: 0.06 },
+  spikes: { n: 'Spiked boards', secs: 3, hx: 0.45, hy: 0.012, hz: 0.15, kg: 5, sole: 300, nail: 0.08 },
   rattle: { n: 'Can rattle', secs: 6, noise: 10, every: 90, per: 2.5, calm: 2, max: 18, need: 'hammer or brick' },
+  jaw: { n: 'Jaw trap', secs: 6, hx: 0.16, hy: 0.03, hz: 0.12, kg: 3, J: 160, pan: 60 },
+  fuel: { n: 'Poured petrol', secs: 4, L: 2, pour: 1 },
 };
+// THE JAW TRAP: two steel jaws held open against a bent leaf spring, with a pan between them. A weight of TRAP.jaw.pan newtons on the pan lets them go.
+// The spring's stored work (TRAP.jaw.J) is shared between the two jaws, and each strikes the leg from its own side as a blunt blow worked out by the same
+// code as a swung pipe, so what it does to flesh and bone is that code's answer. The two blows are equal and opposite: they crush, they do not shove.
+// POURED PETROL: two litres tipped on the ground make the same film a holed tank leaves (vehicles.js) and burn by the same code once something lights them:
+// a petrol bomb's wick, a grenade's flash, fire that reaches it, or something already burning that walks into it.
+// TYING OFF: a tripwire end that has something solid within reach along its line (a wall, a container, a vehicle, a post) is tied to that and needs no
+// stake. A tied end holds what the line holds; a staked end holds what the stake holds.
+// WHAT I LEFT SIMPLE, all of it my choice: the jaws do not stay shut round the leg and nothing chains them down; a mid-span push on a line pulls on its
+// ends harder than the push itself (by how little the line sags), and that is not worked out: the push is compared straight with the hold.
+BLOW.jaw = { n: 'jaw', ty: 'blunt', m: 0.6, d: 0.008, cl: 0.12 }; // one jaw and its share of the spring arm, an 8 mm toothed edge 12 cm long
+const WIRE = { reach: 2.6, least: 0.5, solid: 100 }; // how far an end looks for something to tie to, the shortest half it will set, and how heavy (kg) a loose thing must be to tie to
 const TRAPV = Object.keys(TRAP);
-BLOW.nail = { n: 'nail', ty: 'blade', m: 1, v: 1, len: 0.06, w: 0.004, t: 0.004, tip: 0.01, e0: 0, cols: 1 }; // m and v are stand-ins: the blow is given the work done (see trapTouch)
+BLOW.nail = { n: 'nail', ty: 'blade', m: 1, v: 1, len: 0.08, w: 0.004, t: 0.004, tip: 0.01, e0: 0, cols: 1 }; // m and v are stand-ins: the blow is given the work done (see trapTouch)
 function canDrive(s) {
   return (s.kit.tools.hammer | 0) > 0 || (s.kit.thr.brick | 0) > 0;
 }
@@ -665,22 +731,44 @@ function trapSpot(g, id) {
     d = id === 'spikes' ? 0.8 : 0.9;
   return { x: px(g, o.b) + fx * d, z: pz(g, o.b) + fz * d, fx, fz };
 }
+// where the two ends of a wire would go: for each side, something solid along the line to tie to, or a stake at the usual span
+function wireEnds(g, id, p) {
+  const w = g.w,
+    o = op(g),
+    T = TRAP[id],
+    ax = -p.fz,
+    az = p.fx,
+    out = [];
+  for (const sg of [-1, 1]) {
+    const hb = w.raycastSolid(p.x, T.y, p.z, ax * sg, 0, az * sg, WIRE.reach, o.b),
+      t = w.rayT;
+    let tie = 0;
+    if (hb >= 0) {
+      const fl = w.I[hb * NI + IO.FL],
+        he = entOfBody(g, hb);
+      tie = (fl & FL.F_STATIC || w.F[hb * S + O.MASS] >= WIRE.solid) && !(he && he.t === 'trap') ? 1 : 0;
+    }
+    const d = tie ? t : hb >= 0 && t < T.span + 0.05 ? t - 0.08 : T.span;
+    out.push({ d, tie, x: p.x + ax * sg * d, z: p.z + az * sg * d, what: tie ? solidName(entOfBody(g, hb)) : '' });
+  }
+  return out;
+}
+function solidName(e) {
+  return !e ? 'the wall' : e.t === 'car' || e.t === 'cartop' ? 'the ' + (e.van ? 'van' : 'car') : e.t === 'cont' ? 'the container' : e.nm ? 'the ' + e.nm.toLowerCase() : 'something solid';
+}
 function trapLacks(g, id) {
   const s = g.s,
     T = TRAP[id],
     out = [];
-  if (!(s.kit.traps[id] > 0)) return ['none carried'];
-  if (T.need && !canDrive(s)) out.push('a hammer or a brick to drive the stake');
+  if (T.pour) {
+    if ((s.kit.mats.petrol | 0) < T.L) out.push(T.L + ' litres of petrol');
+  } else if (!(s.kit.traps[id] > 0)) return ['none carried'];
   const p = trapSpot(g, id),
-    R = YARD / 2 - 0.4;
-  const pts =
-    id === 'spikes' || id === 'rattle'
-      ? [[p.x, p.z]]
-      : [
-          [p.x - p.fz * T.span, p.z + p.fx * T.span],
-          [p.x + p.fz * T.span, p.z - p.fx * T.span],
-        ];
-  if (pts.some((q) => Math.abs(q[0]) > R || Math.abs(q[1]) > R || g.M.nav[cellOf(q[0], q[1])]))
+    R = YARD / 2 - 0.4,
+    ends = T.span ? wireEnds(g, id, p) : null;
+  if (T.need && !canDrive(s) && !(ends && ends[0].tie && ends[1].tie)) out.push('a hammer or a brick to drive the stake');
+  const pts = ends ? ends.filter((q) => !q.tie).map((q) => [q.x, q.z]) : [[p.x, p.z]];
+  if (pts.some((q) => Math.abs(q[0]) > R || Math.abs(q[1]) > R || g.M.nav[cellOf(q[0], q[1])]) || (ends && ends.some((q) => q.d < WIRE.least)))
     out.push('clear ground ahead');
   return out;
 }
@@ -701,9 +789,20 @@ function trapSet(g, j) {
     T = TRAP[id],
     p = j.p,
     k = s.kit;
-  if (!(k.traps[id] > 0)) return;
+  if (trapLacks(g, id).filter((q) => q !== 'clear ground ahead').length) return radio(g, 'YOU', 'Lost what I needed for it.');
+  if (T.pour) {
+    k.mats.petrol -= T.L;
+    if (k.mats.petrol <= 0) delete k.mats.petrol;
+    if (!s.pools) s.pools = [];
+    const P = { x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, L: T.L, fire: 0, of: -1, t: 0 };
+    s.pools.push(P);
+    s.traps = 1;
+    return radio(g, 'YOU', T.L + ' litres on the ground, ' + Math.round(poolR(P) * 200) / 100 + ' m across. It needs a flame.');
+  }
   if (--k.traps[id] <= 0) delete k.traps[id];
-  if (T.need && (k.tools.hammer | 0) > 0 && --k.tools.hammer <= 0) delete k.tools.hammer;
+  const ends = T.span ? wireEnds(g, id, p) : null,
+    drove = T.need && !(ends && ends[0].tie && ends[1].tie);
+  if (drove && (k.tools.hammer | 0) > 0 && --k.tools.hammer <= 0) delete k.tools.hammer;
   const ent = (q) => {
     q.id = s.ents.length;
     s.ents.push(q);
@@ -715,10 +814,21 @@ function trapSet(g, j) {
       kind: K.CRATE,
       friction: 0.8,
       restitution: 0,
-      q: yawQ(-p.fz, p.fx),
+      group: 1,
+      q: yawQ(-p.fx, -p.fz), // its long side across his way (yawQ turns +z onto what it is given)
     });
     own(b, ent({ t: 'trap', k: id, b, st: ST.OK, hits: 0 }));
     radio(g, 'YOU', 'Board down, points up.');
+  } else if (id === 'jaw') {
+    const b = w.addBox(p.x, T.hy + 0.002, p.z, T.hx, T.hy, T.hz, T.kg, {
+      kind: K.CRATE,
+      friction: 0.8,
+      restitution: 0,
+      group: 1,
+      q: yawQ(-p.fx, -p.fz), // its long side across his way (yawQ turns +z onto what it is given)
+    });
+    own(b, ent({ t: 'trap', k: id, b, st: ST.OK, hits: 0 }));
+    radio(g, 'YOU', 'Jaws open, pan set. ' + T.pan + ' N on the pan lets them go.');
   } else if (id === 'rattle') {
     const b = w.addBox(p.x, 0.5, p.z, 0.02, 0.5, 0.02, 0, { kind: K.CRATE, friction: 0.6 });
     own(b, ent({ t: 'trap', k: id, b, st: ST.OK, at: s.steps | 0 }));
@@ -726,26 +836,38 @@ function trapSet(g, j) {
   } else {
     const ax = -p.fz,
       az = p.fx,
-      hold = T.hold * (0.6 + (0.4 * (o.sk.brawn | 0)) / 100),
-      e = ent({ t: 'trap', k: id, st: ST.OK, hold: Math.round(Math.min(hold, T.line)), peak: 0, parts: [], win: [] });
-    for (const sg of [-1, 1]) {
-      const b = w.addBox(p.x + ax * T.span * sg, 0.15, p.z + az * T.span * sg, 0.02, 0.15, 0.02, 0, {
-        kind: K.CRATE,
-        friction: 0.6,
-      });
+      stake = T.hold * (0.6 + (0.4 * (o.sk.brawn | 0)) / 100),
+      tied = ends[0].tie && ends[1].tie,
+      hold = Math.round(tied ? T.line : Math.min(stake, T.line)),
+      e = ent({ t: 'trap', k: id, st: ST.OK, hold, peak: 0, parts: [], win: [], ends: ends.map((q) => [q.x, q.z, q.tie]) });
+    for (const q of ends) {
+      if (q.tie) continue;
+      const b = w.addBox(q.x, 0.15, q.z, 0.02, 0.15, 0.02, 0, { kind: K.CRATE, friction: 0.6, group: 1 });
       own(b, e);
       e.parts.push(b);
     }
-    const b = w.addBox(p.x, T.y, p.z, T.span, 0.008, 0.008, 0, {
+    const half = (ends[0].d + ends[1].d) / 2,
+      mid = (ends[1].d - ends[0].d) / 2;
+    const b = w.addBox(p.x + ax * mid, T.y, p.z + az * mid, half, 0.008, 0.008, 0, {
       kind: K.CRATE,
       friction: 0.5,
       restitution: 0,
-      q: yawQ(ax, az),
+      group: 1,
+      q: yawQ(-az, ax), // its length along the line between the two ends
     });
     own(b, e);
     e.b = b;
     e.parts.push(b);
-    radio(g, 'YOU', 'Wire set at shin height. It holds about ' + e.hold + ' N.');
+    const tw = ends.filter((q) => q.tie).map((q) => q.what.toLowerCase() || 'something solid');
+    radio(
+      g,
+      'YOU',
+      'Wire set at shin height' +
+        (tw.length ? ', tied to ' + tw.join(' and ') + (tied ? '' : ' at one end') : '') +
+        '. It holds about ' +
+        hold +
+        ' N.',
+    );
   }
   noise(g, p.x, p.z, T.noise || 0, 'work');
 }
@@ -796,6 +918,24 @@ function trapTouch(g, zw, dt) {
       mscale(1);
       e.hits++;
       zAlert(g, ze, 'touch');
+    } else if (e.k === 'jaw') {
+      if (N < TRAP.jaw.pan || !ze || !(lk.seg === 'foot' || lk.seg === 'shank')) continue;
+      jawShut(g, e);
+      const B = BLOW.jaw,
+        v = Math.sqrt(TRAP.jaw.J / B.m), // half the spring's work to each jaw
+        R = g.w.F,
+        r = e.b * S + O.R0,
+        ax = R[r],
+        az = R[r + 6],
+        al = Math.hypot(ax, az) || 1,
+        x = lk.pos.x * MS,
+        y = lk.pos.y * MS + (lk.seg === 'foot' ? 0.07 : 0),
+        z = lk.pos.z * MS;
+      for (const sg of [-1, 1]) {
+        zBlow(g, ze, zCr(lk._zm), { wid: 'jaw', k: 'trap', b: -1 }, x, y, z, [(sg * ax * v) / al, 0, (sg * az * v) / al]);
+        mscale(1); // zBlow leaves the scale set for the main world
+      }
+      zAlert(g, ze, 'touch');
     } else if (e.k === 'wire' || e.k === 'cordwire') {
       if (pr.ext !== e.b) continue;
       e.imp += J;
@@ -813,6 +953,154 @@ function trapTouch(g, zw, dt) {
     if (N > e.hold) e.tear = 1;
   }
 }
+function jawShut(g, e) {
+  e.st = ST.DOWN;
+  e.sprung = 1;
+  e.hits = (e.hits | 0) + 1;
+  noise(g, px(g, e.b), pz(g, e.b), 8, 'impact');
+}
+// HIM AND HIS OWN TRAPS. Rook is one body with no legs in the engine, so his feet are worked out from how far he has walked: one footfall every
+// TREAD.stride metres, under his middle. A footfall on the board puts a nail in that foot; one on the pan shuts the jaws on that leg. A wire he
+// crosses slower than TREAD.trip he steps over; faster, his shin takes it: the line gets the push of his whole weight stopped in the same 0.05 s the
+// dead are measured over, and he goes down on his front. That fall is a rule, not a simulated fall (he has no legs to catch). All numbers mine.
+const TREAD = { stride: 0.7, foot: 0.13, trip: 1.6, stop: 0.05, nail: 8, nailBl: 0.002, jaw: 30, jawBl: 0.004, fall: 4 };
+function opOnTraps(g, o) {
+  const s = g.s,
+    w = g.w,
+    F = w.F,
+    k = o.b * S,
+    x = F[k + O.PX],
+    z = F[k + O.PZ],
+    x0 = o.trX == null ? x : o.trX,
+    z0 = o.trZ == null ? z : o.trZ,
+    d = Math.hypot(x - x0, z - z0);
+  o.trX = x;
+  o.trZ = z;
+  if (d < 1e-5 || d > 1) return;
+  const odo = (o.trOdo || 0) + d,
+    fall = Math.floor(odo / TREAD.stride) > Math.floor((o.trOdo || 0) / TREAD.stride),
+    prone = o.stance === STANCE.PRONE;
+  o.trOdo = odo;
+  for (const e of g._trapL || []) {
+    if (e.st !== ST.OK) continue;
+    if (e.ends) {
+      // did this step carry him across the line between the two ends?
+      const A = e.ends[0],
+        B = e.ends[1],
+        ux = B[0] - A[0],
+        uz = B[1] - A[1],
+        c0 = ux * (z0 - A[1]) - uz * (x0 - A[0]),
+        c1 = ux * (z - A[1]) - uz * (x - A[0]),
+        t = (ux * (x - A[0]) + uz * (z - A[1])) / (ux * ux + uz * uz);
+      if (c0 * c1 >= 0 || t < 0 || t > 1 || prone) continue;
+      const v = d / DT;
+      if (v < TREAD.trip) continue;
+      const m = F[k + O.MASS],
+        N = Math.round((m * v) / TREAD.stop);
+      if (N > e.peak) e.peak = N;
+      if (N > e.hold) e.tear = 1;
+      w.setVel(o.b, 0, F[k + O.VY], 0);
+      if (s.walk && s.walk.b === o.b) walkEnd(g);
+      setStanceBody(g, o, STANCE.PRONE);
+      opWound(g, o, s.steps & 1 ? 'Larm' : 'Rarm', TREAD.fall, 0, 'fall');
+      radio(g, 'YOU', 'My own wire. ' + N + ' N on it at ' + Math.round(v * 10) / 10 + ' m/s, and I am down.');
+      noise(g, x, z, 8, 'impact');
+    } else if (fall && !prone && (e.k === 'spikes' || e.k === 'jaw')) {
+      const T = TRAP[e.k],
+        q = e.b * S,
+        r = q + O.R0,
+        dx = x - F[q + O.PX],
+        dz = z - F[q + O.PZ],
+        lx = F[r] * dx + F[r + 6] * dz,
+        lz = F[r + 2] * dx + F[r + 8] * dz;
+      if (Math.abs(lx) > T.hx + 0.05 || Math.abs(lz) > T.hz + TREAD.foot) continue;
+      const leg = Math.floor(odo / TREAD.stride) & 1 ? 'Lleg' : 'Rleg';
+      if (e.k === 'spikes') {
+        e.hits++;
+        opWound(g, o, leg, TREAD.nail, TREAD.nailBl, 'nail');
+      } else {
+        jawShut(g, e);
+        opWound(g, o, leg, TREAD.jaw, TREAD.jawBl, 'jaw');
+      }
+    }
+  }
+}
+// THE PETROL BOMB (the yard): the bottle breaks where it lands. What is inside becomes a film on the ground, the same film a holed tank leaves, already
+// alight from the wick; whoever stands within FIREB.splash of the break, him included, takes FIREB.wet litres on their clothes, alight too. Fuel on a
+// body burns away at petrol's own rate over FIREB.area of cloth, then the cloth burns FIREB.cloth seconds more; all that time the body takes the heat of
+// standing in flames (VEH.flame) and adds it up as the fuel fire's own thermal dose. A burning body lights petrol it walks into and heats what it
+// touches. He puts himself out by going prone (rolling it out): the dead do not know to. The splash, the share, the area and the cloth time are my numbers.
+const FIREB = { L: 0.75, splash: 1.1, wet: 0.12, area: 0.3, cloth: 12, near: 1.0, nearQ: 30 };
+function fireBottle(g, x, z) {
+  const s = g.s;
+  if (!s.pools) s.pools = [];
+  let L = FIREB.L;
+  const wet = (e) => {
+    if (L < FIREB.wet + 0.1) return;
+    L -= FIREB.wet;
+    e.wet = (e.wet || 0) + FIREB.wet;
+    e.lit = 1;
+    e.litT = FIREB.cloth;
+  };
+  mscale(1); // the dead's own scale
+  for (const ze of zEnts(g)) {
+    if (ze.st === ST.DOWN) continue;
+    const m = zOf(g, ze);
+    if (m && Math.hypot(m.hull.pos.x * MS - x, m.hull.pos.z * MS - z) < FIREB.splash) {
+      wet(ze);
+      zAlert(g, ze, 'touch');
+    }
+  }
+  mscale(0);
+  const o = op(g);
+  if (o && alive(o) && Math.hypot(px(g, o.b) - x, pz(g, o.b) - z) < FIREB.splash) {
+    wet(o);
+    radio(g, 'YOU', 'It is on me. Get down and roll.');
+  }
+  const P = { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, L, fire: 0, of: -1, t: 0 };
+  s.pools.push(P);
+  s.traps = 1;
+  noise(g, x, z, 10, 'glass');
+  vehLight(g, P, 'the wick');
+}
+function litStep(g) {
+  // ten times a second: bodies alight, and unlit petrol that fire has reached
+  const s = g.s,
+    o = op(g),
+    dose = Math.pow(VEH.flame, 4 / 3) * 0.1,
+    lit = [];
+  const one = (e, x, z) => {
+    if (e.wet > 0) e.wet = Math.max(0, e.wet - ((VEH.rate * FIREB.area) / VEH.rho) * 0.1);
+    else if ((e.litT -= 0.1) <= 0) e.lit = 0;
+    lit.push([x, z]);
+  };
+  for (const ze of zEnts(g)) {
+    if (!ze.lit) continue;
+    const m = zOf(g, ze);
+    if (!m) continue;
+    const x = m.hull.pos.x * MS,
+      z = m.hull.pos.z * MS;
+    one(ze, x, z);
+    if (ze.st !== ST.DOWN) vehBurnZ(g, ze, m, dose);
+    if (o && alive(o) && !o.lit && Math.hypot(px(g, o.b) - x, pz(g, o.b) - z) < FIREB.near) vehBurnOp(g, o, Math.pow(FIREB.nearQ, 4 / 3) * 0.1, false);
+  }
+  if (o && o.lit) {
+    if (o.stance === STANCE.PRONE || !alive(o)) {
+      o.lit = 0;
+      o.wet = 0;
+      if (alive(o)) radio(g, 'YOU', 'Rolled it out.');
+    } else {
+      one(o, px(g, o.b), pz(g, o.b));
+      vehBurnOp(g, o, dose, false);
+    }
+  }
+  for (const P of s.pools || []) {
+    if (P.fire || !(P.L > 0.05)) continue;
+    const r = poolR(P);
+    if (lit.some((q) => Math.hypot(q[0] - P.x, q[1] - P.z) < r)) vehLight(g, P, 'something burning walked into it');
+    else if (s.pools.some((Q2) => Q2.fire && Q2.L > 0 && Math.hypot(Q2.x - P.x, Q2.z - P.z) < poolR(Q2) + r)) vehLight(g, P, 'fire reached it');
+  }
+}
 function trapStep(g) {
   const s = g.s,
     w = g.w;
@@ -820,12 +1108,19 @@ function trapStep(g) {
     if (!s.ents.some((e) => e.t === 'trap')) return;
     s.traps = 1;
   }
-  for (const e of s.ents) {
-    if (e.t !== 'trap' || e.st !== ST.OK) continue;
+  if (!g._trapL || g._trapN !== s.ents.length) {
+    g._trapL = s.ents.filter((e) => e.t === 'trap');
+    g._trapN = s.ents.length;
+  }
+  const o = op(g);
+  if (o && alive(o)) opOnTraps(g, o);
+  if (s.steps % 6 === 0) litStep(g);
+  for (const e of g._trapL) {
+    if (e.st !== ST.OK) continue;
     if (e.tear) {
-      e.st = ST.DOWN;
+      e.st = ST.GONE;
       for (const b of e.parts) w.remove(b);
-      noise(g, px(g, e.b), pz(g, e.b), 6, 'impact');
+      noise(g, e.ends ? (e.ends[0][0] + e.ends[1][0]) / 2 : 0, e.ends ? (e.ends[0][1] + e.ends[1][1]) / 2 : 0, 6, 'impact');
       radio(g, 'YOU', 'The tripwire tore out at ' + e.peak + ' N.');
     } else if (e.k === 'rattle' && ((s.steps | 0) - e.at) % TRAP.rattle.every === 0) {
       const wd = windAt(g),
@@ -834,6 +1129,49 @@ function trapStep(g) {
         noise(g, px(g, e.b), pz(g, e.b), Math.min(TRAP.rattle.max, v * TRAP.rattle.per), 'rattle');
     }
   }
+}
+// LIFTING A TRAP HE SET: bare hands, half the time it took to set (a sprung jaw trap is forced open again in the same time). It goes back in his kit.
+function trapNear(g) {
+  const o = op(g),
+    x = px(g, o.b),
+    z = pz(g, o.b);
+  let best = null,
+    bd = 1.5;
+  for (const e of g.s.ents) {
+    if (e.t !== 'trap' || !(e.st === ST.OK || (e.sprung && e.st === ST.DOWN))) continue;
+    let d;
+    if (e.ends) {
+      const A = e.ends[0],
+        B = e.ends[1],
+        ux = B[0] - A[0],
+        uz = B[1] - A[1],
+        t = Math.max(0, Math.min(1, (ux * (x - A[0]) + uz * (z - A[1])) / (ux * ux + uz * uz)));
+      d = Math.hypot(x - A[0] - ux * t, z - A[1] - uz * t);
+    } else d = Math.hypot(px(g, e.b) - x, pz(g, e.b) - z);
+    if (d < bd) {
+      bd = d;
+      best = e;
+    }
+  }
+  return best;
+}
+function pickSecs(e) {
+  return Math.max(1, TRAP[e.k].secs / 2);
+}
+function applyTrapLift(g) {
+  const e = trapNear(g);
+  if (!e || !busyOk(g)) return false;
+  busyStart(g, { k: 'pick', c: e.id, n: Math.round(pickSecs(e) * 60), txt: 'Lifting the ' + TRAP[e.k].n.toLowerCase() });
+  return true;
+}
+function pickDone(g, id) {
+  const s = g.s,
+    e = s.ents[id];
+  if (!e || e.t !== 'trap' || e.st === ST.GONE) return;
+  for (const b of e.parts || [e.b]) g.w.remove(b);
+  e.st = ST.GONE;
+  s.kit.traps[e.k] = (s.kit.traps[e.k] | 0) + 1;
+  radio(g, 'YOU', TRAP[e.k].n + ' lifted and packed.');
 }
 
 // =============================== WHAT USE WOULD DO HERE =================================
@@ -888,7 +1226,18 @@ function useInfo(g) {
       noise: GLASS.noise,
       why: 'Break the glass first',
     };
-  const c = cacheNear(g);
+  const c = cacheNear(g),
+    tr = c ? null : trapNear(g);
+  if (tr)
+    return {
+      cmd: ['U'],
+      name: TRAP[tr.k].n + (tr.sprung ? ', sprung' : tr.hold ? ', holds ' + tr.hold + ' N' : ''),
+      act: 'LIFT IT',
+      tool: 'Bare hands',
+      skill: '',
+      note: pickSecs(tr) + ' s, back into the kit' + (tr.hits ? ' · ' + tr.hits + (tr.k === 'spikes' ? ' trod on it' : ' caught') : tr.peak ? ' · took ' + tr.peak + ' N' : ''),
+      noise: 0,
+    };
   if (c) {
     const n = (c.hid || []).length,
       seen = !!c.seen;

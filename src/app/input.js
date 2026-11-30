@@ -45,12 +45,16 @@ function setupTwin() {
     const v = [VERB.BAND, VERB.MED, VERB.SEARCH, VERB.PRY, VERB.LIFT].find((x) => av.indexOf(x) >= 0);
     const u = A.uinfo;
     /* bleeding first, then the bite, then the yard */ if (v != null) doCmd(['a', v, 0, 0]);
+    else if (u && u.cmd) doCmd(u.cmd); /* a trap of his own to lift */
     else showRadio('YOU', u && u.why ? u.why + '.' : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.');
   });
   press('tswp', () => {
     const k = A.g.s.kit,
       n = (A.wsel | 0) + 1;
-    A.wsel = n === 2 && !(k.thr.gren > 0) ? 0 : n % 3;
+    let n2 = n;
+    if (n2 === 2 && !(k.thr.gren > 0)) n2 = 3;
+    if (n2 === 3 && !(k.thr.petrol > 0)) n2 = 0;
+    A.wsel = n2 % 4; /* weapon, weapon, grenade, petrol bomb */
     A.prevKey = '';
     SFX.blip();
     refreshHUD();

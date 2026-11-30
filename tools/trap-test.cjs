@@ -1,6 +1,6 @@
 // a trap between him and a zombie that walks at him: Rook stands RANGE m from the nearest zombie, the trap is set DIST m in front of him across its way,
 // it is told he is there, and what happens is printed (did it touch the trap, did it fall, the push on the wire, the wounds a board left, how long it took to reach him).
-// node tools/trap-test.cjs <seed> <wire|cordwire|spikes|none> [range 8] [dist 3]
+// node tools/trap-test.cjs <seed> <wire|cordwire|spikes|jaw|none> [range 8] [dist 3]   (TIED=1: the wire holds what its line holds, as when both ends are tied off)
 require('../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']);
 G._dbg = process.env.DBG;
 const Gm = G.game,
@@ -34,6 +34,7 @@ if (kind !== 'none') {
   s.kit.tools.hammer = 5;
   Gm._trapSet(g, { id: kind, p: { x: zx, z: zz - range + dist, fx: 0, fz: 1 } });
   te = s.ents[s.ents.length - 1];
+  if (process.env.TIED && te.hold) te.hold = Gm.TRAP[kind].line; // as if both ends were tied to something solid
 }
 const mech = Gm.zOf(g, e),
   cr = Gm.zCr(mech);

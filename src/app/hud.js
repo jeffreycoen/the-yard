@@ -405,12 +405,14 @@ function refreshAct() {
   document.body.classList.toggle('foc', !!A.focus);
   if (tw) {
     const v = twinVerb(g),
-      wp = v && v !== VERB.GREN ? s.kit.ready[v - VERB.W1] : null,
+      wp = v && !isThr(v) ? s.kit.ready[v - VERB.W1] : null,
       W2 = wp ? Gm.WPN[wp.id] : null;
     $('tatk').innerHTML =
-      (v === VERB.GREN ? 'THROW' : 'ATTACK') +
+      (isThr(v) ? 'THROW' : 'ATTACK') +
       '<small>' +
-      (v === VERB.GREN
+      (v === VERB.PETROL
+        ? 'petrol bomb · ' + s.kit.thr.petrol
+        : v === VERB.GREN
         ? 'grenade · ' + s.kit.thr.gren
         : W2
           ? W2.n + (W2.c === 'gun' ? ' · ' + s.kit.ammo[W2.a] : '')
@@ -422,7 +424,7 @@ function refreshAct() {
     const av = Gm.availableVerbs(g);
     const uv = [VERB.BAND, VERB.MED, VERB.SEARCH, VERB.PRY, VERB.LIFT].find((x) => av.indexOf(x) >= 0);
     const ui = Gm.useInfo(g);
-    $('tuse').disabled = uv == null;
+    $('tuse').disabled = uv == null && !(ui && ui.cmd);
     $('tuse').innerHTML =
       uv === VERB.BAND
         ? 'BANDAGE'
