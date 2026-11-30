@@ -1755,55 +1755,88 @@
         });
     }
   }
+  // (version 74) a bigger-looking blast, drawn only: a white core flash, a fireball that rolls up, sparks, snow and earth thrown out and falling back
+  // under gravity, and a dark smoke column that lingers several seconds. Counts, sizes and colours are my choices; the simulation never sees them.
   function fxBlast(x, z, r, SC) {
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < 14; i++)
+      spawn(x, 0.5 + Math.random() * 0.6, z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.12 + Math.random() * 0.1, 1.6 + Math.random() * 1.2, 1, 0.97, 0.85, 0.9, true, 0, 1.6);
+    for (let i = 0; i < 90; i++) {
       const a = Math.random() * 6.283,
-        v = Math.random() * r * 1.6,
-        up = 1 + Math.random() * 5;
+        v = Math.random() * r * 2.2,
+        up = 1.5 + Math.random() * 6;
       spawn(
         x,
-        0.4,
+        0.3 + Math.random() * 0.6,
         z,
         Math.cos(a) * v,
         up,
         Math.sin(a) * v,
-        0.3 + Math.random() * 0.4,
-        0.5 + Math.random() * 0.7,
+        0.35 + Math.random() * 0.55,
+        0.8 + Math.random() * 1.2,
         1,
-        0.45 + Math.random() * 0.3,
-        0.1,
-        0.35,
+        0.35 + Math.random() * 0.4,
+        0.06,
+        0.45,
         true,
-        -2,
-        1.3,
+        -1.5,
+        1.6,
       );
     }
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 70; i++) {
       const a = Math.random() * 6.283,
-        v = Math.random() * r * 0.7;
+        v = Math.random() * r * 0.9,
+        dk = 0.1 + Math.random() * 0.12;
+      spawn(
+        x + Math.cos(a) * Math.random() * 0.8,
+        0.4 + Math.random() * 1.2,
+        z + Math.sin(a) * Math.random() * 0.8,
+        Math.cos(a) * v,
+        1.2 + Math.random() * 3,
+        Math.sin(a) * v,
+        2.5 + Math.random() * 3,
+        1.2 + Math.random() * 1.4,
+        dk,
+        dk,
+        dk * 1.1,
+        0.7,
+        false,
+        0.35,
+        1.8,
+      );
+    }
+    for (let i = 0; i < 70; i++) {
+      const a = Math.random() * 6.283,
+        v = 3 + Math.random() * 9,
+        snow = Math.random() < 0.55,
+        c = snow ? 0.85 + Math.random() * 0.15 : 0.12 + Math.random() * 0.12;
       spawn(
         x,
-        0.6,
+        0.15,
         z,
         Math.cos(a) * v,
-        1.5 + Math.random() * 2.5,
+        3 + Math.random() * 7,
         Math.sin(a) * v,
-        1.4 + Math.random() * 1.4,
-        1.0 + Math.random() * 0.9,
-        0.16,
-        0.16,
-        0.18,
-        0.55,
+        1.2 + Math.random() * 1.2,
+        0.05 + Math.random() * 0.1,
+        c,
+        snow ? c : c * 0.8,
+        snow ? Math.min(1, c * 1.05) : c * 0.6,
+        1,
         false,
-        0.3,
-        1.2,
+        -9.8,
+        0,
       );
+    } /* snow and earth thrown up by the blast */
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * 6.283,
+        v = 5 + Math.random() * 14;
+      spawn(x, 0.5, z, Math.cos(a) * v, 1 + Math.random() * 6, Math.sin(a) * v, 0.25 + Math.random() * 0.45, 0.11, 1, 0.75, 0.3, 1, true, -9.8, 0);
     }
-    fxSpark(x, 0.6, z, 40, 1, 0.7, 0.25);
-    fxPuff(x, 0, z, 26, 2.4);
-    flashes.push({ x, y: 1.5, z, r: r * 3.2, c: [1.2, 0.75, 0.35], t: 0, life: 0.5 });
+    fxPuff(x, 0, z, 40, 3.2);
+    flashes.push({ x, y: 1.5, z, r: r * 6, c: [2.2, 1.5, 0.8], t: 0, life: 0.9 });
+    flashes.push({ x, y: 0.6, z, r: r * 2.5, c: [3, 2.6, 2], t: 0, life: 0.18 });
     if (SC) {
-      SC.scorch.push([x, z, r * 0.55]);
+      SC.scorch.push([x, z, r * 0.8]);
       if (SC.scorch.length > 12) SC.scorch.shift();
     }
   }

@@ -62,6 +62,7 @@ function seesZ(g, ze) {
   return false;
 }
 function zRiseNow(g, e) {
+  if (e.riseLeft) return; // already settling on its feet
   if (e.noRise) {
     e.fellT = 0;
     return;
@@ -127,20 +128,36 @@ function zRiseNow(g, e) {
       th.eT = { x: th.e.x, y: th.e.y, z: th.e.z };
     }
   } // its controller starts afresh, as when it was first built
+  e.riseLeft = ZRISE.n;
+  mscale(0);
+  e.park = 0;
+  e.still = 0;
+  e.run = 0;
+} /* it then settles on its feet over the next game steps, ZRISE.per of its own steps in each (zRiseStep), out of his sight */
+// (version 74) the settling of a zombie stood up by rule is spread over a dozen game steps: done all at once it took 60 to 95 ms in one step on a desktop, a visible freeze on a phone.
+// While it settles, the others are held still during its own steps, and it is held still during theirs (the same as before, only spread out).
+const ZRISE = { n: 480, per: 40 };
+function zRiseStep(g, e) {
+  const s = g.s,
+    zm = zOf(g, e);
   const held = [];
   for (const m of s.zw.mechs)
     if (m !== zm) {
       held.push([m, m.frozen, m.links.map((b) => b.frozen)]);
       m.frozen = 1;
       for (const b of m.links) b.frozen = 1;
-    } /* the others are held still meanwhile: no game time passes for them (before, they ran these 4 s too, and jumped up to 0.6 m in one frame) */
-  for (let i = 0; i < 480; i++) Mx.stepWorld(s.zw, null); // and it settles on its feet as it did when it was first placed (no game time passes: part of the same rule)
+    }
+  const n = Math.min(ZRISE.per, e.riseLeft);
+  for (let i = 0; i < n; i++) Mx.stepWorld(s.zw, null);
   for (const [m, f, lf] of held) {
     m.frozen = f;
     m.links.forEach((b, i) => (b.frozen = lf[i]));
   }
+  e.riseLeft -= n;
+  if (e.riseLeft > 0) return;
+  e.riseLeft = 0;
+  e.fellT = 0;
   mechSync(g, zm);
-  mscale(0);
   e.park = 0;
   e.still = 0;
   e.run = 0;

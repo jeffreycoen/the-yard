@@ -57,7 +57,9 @@ function zTick(g) {
   const Z = zEnts(g);
   if (!Z.length || Z.every((e) => e.park)) return;
   mscale(1);
+  for (const e of Z) if (e.riseLeft) zRiseStep(g, e); /* (version 74) one stood up by rule settles a part at a time */
   for (const e of Z) {
+    if (e.riseLeft) continue;
     const m = zOf(g, e);
     if (m.zwA) zwStep(g, e, m);
     else zPre(g, e, m);
@@ -74,6 +76,14 @@ function zTick(g) {
   } /* (version 71) far from him its body is solved with fewer passes: cheaper, a little softer in the joints; within ZD.farD metres it gets the full 20 */
   const all = { links: [] };
   for (const m of zw.mechs) for (const b of m.links) all.links.push(b);
+  const rising = [];
+  for (const e of Z)
+    if (e.riseLeft) {
+      const m = zOf(g, e);
+      rising.push([m, m.frozen, m.links.map((b) => [b.frozen, b.v.x, b.v.y, b.v.z, b.w.x, b.w.y, b.w.z])]);
+      m.frozen = 1;
+      for (const b of m.links) b.frozen = 1;
+    } /* still settling: held where it is while the others take their steps */
   for (let k = 0; k < MSUB; k++) {
     Mx.stepWorld(zw, (cw) => mechContacts(g, cw, all));
     if (!zw.mechs[0].frozen) mechAfter(g, zw, zw.mechs[0]);
@@ -83,9 +93,21 @@ function zTick(g) {
     zwTouch(g, zw);
     for (const m of zw.mechs) mechSync(g, m);
   }
+  for (const [m, f, L] of rising) {
+    m.frozen = f;
+    m.links.forEach((b, i) => {
+      b.frozen = L[i][0];
+      b.v.x = L[i][1];
+      b.v.y = L[i][2];
+      b.v.z = L[i][3];
+      b.w.x = L[i][4];
+      b.w.y = L[i][5];
+      b.w.z = L[i][6];
+    });
+  }
   zw.events.length = 0;
-  for (const e of Z) zPost(g, e, zOf(g, e));
-  for (const e of Z) zwCheck(g, e, zOf(g, e));
+  for (const e of Z) if (!e.riseLeft) zPost(g, e, zOf(g, e));
+  for (const e of Z) if (!e.riseLeft) zwCheck(g, e, zOf(g, e));
   mscale(0);
 }
 // FROZEN (version 65): a zombie that has not yet seen, heard or smelt him is held by rule where it stands: its body is not stepped, its joints not solved,

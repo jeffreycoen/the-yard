@@ -789,3 +789,12 @@ Measured (tools/walk-test.cjs, 6 seeds, him 8 m ahead or 60 degrees to the side)
 Shortfalls: after a handover while walking, the physics body usually falls within about 3 s, because coldsnap's balance cannot catch its walking speed. So a hit nearly always knocks it down, and it falls as it reaches him. In 1 of 3 test hits it stayed up and walked on 4 s later. A part can jump about 5 cm at handover (a foot meeting the ground). The head and the pack are posed rigid on the chest while walking. The walk does not climb steps or slopes beyond following the ground height; anything it meets hands it to physics. Real gun rounds were not fired in the Node test (the harness's rounds did not fly); the hit path was tested with the strike rule directly.
 
 New reference run recorded (seed 184832932, hash 47f21fcd).
+
+## Version 74: no freeze when a zombie is stood up, a grenade you can follow, and a bigger blast
+
+- Freezes. A zombie stood up by rule (out of his sight, after lying long enough) settled on its feet in 480 of its own steps inside one game step: 60 to 95 ms on the test machine, likely a third to half a second on a phone. The settling now runs 40 steps in each of the next 12 game steps (about 5 ms each). While it settles the others are held during its steps and it is held during theirs, as before.
+- A game step that throws an error now stops the game with a message on screen (the error, seed and step), instead of a silent freeze.
+- The grenade blast step itself takes about 40 ms on the test machine (300 fragments made and stepped at once). Not changed.
+- The thrown grenade is drawn with a ring of the same size on screen at any zoom, a trail, a line down to the ground while in the air, and on the ground a red warning disc with the fuse left as a shrinking arc that pulses faster near the end.
+- The blast looks bigger (drawn only): a white core flash, a larger fireball, sparks, snow and earth thrown out and falling back, a dark smoke column lasting several seconds, a shock ring over the ground, a full-screen flash and harder shake the closer he is, and a sharp crack before a longer boom. Counts, sizes and colours are my choices.
+- Measured, not changed: the blast wave pushes a zombie 1.5 m away by roughly 0.2 m/s across its whole body, about what a real hand grenade's wave does to a person; the harm comes from fragments: 7 to 11 hits at 1.5 m, 3 to 4 at 3 m, 0 or 1 at 5 m (seeds 12345, 4242, 777). It fell in 1 of 3 runs at 1.5 m and none farther; none were killed, since only a brain wound kills one.

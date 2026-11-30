@@ -75,10 +75,13 @@ const SFX = {
     noiseBurst(0.25, 0.5, 2200);
     tone(140, 50, 0.25, 'sine', 0.25);
   },
-  blast: () => {
-    noiseBurst(0.9, 0.8, 500);
-    tone(70, 30, 0.8, 'sine', 0.35);
-  },
+  blast: (near) => {
+    const k = 0.6 + 0.4 * (near || 0);
+    noiseBurst(0.16, 0.9 * k, 7000);
+    noiseBurst(2.2, 0.95 * k, 420);
+    tone(95, 26, 1.6, 'sine', 0.5 * k);
+    tone(48, 22, 2.4, 'triangle', 0.3 * k, 0.06);
+  } /* (version 74) a sharp crack, then a long low boom and rumble, louder near him */,
   dash: () => tone(160, 90, 0.12, 'triangle', 0.06),
   pick: () => {
     tone(660, 660, 0.08, 'sine', 0.08);

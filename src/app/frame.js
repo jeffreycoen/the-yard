@@ -81,7 +81,14 @@ function frame(t) {
       A.prevF.set(F);
       const nb = s.noise.length,
         nf = (s.fx || []).length;
-      const busy = Gm.tick(g);
+      let busy;
+      try {
+        busy = Gm.tick(g);
+      } catch (err) {
+        gameErr(err);
+        A.acc = 0;
+        break;
+      } /* (version 74) an error in a game step is shown on screen, not left as a silent freeze */
       A.acc -= C.DT;
       n++;
       fxScan(g, nb, nf);
@@ -241,8 +248,13 @@ function fxScan(g, nb, nf) {
   const fx = s.fx || [];
   for (let i = nf; i < fx.length; i++) {
     SCN.fxBlast(fx[i][0], fx[i][1], fx[i][2], A.sc);
-    A.shake = 0.5;
-    SFX.blast();
+    const p = opPos(),
+      d = p ? Math.hypot(p[0] - fx[i][0], p[1] - fx[i][1]) : 20,
+      near = Math.max(0, 1 - d / 18);
+    A.shake = Math.max(A.shake || 0, 0.5 + 0.8 * near);
+    A.blastFx = (A.blastFx || []).concat([{ x: fx[i][0], z: fx[i][1], t: 0 }]);
+    A.flashK = Math.max(A.flashK || 0, 0.35 + 0.5 * near);
+    SFX.blast(near);
   }
   scanEnts();
   // tracers
@@ -326,4 +338,20 @@ function fxScan(g, nb, nf) {
   }
   A.lastHp = hp;
   if (s.radio.length > A.lastRadio) refreshHUD();
+}
+
+// (version 74) a game step that throws: the game stops where it is and says so on screen, with the message to pass on
+function gameErr(err) {
+  if (A.errShown) return;
+  A.errShown = 1;
+  console.error('game step', err);
+  const d = document.createElement('div');
+  d.style.cssText =
+    'position:fixed;left:12px;right:12px;top:30%;z-index:99;background:#2a0d0d;color:#ffd6d6;border:2px solid #ff5a5a;border-radius:10px;padding:14px;font:14px/1.4 system-ui,sans-serif;white-space:pre-wrap';
+  d.textContent =
+    'The game hit an error and stopped here.\nPlease send this to Claude:\n\n' +
+    String((err && err.stack) || err).slice(0, 600) +
+    '\n\nseed ' + (A.g && A.g.s ? A.g.s.seed : '?') + ', step ' + (A.g && A.g.s ? A.g.s.steps : '?') + '\n(tap to close)';
+  d.onclick = () => d.remove();
+  document.body.appendChild(d);
 }

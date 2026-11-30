@@ -382,6 +382,62 @@ function draw(alpha, t, dt) {
     if (k > 0) top.wline(tr.a, tr.b, px(3), [tr.c[0], tr.c[1], tr.c[2], k]);
   }
   A.trails = A.trails.filter((tr) => tr.t < 0.22);
+  // (version 74) a thrown grenade, drawn so it can be followed on a phone: a ring of the same size on screen whatever the zoom, a trail of where it has been,
+  // and on the ground beneath it a red warning disc with the fuse left shown as a shrinking arc, pulsing faster as it runs down
+  {
+    const live = {};
+    for (const e of s.ents) {
+      if (e.t !== 'gren' || e.st !== ST.OK) continue;
+      live[e.id] = 1;
+      const o = e.b * S,
+        x = F[o],
+        y = F[o + 1],
+        z = F[o + 2];
+      const GT = A.grenTr || (A.grenTr = {}),
+        tr = GT[e.id] || (GT[e.id] = []),
+        last = tr[tr.length - 1];
+      if (!last || Math.hypot(last[0] - x, last[1] - y, last[2] - z) > 0.08) {
+        tr.push([x, y, z]);
+        if (tr.length > 40) tr.shift();
+      }
+      for (let i = 1; i < tr.length; i++) top.wline(tr[i - 1], tr[i], px(3), [1, 0.85, 0.3, 0.1 + (0.6 * i) / tr.length]);
+      const fl = Math.max(0, e.fuse) / Gm.GREN.fuse,
+        pl = 0.5 + 0.5 * Math.sin(t * (0.008 + 0.03 * (1 - fl))),
+        gr = 0.6;
+      top.disc(x, z, gr, 0.03, [1, 0.12, 0.08, 0.15 + 0.25 * pl], 28);
+      top.ring(x, z, gr, 0.03, [1, 0.2, 0.1, 0.95], 32, px(2.5));
+      if (fl > 0) top.arc(x, z, gr + 0.14, 0.03, 0, Math.PI * 2 * fl, [1, 0.85, 0.2, 0.95], px(4), 32);
+      top.disc(x, z, px(7), y, [1, 0.95, 0.4, 0.75], 14);
+      top.ring(x, z, px(13), y, [1, 0.95, 0.3, 0.6 + 0.4 * pl], 20, px(3));
+      if (y > 0.15) top.wline([x, y, z], [x, 0.03, z], px(1.5), [1, 0.9, 0.3, 0.45]);
+    }
+    if (A.grenTr) for (const id in A.grenTr) if (!live[id]) delete A.grenTr[id];
+  }
+  // (version 74) a blast: a shock ring racing out over the ground, a glow that fades, and the whole screen flashing (drawn only)
+  if (A.blastFx && A.blastFx.length) {
+    for (const b of A.blastFx) {
+      b.t += dt;
+      const k = Math.min(1, b.t / 0.45),
+        e1 = 1 - (1 - k) * (1 - k);
+      top.disc(b.x, b.z, 1.2 + 2.5 * e1, 0.04, [1, 0.6, 0.2, 0.45 * (1 - k)], 32, [1, 0.4, 0.1, 0]);
+      top.ring(b.x, b.z, 0.6 + 8 * e1, 0.05, [1, 0.95, 0.85, 0.9 * (1 - k)], 48, px(5));
+      top.ring(b.x, b.z, 0.4 + 5.5 * e1, 0.05, [1, 0.6, 0.25, 0.6 * (1 - k)], 40, px(3));
+    }
+    A.blastFx = A.blastFx.filter((b) => b.t < 0.45);
+  }
+  {
+    let el = A.flashEl;
+    if (!el && A.flashK > 0) {
+      el = A.flashEl = document.createElement('div');
+      el.style.cssText =
+        'position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(circle,rgba(255,244,214,1) 0%,rgba(255,170,70,0.75) 55%,rgba(255,110,30,0.4) 100%);opacity:0';
+      document.body.appendChild(el);
+    }
+    if (el) {
+      A.flashK = Math.max(0, (A.flashK || 0) - dt * 2.6);
+      el.style.opacity = A.flashK.toFixed(3);
+    }
+  }
   // aim: reticle, trajectory, predicted noise and blast
   if (A.aim && A.aimW && canAim()) {
     const p0 = aimPos(),
