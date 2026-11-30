@@ -12,18 +12,19 @@
 // two fifths of m r r where a solid cylinder's is a half, so it picks up speed about 7% quicker than a true log would). In the zombies' world each ball
 // meets the dead as its own body with its own share of the log's weight, and the welds bring the rest of the log's weight to bear over the next steps.
 // WHAT THE LOGS DO TO THE DEAD is worked out as for a hung load (rigs.js, rigTouch): half the solver's push in each contact times the speed the two closed at.
-// Every size, weight and slope here is my number: green pine at 800 kg a cubic metre, slopes of about 16 degrees.
+// Every size, weight and slope here is my number: green oak at 1,100 kg a cubic metre, a front slope of about 16 degrees.
 const HILLC = {
   sizes: [
-    { H: 2.3, back: 4, top: 2, run: 8, half: 3, side: 3 }, // tried first; the smaller one where the yard has no room for it
-    { H: 1.7, back: 3, top: 2, run: 6, half: 2, side: 2 },
-    { H: 1.45, back: 2, top: 2, run: 5, half: 2, side: 2 },
+    { H: 2.3, back: 4, top: 2, run: 8, half: 3, side: 4 }, // tried first; the smaller ones where the yard has no room for it. No face steeper than 30 degrees.
+    { H: 1.7, back: 3, top: 2, run: 6, half: 2, side: 3 },
+    { H: 1.45, back: 3, top: 2, run: 5, half: 2, side: 3 },
+    { H: 1.2, back: 2, top: 2, run: 4, half: 2, side: 2 },
   ],
   thick: 0.3,
   out: 4, // clear ground kept past the foot of the front slope, metres
   foot: 2, // how many of the dead stand at the foot
-  log: { n: 3, r: 0.4, kgm: 402, ball: 0.6 }, // 0.8 m through, green pine: 402 kg for each metre of length; ball: the most that lies between the middles of two balls of a log
-  low: 2.9, // how far down the slope from the top edge the lowest log lies
+  log: { n: 3, r: 0.45, kgm: 700, ball: 0.6 }, // 0.9 m through, green oak at 1,100 kg a cubic metre: 700 kg for each metre of length; ball: the most that lies between the middles of two balls of a log
+  low: 3.1, // how far down the slope from the top edge the lowest log lies
   stake: { at: 0.5, h: 0.3 },
 };
 RIGC.logs = { n: 'Log rope' };
@@ -139,11 +140,12 @@ function hillSpot(M, occ, L, R) {
   const uv = (q) => [(q[0] - h.x) * h.ux + (q[1] - h.z) * h.uz, (q[1] - h.z) * h.ux - (q[0] - h.x) * h.uz],
     spot = (i) => {
       const u = h.run + 1 + i * 1.1 + rk.range(0, 0.3),
-        v = (i % 2 ? 0.7 : -0.7) + rk.range(-0.3, 0.3);
+        v = (i % 2 ? 0.7 : -0.7) + rk.range(-0.3, 0.3),
+        yaw = Math.round((Math.atan2(h.ux, h.uz) + rk.range(-0.9, 0.9)) * 1000) / 1000; // (version 96) it faces away from the hill, give or take 50 degrees, so he can stand at the stake behind it unseen. It takes a pace of ZPACE the way it faces as it finds its feet (yard-layout.js), so it is set down that far back
       return [
-        Math.round((h.x + u * h.ux - v * h.uz) * 100) / 100,
-        Math.round((h.z + u * h.uz + v * h.ux) * 100) / 100,
-        Math.round(rk.range(-Math.PI, Math.PI) * 1000) / 1000,
+        Math.round((h.x + u * h.ux - v * h.uz - ZPACE * Math.sin(yaw)) * 100) / 100,
+        Math.round((h.z + u * h.uz + v * h.ux - ZPACE * Math.cos(yaw)) * 100) / 100,
+        yaw,
       ];
     };
   let n = 0;
@@ -269,8 +271,28 @@ function hillPlace(g, ent) {
 function rigBods(e) {
   return e.bods || [e.load];
 }
-// the slope under Rook's feet, where he stands on the hill: how much the ground rises each metre east and north (gx, gz), the slope's sine and cosine, and the
-// unit line straight down it (tx, ty, tz). Null on level ground or when his feet are off the ground.
+// ROOK'S FEET ON THE HILL (version 96). Rook is one upright box with no legs; on the level the floor carries it. On the hill a box cannot stand as a person does:
+// its lower edge digs into a slope and catches on the few centimetres between the squares of a corner piece. So on the hill his legs are stood in for as his
+// grip is: each step his feet are brought to the highest ground under him, a little clear of it, no faster than a person rises or drops. The earth still stops
+// everything else, and still stops him from the side.
+function hillFoot(g, o) {
+  const h = g.M && g.M.hill;
+  if (!h || o.st === ST.DOWN) return;
+  const F = g.w.F,
+    b = o.b * S,
+    x = F[b + O.PX],
+    z = F[b + O.PZ],
+    r = Math.max(F[b + O.HX], F[b + O.HZ]) + 0.05;
+  let top = Mx.hillAt(h, x, z);
+  for (let k = 0; k < 8; k++)
+    top = Math.max(top, Mx.hillAt(h, x + r * C.fm.cos(k * 0.7853981), z + r * C.fm.sin(k * 0.7853981)));
+  if (top <= 0) return;
+  const up = top + 0.03 - (F[b + O.PY] - F[b + O.HY]);
+  if (up < -0.35) return; // in the air above it: he falls to it
+  F[b + O.VY] = Math.max(-3, Math.min(2.5, up / DT));
+  g.w.wake(o.b);
+}
+// the slope under Rook, where he is on the hill: how much the ground rises each metre east and north (gx, gz) and the slope's sine and cosine. Null on level ground.
 function hillSlope(g, o) {
   const h = g.M && g.M.hill;
   if (!h) return null;
@@ -278,7 +300,7 @@ function hillSlope(g, o) {
     b = o.b * S,
     st = g.s.stick,
     sl0 = st ? Math.hypot(st[0], st[1]) || 1 : 1,
-    lead = F[b + O.HX] + 0.1; // his body is a box: its leading edge meets a slope before its middle does, so the ground is read there when the middle is still on the level
+    lead = F[b + O.HX] + 0.1;
   let x = F[b + O.PX],
     z = F[b + O.PZ],
     y = Mx.hillAt(h, x, z);
@@ -287,12 +309,12 @@ function hillSlope(g, o) {
     z += (st[1] / sl0) * lead;
     y = Mx.hillAt(h, x, z);
   }
-  if (y <= 0 || F[b + O.PY] - F[b + O.HY] - y > 0.2) return null;
+  if (y <= 0 || F[b + O.PY] - F[b + O.HY] - y > 0.4) return null;
   const d = 0.05,
     gx = (Mx.hillAt(h, x + d, z) - Mx.hillAt(h, x - d, z)) / (2 * d),
     gz = (Mx.hillAt(h, x, z + d) - Mx.hillAt(h, x, z - d)) / (2 * d),
     gl = Math.hypot(gx, gz);
   if (gl < 0.02 || gl > 3) return null;
   const n = Math.hypot(1, gl);
-  return { gx, gz, sin: gl / n, cos: 1 / n, tx: -gx / (gl * n), ty: -gl / n, tz: -gz / (gl * n) };
+  return { gx, gz, sin: gl / n, cos: 1 / n };
 }

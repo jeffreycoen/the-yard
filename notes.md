@@ -983,3 +983,16 @@ Asked for: "A small brick building", then, asked how he should bring a whole bui
 - A grenade 0.3 m from the long wall now breaks it up and it is down and still within 4 s.
 - Not done or left simple: the charge can only be set at the shed's walls, not the long wall; it cannot be picked up again; nothing is drawn of its fuse; his own harm from the burst nearer than 12 m is not measured; the rafters are not fixed to the walls; walls have no openings other than the doorway gap; a wall the burst does not break up still cannot have a hole blown in it; rounds do nothing to walls; phone frame rate unmeasured.
 - Quick tests 34 of 35, the same long-standing failure. Tools: `tools/charge-test.cjs` (`K=0..3` turns the shed, `BIG=n` tries another size of charge), `tools/chargeshot.cjs` (pictures).
+
+## Version 96: getting to the traps
+
+Reported: "traps aren't good or really accessible. i get noticed on my way to them. couldn't climb hill to do log trap."
+
+- Why the hill could not be climbed: its sides were 36 to 40 degrees, more than his grip holds; the back went only at a run; and his body, a box, caught on the steps between the squares of the corner pieces.
+- Now no face is steeper than 30 degrees (the sides are wider; a fourth, smallest hill of 1.2 m is tried last, so 19 yards of 20 still have one). On the hill his legs are stood in for as his grip is: each step his feet are brought to the highest ground under him (`hillFoot` in `hills.js`). Uphill he keeps 0.6 of his speed on the steepest face (was 0.4). He walks up the front, the back, the sides and the corners.
+- A hung load's rope is made fast on the post behind the zombie under it, within 45 degrees of straight behind (`RIGC.behind`). Over 12 yards: 30 of 30, the cleat 137 to 176 degrees from the way it faces, 1.6 m from it.
+- The dead moved to the foot of the hill face away from it, give or take 50 degrees, and are set down a pace back so they end where meant.
+- No rig frame stands on the ground a brick wall or the shed keeps clear.
+- The logs are green oak now, 0.9 m through: 2,240 or 2,800 kg each (were pine, 1,290 or 1,610). Over 8 yards they killed 10 of the 16 they reached (was 8 of 16); the rest lost a leg or could not stand.
+- Not done: nothing marks a way up the hill, since every side goes now. On a slope he is drawn up to 0.2 m above the ground under his middle (his feet are level with the highest ground under his body). Zombies' sight was left alone (the zombie thread is giving them the 3 m and 9 m cones). Cover on the way to a trap is not arranged, and his smell on the wind still reaches about 6 m. I did not play a whole approach from the start to a rope.
+

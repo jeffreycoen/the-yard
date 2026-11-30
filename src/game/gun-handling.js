@@ -291,6 +291,7 @@ function stickStep(g) {
     F[o.b * S + O.WY] = 0;
     F[o.b * S + O.WZ] = 0;
   }
+  hillFoot(g, o); // (version 96) on the hill his legs keep his feet on the ground under him
   /* he turns to the aim; no spin is left in him */ if (!o.stk) return;
   const b = o.b * S,
     st = s.stick,
@@ -306,19 +307,15 @@ function stickStep(g) {
     Math.sqrt((0.8 + s.up.grip) * 0.8) * C.GRAV,
   );
   if (sl) {
-    // going uphill he is slower by the climb (my number: half speed where the ground rises one in 2.5 the way he is going); his feet hold him against the pull down
-    // the slope, as they do when he stands, and what grip is left over is all he has to speed up or pull up with
+    // going uphill he is slower by the climb (my number: 0.6 of his speed where the ground rises one in 1.7 the way he is going), and what his grip has left over
+    // after holding him against the pull down the slope is all he has to speed up with. His feet themselves are hillFoot's (hills.js).
     const rise = Math.max(0, (tx * sl.gx + tz * sl.gz) / (Math.hypot(tx, tz) || 1)),
-      k = 1 / (1 + 2.5 * rise),
+      k = 1 / (1 + 1.2 * rise),
       grip = Math.sqrt((0.8 + s.up.grip) * 0.8) * C.GRAV * sl.cos,
-      pull = C.GRAV * sl.sin,
-      hold = Math.min(pull, grip);
+      pull = C.GRAV * sl.sin;
     tx *= k;
     tz *= k;
     a = Math.min(a, Math.max(0, grip - pull));
-    F[b + O.VX] -= sl.tx * hold * DT;
-    F[b + O.VY] -= sl.ty * hold * DT;
-    F[b + O.VZ] -= sl.tz * hold * DT;
   }
   let dx = tx - vx,
     dz = tz - vz;
@@ -331,7 +328,7 @@ function stickStep(g) {
   const nx = vx + dx,
     nz = vz + dz,
     sp = Math.hypot(nx, nz);
-  w.setVel(o.b, nx + (F[b + O.VX] - vx), F[b + O.VY], nz + (F[b + O.VZ] - vz));
+  w.setVel(o.b, nx, F[b + O.VY], nz);
   w.wakeIsland(o.b);
   if (sp > 0.3 && !s.aimd && s.faceH) {
     const l = Math.hypot(s.faceH[0], s.faceH[1]) || 1;

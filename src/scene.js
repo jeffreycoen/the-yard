@@ -1943,8 +1943,8 @@
           part(0, 0, 0, hx * 1.5, hy * 0.9, hz * 1.5, 2, ROPE, MAT.GEAR); // the rope made fast round it
           part(0, -hy - 0.1, 0, 0.012, 0.1, 0.012, 0, [0.85, 0.16, 0.12], MAT.GEAR); // a red rag on the tail, so the place to cut is easy to find
           if (e.k === 'hoist') {
-            segW(P[0], P[1], P[2], C[0], P[1], C[2], 0.02, ROPE, MAT.GEAR);
-            segW(C[0], P[1], C[2], C[0], C[1], C[2], 0.02, ROPE, MAT.GEAR);
+            segW(P[0], P[1], P[2], e.T[0], e.T[1], e.T[2], 0.02, ROPE, MAT.GEAR);
+            segW(e.T[0], e.T[1], e.T[2], C[0], C[1], C[2], 0.02, ROPE, MAT.GEAR);
             segW(P[0], P[1] - 0.06, P[2], P[0], P[1] + 0.02, P[2], 0.07, CHAIN, MAT.METAL); // the block on the beam
           } else {
             segW(P[0], P[1], P[2], C[0], C[1], C[2], 0.02, ROPE, MAT.GEAR);

@@ -3,7 +3,7 @@
 // A rig is real bodies that were in the yard before he came: a steel frame, something heavy hung from it, and one rope that holds it there. He sets nothing up.
 // He cuts the rope with a blade where it is made fast, or a round cuts it, and from then on the solver has the load: it falls or swings, and what it meets it meets
 // as any body meets another.
-// THE SUSPENDED LOAD: a frame of two posts and a beam, a load hung under the middle of the beam on a rope that runs over a block on the beam and down a post to a cleat.
+// THE SUSPENDED LOAD: a frame of two posts and a beam, a load hung under the middle of the beam on a rope that runs over a block on the beam, along it to the head of a post, and from there down to a stake some metres off, where it is made fast.
 // THE HANGING WEIGHT: the same frame, a weight on a chain from the beam, drawn back to one side and held there by a tie rope that runs through a ring on a third post
 // and down to a cleat. Let go, it swings through the gap between the posts and comes back.
 // HOW THE ROPE HOLDS: the rope does not stretch and weighs nothing next to what it carries, so it is a straight pull from the block (or the ring) to the load. That pull
@@ -22,7 +22,7 @@
 const RIGC = {
   frame: { post: 0.07, beam: 0.09, half: 1.5 },
   rope: { d: 0.014, hold: 30000 }, // a 14 mm polyester rope: its breaking load, newtons
-  hoist: { n: 'Hoist rope', top: 5.0, clear: 3.1, cleat: 1.1 },
+  hoist: { n: 'Hoist rope', top: 5.0, clear: 3.1, cleat: 1.0, far: [7, 6, 5] }, // far: how far from the post the stake stands where the rope is made fast, metres: the first that has room
   swing: { n: 'Tie rope', top: 6.0, reach: 4.6, ang: 1.25, out: 1.2, up: 0.4, cleat: 1.1 },
   load: {
     engine: { n: 'Truck engine', kg: 560, hx: 0.55, hy: 0.42, hz: 0.36 }, // a six-cylinder diesel with its flywheel housing: 1.1 m long; the weight is my number in the range makers publish for such engines
@@ -50,6 +50,7 @@ const RIGC = {
     steps: 4,
     rest: 60,
   },
+  behind: 0.7, // the cleat lies within 45 degrees of straight behind the zombie under the load (the cosine)
   near: 0.03,
   aim: 0.6,
   quiet: 3.5,
@@ -100,8 +101,8 @@ function rigRope(g, e) {
       tz = F[o + O.PZ] + F[r + 7] * hy;
     return [
       [tx, ty, tz, P[0], P[1], P[2]],
-      [P[0], P[1], P[2], C[0], P[1], C[2]],
-      [C[0], P[1], C[2], C[0], C[1], C[2]],
+      [P[0], P[1], P[2], e.T[0], e.T[1], e.T[2]],
+      [e.T[0], e.T[1], e.T[2], C[0], C[1], C[2]],
     ];
   }
   const dx = P[0] - F[o + O.PX],
@@ -134,7 +135,11 @@ function rigsPlace(g, ent, seed) {
     occ.push([F[q + O.PX] - ax, F[q + O.PZ] - az, F[q + O.PX] + ax, F[q + O.PZ] + az]);
   }
   occ.push([M.start[0] - 2.5, M.start[1] - 2.5, M.start[0] + 2.5, M.start[1] + 2.5]);
-  const Z = zEnts(g).map((e) => [px(g, e.b), pz(g, e.b)]);
+  const Z = zEnts(g).map((e) => {
+    const m = zOf(g, e),
+      fl = m ? Math.hypot(m.hull.R[6], m.hull.R[8]) || 1 : 1;
+    return [px(g, e.b), pz(g, e.b), m ? m.hull.R[6] / fl : 0, m ? m.hull.R[8] / fl : 1]; // where it stands and the way it faces
+  });
   const free = (x, z, r, zi) =>
     Math.abs(x) < R - 0.8 - r &&
     Math.abs(z) < R - 0.8 - r &&
@@ -202,16 +207,22 @@ function rigsPlace(g, ent, seed) {
           vz = ux,
           ok = (t, d, r) => free(cx + ux * t + vx * d, cz + uz * t + vz * d, r, zi);
         if (!ok(-FR.half, 0, 0.3) || !ok(FR.half, 0, 0.3)) continue;
+        if (kind === 'hoist' && ux * Z[zi][2] + uz * Z[zi][3] < RIGC.behind) continue; // (version 96) the cleat goes on the post behind the one under the load, so he can come up to it out of its sight
         if (kind === 'hoist') {
           const H = RIGC.hoist,
             lk = ['engine', rk.int(2) ? 'bricks' : 'block', 'engine'][nth],
             Ld = RIGC.load[lk];
-          if (
-            !ok(0, 0, 0.8) ||
-            !ok(-FR.half - 0.7, 0, 0.35) ||
-            !quiet(cx - ux * (FR.half + 0.5), cz - uz * (FR.half + 0.5), zi)
-          )
-            continue;
+          // (version 96) the rope runs over the block, along the beam and from the head of the post down to a stake some metres off behind the zombie: he cuts it there
+          let far = 0;
+          for (const d of H.far)
+            if (
+              !far &&
+              ok(-FR.half - d, 0, 0.35) &&
+              ok(-FR.half - d - 0.7, 0, 0.35) &&
+              quiet(cx - ux * (FR.half + d + 0.6), cz - uz * (FR.half + d + 0.6), zi)
+            )
+              far = d;
+          if (!ok(0, 0, 0.8) || !far) continue;
           const e = ent({ t: 'rig', k: 'hoist', lk, st: ST.OK, u: [ux, uz], hits: [], cutS: 0 });
           frame(e, cx, cz, ux, uz, H.top);
           e.load = w.addBox(cx, H.clear + Ld.hy, cz, Ld.hx, Ld.hy, Ld.hz, Ld.kg, {
@@ -223,7 +234,21 @@ function rigsPlace(g, ent, seed) {
           });
           own(e.load, e);
           e.P = [cx, H.top, cz];
-          e.C = [cx - ux * (FR.half + FR.post + 0.03), H.cleat, cz - uz * (FR.half + FR.post + 0.03)];
+          e.T = [cx - ux * FR.half, H.top, cz - uz * FR.half]; // the head of the post, where the rope turns down toward the stake
+          e.C = [cx - ux * (FR.half + far), H.cleat, cz - uz * (FR.half + far)];
+          e.stake = w.addBox(
+            e.C[0] + ux * 0.09,
+            H.cleat / 2 + 0.1,
+            e.C[2] + uz * 0.09,
+            0.05,
+            H.cleat / 2 + 0.1,
+            0.05,
+            0,
+            { kind: K.CRATE, friction: 0.6, q: yawQ(ux, uz) },
+          );
+          own(e.stake, e);
+          occ.push([e.C[0] - 0.3, e.C[2] - 0.3, e.C[0] + 0.3, e.C[2] + 0.3]);
+          M.nav[cellOf(e.C[0], e.C[2])] = 1;
           e.j = w.joint(e.beam, e.load, cx, H.top, cz, RIGC.rope.hold, undefined, false);
           e.b = w.addBox(e.C[0], e.C[1], e.C[2], 0.04, 0.1, 0.04, 0, { kind: K.CRATE, friction: 0.6, q: yawQ(ux, uz) });
           own(e.b, e);
