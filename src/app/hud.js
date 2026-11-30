@@ -276,7 +276,15 @@ function refreshHUD() {
           ? '◆'.repeat(Math.max(0, s.ap)) + '◇'.repeat(Math.max(0, Gm.AP_MAX - s.ap)) + ' ' + s.ap + ' AP'
           : 'ENEMY TURN';
   const hp = Math.max(0, o.hp | 0);
-  $('hp').innerHTML = '♥'.repeat(hp) + '<s>' + '♥'.repeat(Math.max(0, 3 - hp)) + '</s>';
+  const L = s.yard ? Gm.lifeInfo(g) : null;
+  if (L) {
+    // the yard: a life bar in place of the hearts. Its length is what he has left; while he bleeds it pulses and shows the time that leaves him
+    const pc = Math.round(L.frac * 100),
+      h =
+        '<span class="lifeb' + (L.bl > 0 ? ' bl' : '') + (pc < 34 ? ' low' : '') + '"><i style="width:' + pc + '%"></i></span><b>' + pc + '%</b>' +
+        (L.bl > 0 ? '<em>▼ ' + Math.floor(L.secs / 60) + ':' + ('0' + Math.floor(L.secs % 60)).slice(-2) + '</em>' : '');
+    if (A.lifeH !== h) $('hp').innerHTML = A.lifeH = h;
+  } else $('hp').innerHTML = '♥'.repeat(hp) + '<s>' + '♥'.repeat(Math.max(0, 3 - hp)) + '</s>';
   const md = $('mood');
   md.textContent = mood[0];
   md.className = 'mood ' + mood[1];
@@ -426,7 +434,9 @@ function refreshAct() {
     const ui = Gm.useInfo(g);
     $('tuse').disabled = uv == null && !(ui && ui.cmd);
     $('tuse').innerHTML =
-      uv === VERB.BAND
+      ui && ui.cmd && ui.cmd[0] === 'H'
+        ? 'SPRAY'
+        : uv === VERB.BAND
         ? 'BANDAGE'
         : uv === VERB.MED
           ? 'MEDICINE'

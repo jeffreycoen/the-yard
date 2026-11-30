@@ -18,6 +18,7 @@ const MATN = {
 Object.assign(TOOL, {
   hammer: { n: 'Hammer', dur: 30, unit: 'jobs left' },
   pliers: { n: 'Pliers', dur: 30, unit: 'jobs left' },
+  spray: { n: 'Clotting spray', dur: 3, unit: 'sprays left' },
 });
 const BOOKN = {
   shop: 'Workshop manual',
@@ -51,6 +52,7 @@ const PLACE = {
       ['mat', 'cord', 3, 1, 2],
       ['book', 'aid', 2],
       ['book', 'trap', 2],
+      ['tool', 'spray', 3],
       ['thr', 'bottle', 2, 1, 2],
     ],
   },
@@ -96,6 +98,7 @@ const PLACE = {
       ['good', 'food', 2, 1, 1],
       ['ammo', 'a45', 2, 3, 7],
       ['mat', 'tape', 2, 1, 1],
+      ['tool', 'spray', 2],
       ['book', 'aid', 1],
     ],
   },
@@ -130,6 +133,7 @@ const PLACE = {
     picks: [2, 3],
     rows: [
       ['good', 'med', 3, 1, 1],
+      ['tool', 'spray', 4],
       ['mat', 'spirits', 3, 1, 1],
       ['mat', 'cloth', 4, 2, 3],
       ['book', 'aid', 2],
@@ -348,6 +352,7 @@ function yardExtras(g, ent, seed) {
   s.kit.mats = {};
   s.kit.books = {};
   s.kit.traps = {};
+  s.kit.tools.spray = TOOL.spray.dur; // he comes into the yard with one can
   s.know = { rcp: { bandage: 1, grip: 1, spikes: 1, firebottle: 1, cord: 1 }, read: {}, dead: 0 };
 }
 
@@ -1176,6 +1181,57 @@ function pickDone(g, id) {
   radio(g, 'YOU', TRAP[e.k].n + ' lifted and packed.');
 }
 
+// =============================== THE CLOTTING SPRAY, AND HOW CLOSE TO DEATH HE IS =================================
+// A can of clotting spray (a powder that makes blood set where it lands) is sprayed over every open wound at once: one squeeze, no time to speak of.
+// Each wound's bleeding falls to SPRAY.left of what it was, less with more Medicine (he knows to pack it in and press); a wound left seeping under
+// SPRAY.shut closes. A wound sprayed once gains nothing from a second spray: what still seeps wants a bandage. It does not give blood back and does nothing for a bite's infection. A can holds three sprays; he starts with one can and more
+// turn up on medics, in bags and in cars. All numbers mine.
+const SPRAY = { left: 0.2, skill: 0.15, shut: 0.0005 };
+function bleedRate(o) {
+  let bl = 0;
+  for (const w of o.wounds || []) bl += w.bl;
+  return bl;
+}
+function applySpray(g) {
+  const s = g.s,
+    o = op(g);
+  if (!s.yard || s.over || !o || !alive(o) || s.phase !== 'player' || !((s.kit.tools.spray | 0) > 0) || !o.wounds.some((w) => w.bl > 0 && !w.cl)) return false;
+  const was = bleedRate(o),
+    k = SPRAY.left - (SPRAY.skill * (o.sk.med | 0)) / 100;
+  let n = 0;
+  for (const w of o.wounds)
+    if (w.bl > 0 && !w.cl) {
+      w.cl = 1; // powder is in it: more spray does nothing more, a bandage finishes it
+      w.bl *= k;
+      if (w.bl < SPRAY.shut) w.bl = 0;
+      n++;
+    }
+  if (--s.kit.tools.spray <= 0) delete s.kit.tools.spray;
+  const now = bleedRate(o);
+  radio(
+    g,
+    'YOU',
+    'Sprayed ' + n + (n > 1 ? ' wounds' : ' wound') + '. Bleeding ' + Math.round(was * 600) / 10 + ' down to ' + Math.round(now * 600) / 10 + ' litres a minute.' +
+      (s.kit.tools.spray ? '' : ' The can is empty.'),
+  );
+  return true;
+}
+// for the life bar: the share of what he can lose that he still has (blood, or his head or chest if either is worse), what he bleeds, and how long that leaves
+function lifeInfo(g) {
+  const o = op(g);
+  if (!o) return null;
+  if (!o.ph) return { frac: Math.max(0, (o.hp | 0) / 3), bl: 0, secs: null };
+  const bl = bleedRate(o),
+    blood = Math.max(0, (o.blood - OPB.dieL) / (OPB.L - OPB.dieL));
+  return {
+    frac: alive(o) ? Math.min(blood, o.ph.head / 100, o.ph.torso / 100) : 0,
+    blood,
+    bl,
+    secs: bl > 0 ? Math.max(0, (o.blood - OPB.dieL) / bl) : null,
+    wounds: o.wounds.filter((w) => w.bl > 0).length,
+  };
+}
+
 // =============================== WHAT USE WOULD DO HERE =================================
 // One answer for the page: the thing in reach, what USE does to it, the tool and skill behind it, the chance where there is one, how far it is heard.
 // EVERYTHING IN THE YARD THAT USE CAN ACT ON, for the page to outline and name: places to search that still hold something (or have not been
@@ -1204,6 +1260,35 @@ function useInfo(g) {
   if (!s.yard || !o || !alive(o)) return null;
   if (s.busy) return { busy: 1, name: s.busy.txt, left: Math.ceil(s.busy.n / 60), frac: 1 - s.busy.n / s.busy.n0 };
   const prone = o.stance === STANCE.PRONE;
+  const bl = o.wounds ? bleedRate(o) : 0;
+  if (bl > 0) {
+    // bleeding comes first: the spray if he has one, else a bandage
+    const L = lifeInfo(g),
+      sp = s.kit.tools.spray | 0,
+      bd = s.kit.tools.bandage | 0,
+      rate = Math.round(bl * 600) / 10 + ' L a minute · ' + Math.floor(L.secs / 60) + ':' + ('0' + Math.floor(L.secs % 60)).slice(-2) + ' left';
+    if (sp > 0 && o.wounds.some((w) => w.bl > 0 && !w.cl))
+      return {
+        cmd: ['H'],
+        name: 'Bleeding, ' + L.wounds + (L.wounds > 1 ? ' wounds' : ' wound'),
+        act: 'SPRAY',
+        tool: 'Clotting spray · ' + sp + ' left',
+        skill: 'Medicine ' + o.sk.med,
+        note: rate,
+        noise: 0,
+      };
+    if (bd > 0)
+      return {
+        verb: VERB.BAND,
+        name: 'Bleeding, ' + L.wounds + (L.wounds > 1 ? ' wounds' : ' wound'),
+        act: 'BANDAGE',
+        p: Math.round((0.5 + (o.sk.med | 0) / 200) * 100),
+        tool: 'Bandages · ' + bd + ' left · the worst wound',
+        skill: 'Medicine ' + o.sk.med,
+        note: rate,
+        noise: 0,
+      };
+  }
   const pin = liftT(g);
   if (pin) {
     const c = liftChance(g);

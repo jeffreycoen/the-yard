@@ -44,7 +44,8 @@ function setupTwin() {
     const av = Gm.availableVerbs(A.g);
     const v = [VERB.BAND, VERB.MED, VERB.SEARCH, VERB.PRY, VERB.LIFT].find((x) => av.indexOf(x) >= 0);
     const u = A.uinfo;
-    /* bleeding first, then the bite, then the yard */ if (v != null) doCmd(['a', v, 0, 0]);
+    /* bleeding first (the spray before a bandage), then the bite, then the yard */ if (u && u.cmd && u.cmd[0] === 'H') doCmd(u.cmd);
+    else if (v != null) doCmd(['a', v, 0, 0]);
     else if (u && u.cmd) doCmd(u.cmd); /* a trap of his own to lift */
     else showRadio('YOU', u && u.why ? u.why + '.' : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.');
   });

@@ -30,6 +30,8 @@ Object.assign(ICO, {
     '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round" fill="url(#st-steel)"><path d="M6 40Q32 4 58 40L52 40L49 33L45 39L41 30L37 37L32 28L27 37L23 30L19 39L15 33L12 40Z"/><path d="M6 44H58V50H6Z"/><ellipse cx="32" cy="47" rx="8" ry="3.5" fill="url(#st-dark)"/><path d="M2 50H14V56H2Z"/></g>',
   t_fuel:
     '<ellipse cx="32" cy="46" rx="26" ry="10" fill="#1a1712" stroke="#0a0c0e" stroke-width="1.3"/><ellipse cx="28" cy="44" rx="12" ry="3" fill="#fff" fill-opacity=".12"/><g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round"><path fill="url(#st-red)" d="M30 6H50L56 12V30H30Z" transform="rotate(35 43 18)"/></g><path d="M30 26Q26 34 30 40" stroke="#c9a23a" stroke-width="2.5" fill="none"/>',
+  spray:
+    '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round"><rect fill="url(#st-paper)" x="20" y="22" width="22" height="36" rx="4"/><path fill="url(#st-steel)" d="M24 22V15H38V22Z"/><path fill="url(#st-red)" d="M26 15V9H40V13H36V15Z"/></g><path d="M31 33v14M24 40h14" stroke="#c33a2e" stroke-width="4"/><path d="M44 8l8-3M44 11h9M44 14l8 3" stroke="#cfe3ea" stroke-width="1.6" stroke-linecap="round"/>',
   t_wire:
     '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round" fill="url(#st-wood)"><path d="M8 22H16L14 54L12 58L10 54Z"/><path d="M48 22H56L54 54L52 58L50 54Z"/></g><path d="M12 30H52" stroke="#0a0c0e" stroke-width="3.5"/><path d="M12 30H52" stroke="#c3ccd3" stroke-width="1.6"/>',
   t_spikes:

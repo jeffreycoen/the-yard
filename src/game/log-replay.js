@@ -30,6 +30,8 @@ function cmd(g, c) {
     if (!applyStudy(g)) return false;
   } else if (c[0] === 'R') {
     if (!applyTrap(g, c[1])) return false;
+  } else if (c[0] === 'H') {
+    if (!applySpray(g)) return false;
   } else if (c[0] === 'U') {
     if (!applyTrapLift(g)) return false;
   } else if (c[0] === 'l') {
@@ -280,6 +282,8 @@ G.game = {
   TREAD,
   useInfo,
   usables,
+  lifeInfo,
+  SPRAY,
   studyT,
   benchNear,
   hasBlade,

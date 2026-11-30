@@ -884,3 +884,13 @@ Reported: "this duffel bag i'm point at takes a long time to load". A search (an
 ## Version 88: outlines only up close, grey once emptied
 
 Asked for: "don't highlight stuff until we're closer to it. once everything is looted we can change the color of the outline". Outlines and names now appear within 3.5 m of a thing's near side (was 14 m; my number). A place searched right through and emptied keeps an outline, dashed dark grey, and its name reads EMPTY (my colour). I read "everything is looted" as each thing once it is empty, not the whole yard.
+
+## Version 89: a clotting spray and a life bar
+
+Asked for: "i keep dying fast from blood loss. need a healing or clotting spray and a life bar".
+
+- What it was: he can lose 2 of his 5 litres. A bite bleeds 0.6 litres a minute, so one bite untreated kills in 3 min 20 s, two in 1 min 40 s, three in 67 s. He came into the yard with nothing to stop bleeding (bandages only from the cabinet behind glass, or made from rags with a blade), a bandage treats one wound and fails a third of the time, and until version 87 bandaging itself could hang for up to 15 s. Bleed rates are not changed here.
+- Clotting spray (`applySpray` in `src/game/craft.js`, command `['H']`): one press of USE while bleeding sprays every open wound at once, at once. Each wound falls to 20% of its bleeding, less 0.15% per point of Medicine (his 35: to about 15%), and closes if under 0.03 litres a minute. Two bites: 1.2 down to 0.2 litres a minute, 1 min 40 s becomes over 11 min. A sprayed wound gains nothing from more spray; a bandage finishes it. He starts with one can of three sprays; more on medics, in duffel bags and in cars. It is found, not made. All numbers mine.
+- USE while bleeding now has its card: the spray or the bandage, how many wounds, litres a minute and the time that leaves him.
+- Life bar: in the yard the three hearts in the top bar are a bar. Its length is what he has left: blood between dead and full, or his head or chest if either is worse. While he bleeds it pulses and shows the time left at the present rate. `lifeInfo` in craft.js.
+- Not done: nothing gives blood back (food, rest, a drip); the bar's time is redrawn when the top bar is, not every second.
