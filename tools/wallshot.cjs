@@ -53,6 +53,25 @@ const path = require('path');
     JSON.stringify(
       await p.evaluate(() => ({
         bricks: G.app.A.g.s.walls[0].bs.length,
+        lie: (() => {
+          const g = G.app.A.g,
+            w = g.w,
+            S = G.core.S,
+            W = g.s.walls[0];
+          let y0 = 9,
+            y1 = -9,
+            z0 = 99,
+            z1 = -99;
+          for (const b of W.bs.length ? W.bs : [W.slab]) {
+            const y = w.F[b * S + 1],
+              z = w.F[b * S + 2] - W.z;
+            y0 = Math.min(y0, y);
+            y1 = Math.max(y1, y);
+            z0 = Math.min(z0, z);
+            z1 = Math.max(z1, z);
+          }
+          return [y0, y1, z0, z1].map((v) => +v.toFixed(2));
+        })(),
         radio: G.app.A.g.s.radio.slice(-3).map((r) => r.who + ': ' + r.txt),
       })),
     ),

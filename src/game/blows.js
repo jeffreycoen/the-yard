@@ -141,7 +141,13 @@ function zBlow(g, e, cr, pe, x, y, z, vel) {
   cr.mus = cr.mus || {};
   cr.broken = cr.broken || {};
   cr.wounds = cr.wounds || [];
-  const E0 = pe.lostJ != null ? pe.lostJ : 0.5 * B.m * sp * sp, /* (rigs.js) a load the solver itself is pressing on the part hands over the energy that contact lost */
+  const E0 =
+      pe.lostJ != null
+        ? pe.lostJ
+        : 0.5 *
+          B.m *
+          sp *
+          sp /* (rigs.js) a load the solver itself is pressing on the part hands over the energy that contact lost */,
     out = [];
   let E = E0;
   mscale(1);
@@ -154,9 +160,9 @@ function zBlow(g, e, cr, pe, x, y, z, vel) {
       m2 = cr.mech ? b.mass * MS3 : b.mass / 64;
     const mu = (B.m * m2) / (B.m + m2),
       J = (1 + BLUNT.e) * mu * sp,
-<<<<<<< HEAD
-      lost = pe.E != null ? pe.E : 0.5 * mu * sp * sp * (1 - BLUNT.e * BLUNT.e); // a collision of what strikes with the part it strikes (falling masonry brings the work the solver found it did)
-    if (!pe.noPush)
+      lost = pe.E != null ? pe.E : pe.lostJ != null ? pe.lostJ : 0.5 * mu * sp * sp * (1 - BLUNT.e * BLUNT.e); // a collision of what strikes with the part it strikes (falling masonry and a let-go load bring the work the solver found they did)
+    if (!pe.noPush && !pe.solved)
+      /* a load in the zombies' world has already pushed the part through the solver */
       zPush(
         cr,
         b,
@@ -166,20 +172,13 @@ function zBlow(g, e, cr, pe, x, y, z, vel) {
         [(d[0] * J) / B.m, (d[1] * J) / B.m, (d[2] * J) / B.m],
         B.m,
       );
-    if (pe.k === 'fall') cr.dmgJ = (cr.dmgJ || 0) + lost * (ZDIE.full[seg] ? 1 : ZDIE.limb); /* what falling masonry leaves in it counts toward death from its wounds, as a round's energy does */
-=======
-      lost = pe.lostJ != null ? pe.lostJ : 0.5 * mu * sp * sp * (1 - BLUNT.e * BLUNT.e); // a collision of what strikes with the part it strikes
-    if (!pe.solved) /* a load in the zombies' world has already pushed the part through the solver */
-    zPush(
-      cr,
-      b,
-      ox + d[0] * H.t0,
-      oy + d[1] * H.t0,
-      oz + d[2] * H.t0,
-      [(d[0] * J) / B.m, (d[1] * J) / B.m, (d[2] * J) / B.m],
-      B.m,
-    );
->>>>>>> origin/main
+    if (pe.k === 'fall')
+      cr.dmgJ =
+        (cr.dmgJ || 0) +
+        lost *
+          (ZDIE.full[seg]
+            ? 1
+            : ZDIE.limb); /* what falling masonry leaves in it counts toward death from its wounds, as a round's energy does */
     let tf = 0;
     for (let t = H.t0; t < H.t1; t += 0.001) {
       const c = [H.p[0] + H.q[0] * (t + 0.0005), H.p[1] + H.q[1] * (t + 0.0005), H.p[2] + H.q[2] * (t + 0.0005)];

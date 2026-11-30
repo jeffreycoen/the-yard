@@ -293,7 +293,6 @@ G.game = {
   hasBlade,
   scavChance,
   _trapSet: trapSet,
-<<<<<<< HEAD
   MORTAR,
   WALLM,
   SHOVE,
@@ -303,13 +302,11 @@ G.game = {
   wallUp,
   _explode: explode,
   _grenBlast: grenBlast,
-=======
   RIGC,
   rigRope,
   rigNear,
   rigList,
   _rigLoose: rigLoose,
->>>>>>> origin/main
   ZDIE,
   zAlert,
   zwFK,

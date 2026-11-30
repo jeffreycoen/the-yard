@@ -92,11 +92,8 @@ function zTick(g) {
     zTouch(g, zw);
     zwTouch(g, zw);
     trapTouch(g, zw, (zw.dt * MS) / MRS);
-<<<<<<< HEAD
     wallTouch(g, zw);
-=======
     rigTouch(g, zw, (zw.dt * MS) / MRS); /* a load let go from a rig (rigs.js) */
->>>>>>> origin/main
     for (const m of zw.mechs) mechSync(g, m);
   }
   for (const [m, f, L] of rising) {
