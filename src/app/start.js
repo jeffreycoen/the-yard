@@ -103,6 +103,8 @@ function fxDrain(g) {
     const p = f.p,
       d = f.d,
       E = 0.5 * (f.m || 0.003) * (f.v || 0) * (f.v || 0);
+    if (f.k === 'zin' || f.k === 'zout')
+      SCN.wound(A.sc, g, p, f.k === 'zout'); /* the hole stays on the body where the round went in or came out */
     if (f.k === 'zin') {
       SCN.fxBlood(
         p[0],
@@ -130,6 +132,10 @@ function fxDrain(g) {
         false,
       );
       SCN.fxPuff(p[0], p[1] - 0.05, p[2], 2, 0.35, 0.3, 0.5, 0.12);
+    } else if (f.k === 'glass') {
+      SCN.fxSpark(p[0], p[1], p[2], 16, 0.8, 0.95, 1);
+      SCN.fxPuff(p[0], p[1], p[2], 3, 0.3, 0.8, 0.9, 1);
+      SFX.glass();
     } else if (f.k === 'hit') {
       const l = Math.hypot(d[0], d[1], d[2]) || 1;
       if (f.ground) {
@@ -152,6 +158,10 @@ function save() {
     /* ignore */
   }
 }
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && A.g && A.g.s && A.g.s.yard) save();
+  }); /* (version 83) the game is saved as the page is hidden or closed, so the longer gap between timed saves loses nothing */
 function resize() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = window.innerWidth,

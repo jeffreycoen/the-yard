@@ -247,7 +247,7 @@ function zLunge(g, e, m) {
 }
 // LEANING IN TO BITE (version 59): close to its prey it bows forward from the waist's bend, the head first, pointing its upper body at his neck and shoulders,
 // so the head can reach him without its hands holding him first. The bite lands when the head touches him, as before. ZB.dist and the aim height are my numbers.
-const ZB = { dist: 1.7, top: 0.25, max: 1.5, more: 0.35 };
+const ZB = { dist: 1.7, top: 0.25, max: 1.5, more: 0.35, bal: 0.05, balH: 0.3, ease: 2.0, out: 0.5 }; // bal, balH, ease, out (version 82): the weight ahead of its feet it allows free and while holding him (m), and how fast the bow eases back and lets out (rad/s); my numbers
 function zLean(g, e, m) {
   const j = m.bow;
   if (!j) return;
@@ -277,6 +277,25 @@ function zLean(g, e, m) {
               (e.bowX || 0) - 2 / 60,
             ); /* its head has not met him: it bows on further, a little more each moment, until its teeth find something or it can bow no more */
       tg = fw > 0 ? Math.max(0, Math.min(ZB.max, want + e.bowX)) : 0;
+      const balTol = m.hold && Object.values(m.hold).some(Boolean) ? ZB.balH : ZB.bal; /* holding him it may lean on him further */
+      if (balTol) {
+        // (version 82) it bows only as far as its feet can carry: when its weight is further ahead of the middle of its feet than ZB.bal metres it eases the bow
+        // back, and lets it out again as its weight comes back. Bowed to 1.5 rad with its arms out its weight ran 0.3 m and more ahead of its feet and it fell.
+        let M = 0,
+          cx = 0,
+          cz = 0;
+        for (const b of m.links) {
+          M += b.mass;
+          cx += b.mass * b.pos.x;
+          cz += b.mass * b.pos.z;
+        }
+        const fL = m.links[6].pos,
+          fR = m.links[12].pos,
+          yw = zYaw(m),
+          ahead = ((cx / M - (fL.x + fR.x) / 2) * Math.sin(yw) + (cz / M - (fL.z + fR.z) / 2) * Math.cos(yw)) * MS;
+        e.bowCap = ahead > balTol ? Math.max(0.15, (e.bowCap == null ? tg : e.bowCap) - ZB.ease / 60) : Math.min(ZB.max, (e.bowCap == null ? ZB.max : e.bowCap) + ZB.out / 60);
+        tg = Math.min(tg, e.bowCap);
+      }
     } else e.bowX = 0;
   }
   j.target = tg * (ZB.sgn || 1);

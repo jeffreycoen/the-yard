@@ -39,6 +39,7 @@
       "stance.js",
       "apply-action.js",
       "hits-noise-blasts.js",
+      "vehicles.js",
       "sight-cover.js",
       "tick.js",
       "enemy-turn.js",

@@ -117,9 +117,9 @@ function labels() {
   for (const e of s.ents) {
     if (!e.b && e.b !== 0) continue;
     if (!(g.w.I[e.b * NI + IO.FL] & FL.F_ACTIVE)) continue;
-    const x = F[e.b * S],
-      y = F[e.b * S + 1],
-      z = F[e.b * S + 2];
+    const x = dpos(e.b, 0),
+      y = dpos(e.b, 1),
+      z = dpos(e.b, 2);
     let pred = null;
     if (pv && pv[e.id] && e.t === 'zdead' && !(A.zHidS && A.zHidS.has(e.id))) pred = predOf(e, pv[e.id]);
     else if (pv && pv[e.id] && e.rig && (e.t === 'dead' || pv[e.id].st === e.st)) pred = predOf(e, pv[e.id]);
@@ -248,7 +248,7 @@ function labels() {
   for (const q of A.bubbles) {
     const e = s.ents[q.id];
     if (!e || !(g.w.I[e.b * NI + IO.FL] & FL.F_ACTIVE)) continue;
-    put(F[e.b * S], F[e.b * S + 1] + 2.45, F[e.b * S + 2], q.txt, 'say');
+    put(dpos(e.b, 0), dpos(e.b, 1) + 2.45, dpos(e.b, 2), q.txt, 'say');
   }
   for (let i = k; i < A.labels.length; i++) A.labels[i].style.display = 'none';
 }

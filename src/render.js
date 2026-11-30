@@ -25,6 +25,7 @@
     GEAR: 17,
     SKIN: 18,
     CAMO: 19,
+    PAINT: 20,
   };
   const VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 nrm;
@@ -55,6 +56,7 @@ precision highp float; precision highp sampler2DShadow;
 in vec3 vN; in vec3 vW; in vec4 vL; in vec4 vC; in float vF; in vec3 vLoc; in vec3 vLN; in vec3 vS;
 uniform sampler2DShadow uSh; uniform vec3 uLD; uniform float uFlat; uniform vec4 uFlatC;
 uniform vec4 uLP[${MAXL}]; uniform vec3 uLC[${MAXL}]; uniform vec2 uRes; uniform vec2 uMap;
+uniform int uNL; uniform sampler2D uNz; uniform vec3 uEye; uniform vec2 uCamT; uniform float uShTex;
 out vec4 o;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -73,16 +75,24 @@ void main(){
   if (m == 13) { float rim = 1.0 - abs(n.y) * 0.6; o = vec4(base * (0.7 + 0.5 * rim), vC.a * (0.55 + 0.45 * rim)); return; }
   if (m == 1) {
     if (n.y > 0.5) {
-      float n1 = vnoise(vW.xz * 0.33), n2 = vnoise(vW.xz * 2.1), n3 = vnoise(vW.xz * 8.0);
-      base = mix(vec3(0.60, 0.67, 0.80), vec3(0.84, 0.89, 0.97), n1 * 0.55 + n2 * 0.3 + n3 * 0.15);
-      base *= 0.93 + 0.07 * vnoise(vec2(vW.x * 0.5 + vW.z * 0.2, vW.z * 2.6));
-      vec2 g = abs(fract(vW.xz) - 0.5); float line = smoothstep(0.475, 0.5, max(g.x, g.y));
-      base = mix(base, base * 0.82, line * 0.3);
+      // SNOW: drifts and fine relief read from a small repeating noise picture (height and slope), so the moon lights the lie of the snow; cheaper than working the noise out per pixel
+      vec4 dA = texture(uNz, vW.xz * 0.097), dB = texture(uNz, vW.zx * 0.61 + 0.37);
+      float hh = dA.r * 0.62 + dB.r * 0.38;
+      vec2 sl = (dA.gb - 0.5) * 0.85 + (dB.bg - 0.5) * 0.75;
+      n = normalize(vec3(-sl.x, 1.0, -sl.y));
+      base = mix(vec3(0.60, 0.68, 0.83), vec3(0.90, 0.94, 0.99), smoothstep(0.2, 0.8, hh));
+      vec2 g = abs(fract(vW.xz) - 0.5); float line = smoothstep(0.485, 0.5, max(g.x, g.y));
+      base = mix(base, base * 0.86, line * 0.16);
       float ed = min(uMap.x - abs(vW.x), uMap.y - abs(vW.z));
-      float ice = smoothstep(3.6, 0.4, ed + (n2 - 0.5) * 1.6);
-      float crack = smoothstep(0.035, 0.0, abs(vnoise(vW.xz * 0.9) - 0.5)) * ice;
-      base = mix(base, vec3(0.36, 0.56, 0.72), ice * 0.75); base = mix(base, vec3(0.75, 0.9, 1.0), crack * 0.6);
-      spec = step(0.985, hash(floor(vW.xz * 16.0))) * 0.55 + ice * 0.15;
+      float glint = texture(uNz, vW.xz * 0.43).a * smoothstep(0.42, 0.62, texture(uNz, vW.zx * 0.13 + uCamT * 0.031).r);
+      spec = glint * 1.6;
+      if (ed < 5.5) {
+        float n2 = dB.r;
+        float ice = smoothstep(3.6, 0.4, ed + (n2 - 0.5) * 1.6);
+        float crack = smoothstep(0.035, 0.0, abs(vnoise(vW.xz * 0.9) - 0.5)) * ice;
+        base = mix(base, vec3(0.36, 0.56, 0.72), ice * 0.75); base = mix(base, vec3(0.75, 0.9, 1.0), crack * 0.6);
+        n = normalize(mix(n, vec3(0.0, 1.0, 0.0), ice)); spec = spec * (1.0 - ice) + ice * 0.15;
+      }
     } else {
       base = mix(vec3(0.42, 0.62, 0.78), vec3(0.03, 0.08, 0.14), clamp(-vW.y / 1.8, 0.0, 1.0));
       base *= 0.8 + 0.3 * vnoise(vec2((vW.x + vW.z) * 1.4, vW.y * 0.5));
@@ -94,7 +104,10 @@ void main(){
       float seam = smoothstep(0.47, 0.5, abs(fract(u * 0.5) - 0.5));
       base *= 0.84 + 0.2 * vnoise(vec2(u * 1.3, vW.y * 5.0));
       base = mix(base, base * 0.62, seam);
-      base = mix(base, base * 0.55, smoothstep(0.4, 0.0, vW.y));
+      base = mix(base, base * 0.62, smoothstep(0.9, 0.25, vW.y) * 0.7);
+      float wn = vnoise(vec2(u * 0.7, 3.1));
+      base = mix(base, SNOW * 0.92, smoothstep(0.32, 0.05, vW.y + (wn - 0.5) * 0.24)); // snow banked against the foot of the wall
+      base = mix(base, SNOW * 0.85, smoothstep(0.8, 1.0, vLoc.y + 0.14 * wn) * 0.5); // frost creeping down from the top
       float band = step(2.5, vW.y) * step(vW.y, 2.72);
       base = mix(base, vec3(0.78, 0.36, 0.14), band * 0.7 * step(2.9, vS.y * 2.0));
       edgeK = 0.5;
@@ -120,7 +133,12 @@ void main(){
     float cu = abs(vLN.x) > 0.5 ? lm.z : lm.x;
     if (abs(vLN.y) < 0.5) base *= 0.80 + 0.2 * sin(cu * 24.0);
     float fr = step(0.92, max(abs(fc.x), abs(fc.y))); base = mix(base, base * 0.55, fr);
-    if (n.y > 0.75) base = mix(base, SNOW, 0.5);
+    if (abs(vLN.y) < 0.5) {
+      float rs = vnoise(vec2(cu * 1.3, vLoc.y * 2.0 + 5.0));
+      base = mix(base, vec3(0.3, 0.16, 0.09), smoothstep(0.62, 0.82, rs) * 0.55); // rust blooms
+      base = mix(base, SNOW * 0.92, smoothstep(0.24, 0.03, vW.y + (rs - 0.5) * 0.2)); // snow banked at its foot
+    }
+    if (n.y > 0.75) base = mix(base, SNOW, 0.5 + 0.35 * texture(uNz, vW.xz * 0.23).r);
     edgeK = 1.0; spec = 0.15;
   } else if (m == 7) {
     if (abs(n.y) < 0.5) {
@@ -162,13 +180,29 @@ void main(){
     base = mix(base, vec3(0.04, 0.04, 0.05), slot);
     if (n.y > 0.75) base = mix(base, SNOW, 0.25 * vnoise(fc * 4.0 + 2.0));
     edgeK = 0.7;
+  } else if (m == 20) { // a vehicle's paint: snow lying on the roof, road dirt on the lower third, run-off streaks, panel seams, frost creeping down from the top edge
+    if (n.y > 0.75) {
+      float sn = texture(uNz, vW.xz * 0.21).r + 0.3 * (1.0 - max(abs(vLoc.x), abs(vLoc.z)));
+      base = mix(base * 0.9, SNOW * (0.86 + 0.14 * sn), smoothstep(0.38, 0.56, sn));
+    } else {
+      float u = abs(vLN.x) > 0.5 ? lm.z : lm.x, hgt = vLoc.y * 0.5 + 0.5;
+      float gr = vnoise(vec2(u * 2.5, vLoc.y * 1.5)), st = vnoise(vec2(u * 9.0, 0.3));
+      base *= 0.84 + 0.16 * hgt;
+      base *= 1.0 - 0.12 * st * smoothstep(1.0, 0.3, hgt);
+      base = mix(base, vec3(0.17, 0.18, 0.2), smoothstep(0.36, 0.0, hgt) * (0.35 + 0.45 * gr));
+      float seam = smoothstep(0.014, 0.004, abs(fract(u / 1.15 + 0.5) - 0.5) * 1.15);
+      base = mix(base, base * 0.55, seam * step(0.1, hgt));
+      base = mix(base, SNOW, smoothstep(0.92, 1.0, hgt + 0.06 * gr) * 0.6);
+      spec = 0.35;
+    }
+    edgeK = 0.6;
   } else if (m == 15) {
     base = mix(vec3(0.82, 0.16, 0.12), vec3(0.9, 0.9, 0.92), step(0.0, lm.y)); spec = 0.2;
   }
   // moonlight with 4-tap shadow
   vec3 sc = vL.xyz / vL.w * 0.5 + 0.5; float sh = 1.0;
   if (sc.x > 0.0 && sc.x < 1.0 && sc.y > 0.0 && sc.y < 1.0) {
-    float ts = 0.75 / 2048.0, zb = sc.z - 0.0016;
+    float ts = 0.75 / 2048.0, zb = sc.z - uShTex;
     sh = 0.25 * (texture(uSh, vec3(sc.xy + vec2(-ts, -ts), zb)) + texture(uSh, vec3(sc.xy + vec2(ts, -ts), zb)) + texture(uSh, vec3(sc.xy + vec2(-ts, ts), zb)) + texture(uSh, vec3(sc.xy + vec2(ts, ts), zb)));
   }
   float nl = dot(n, -uLD);
@@ -177,6 +211,7 @@ void main(){
   vec3 lit = mix(vec3(0.115, 0.135, 0.20), vec3(0.24, 0.30, 0.44), n.y * 0.5 + 0.5) + vec3(0.60, 0.70, 0.95) * dif * 0.92;
   vec3 glow = vec3(0.0);
   for (int i = 0; i < ${MAXL}; i++) {
+    if (i >= uNL) break;
     vec3 d = uLP[i].xyz - vW; float dist = length(d);
     float a = clamp(1.0 - dist / uLP[i].w, 0.0, 1.0);
     if (a <= 0.0) continue; a *= a;
@@ -185,6 +220,10 @@ void main(){
   }
   lit += glow;
   vec3 col = base * lit + spec * (dif * vec3(0.6, 0.7, 0.9) + glow * 0.5);
+  if (m == 10 || m == 17 || m == 18 || m == 19) { // figures: a cool edge light from the sky, so a body reads round and stands off the snow
+    float rim = 1.0 - max(dot(n, uEye), 0.0); col += base * vec3(0.21, 0.25, 0.34) * (1.0 - rim) * (1.0 - 0.6 * dif); rim *= rim * rim; // and a faint light from where he is watched from, so the side turned from the moon keeps its shape
+    col += base * vec3(0.55, 0.70, 1.0) * rim * (0.35 + 0.65 * clamp(n.y + 0.6, 0.0, 1.0)) * 0.9;
+  }
   if (edgeK > 0.0) {
     vec3 de = (1.0 - abs(vLoc)) * vS;
     float e2 = step(de.x, 0.035) + step(de.y, 0.035) + step(de.z, 0.035);
@@ -194,6 +233,7 @@ void main(){
   vec2 uv = gl_FragCoord.xy / uRes; float vg = smoothstep(0.95, 0.25, length(uv - 0.5));
   col *= 0.70 + 0.30 * vg;
   col = 1.0 - exp(-col * 1.55);
+  col += (hash(gl_FragCoord.xy * 0.7137) - 0.5) / 255.0; // a grain finer than one colour step: no banding in the dark gradients
   o = vec4(col, 1.0);
 }`;
   const SHFS = `#version 300 es
@@ -259,7 +299,15 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
   }
   const CAP = 4096;
   function Renderer(canvas) {
-    const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true, stencil: true });
+    // Nothing reads the picture back, so the browser is not asked to keep each finished frame (keeping it makes a phone copy the whole picture every frame),
+    // and the canvas is opaque, so the browser need not blend it with the page behind it.
+    const gl = canvas.getContext('webgl2', {
+      antialias: true,
+      preserveDrawingBuffer: false,
+      stencil: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
     if (!gl) throw new Error('WebGL2 is not available on this device.');
     this.gl = gl;
     this.canvas = canvas;
@@ -268,7 +316,24 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     this.lProg = compile(gl, LVS, LFS);
     this.pProg = compile(gl, PVS, PFS);
     this.U = {};
-    for (const n of ['uVP', 'uLVP', 'uShadow', 'uSh', 'uLD', 'uFlat', 'uFlatC', 'uLP', 'uLC', 'uRes', 'uMap'])
+    for (const n of [
+      'uVP',
+      'uLVP',
+      'uShadow',
+      'uSh',
+      'uLD',
+      'uFlat',
+      'uFlatC',
+      'uLP',
+      'uLC',
+      'uRes',
+      'uMap',
+      'uNL',
+      'uNz',
+      'uEye',
+      'uCamT',
+      'uShTex',
+    ])
       this.U[n] = gl.getUniformLocation(this.prog, n);
     this.SU = {
       uVP: gl.getUniformLocation(this.shProg, 'uVP'),
@@ -343,6 +408,8 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     const l = Math.hypot(...ld);
     this.ld = ld.map((v) => v / l);
     this.lvp = lightMatrix(this.ld);
+    this.shE = 44;
+    this.nzTex = noiseTex(gl);
     this.vp = new Float32Array(16);
     this.draws = 0;
     this.n = 0;
@@ -354,29 +421,113 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     this.nLights = 0;
     this.map = [26, 32];
   }
-  function lightMatrix(d) {
+  // THE MOON'S SHADOW PICTURE covers only the ground in view (plus a margin for tall things beside it), so its 2048 points are spent where they are seen:
+  // about twice as sharp at the usual zoom as when it covered the whole map. Its centre moves in whole points of the picture, so shadows do not crawl as the view moves.
+  function lightMatrix(d, cam, size, out) {
     const b = [-d[0], -d[1], -d[2]];
     let r = [b[2], 0, -b[0]];
     const rl = Math.hypot(...r);
     r = r.map((v) => v / rl);
     const u = [b[1] * r[2] - b[2] * r[1], b[2] * r[0] - b[0] * r[2], b[0] * r[1] - b[1] * r[0]];
-    const s = 1 / 44,
+    let E = 44,
+      cx = 0,
+      cy = 0;
+    if (cam) {
+      E = Math.min(44, Math.ceil((Math.max(cam.halfW, cam.halfH / cam.back[1]) + 4) / 2) * 2);
+      if (E < 44) {
+        const tex = (2 * E) / size;
+        cx = Math.round((r[0] * cam.tx + r[2] * cam.tz) / tex) * tex;
+        cy = Math.round((u[0] * cam.tx + u[2] * cam.tz) / tex) * tex;
+      }
+    }
+    const s = 1 / E,
       sz = -1 / 90;
-    const out = new Float32Array(16);
+    out = out || new Float32Array(16);
     out[0] = r[0] * s;
     out[4] = r[1] * s;
     out[8] = r[2] * s;
-    out[12] = 0;
+    out[12] = -cx * s;
     out[1] = u[0] * s;
     out[5] = u[1] * s;
     out[9] = u[2] * s;
-    out[13] = 0;
+    out[13] = -cy * s;
     out[2] = b[0] * sz;
     out[6] = b[1] * sz;
     out[10] = b[2] * sz;
     out[14] = 0;
     out[15] = 1;
+    out.E = E;
     return out;
+  }
+  // A SMALL REPEATING NOISE PICTURE, made once: red = height of rolling drifts, green and blue = its slope each way, alpha = scattered glints.
+  // The ground reads it instead of working noise out for every pixel (less work for the phone), and its smaller copies keep far snow from shimmering.
+  function noiseTex(gl) {
+    const N = 256,
+      H = new Float32Array(N * N),
+      d = new Uint8Array(N * N * 4);
+    let sd = 20261130;
+    const rnd = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296;
+    for (const [P, amp] of [
+      [4, 0.5],
+      [8, 0.25],
+      [16, 0.13],
+      [32, 0.08],
+      [64, 0.04],
+    ]) {
+      const L = new Float32Array(P * P);
+      for (let i = 0; i < P * P; i++) L[i] = rnd();
+      for (let y = 0; y < N; y++)
+        for (let x = 0; x < N; x++) {
+          const fx = (x / N) * P,
+            fy = (y / N) * P,
+            ix = Math.floor(fx),
+            iy = Math.floor(fy);
+          let tx = fx - ix,
+            ty = fy - iy;
+          tx = tx * tx * (3 - 2 * tx);
+          ty = ty * ty * (3 - 2 * ty);
+          const x1 = (ix + 1) % P,
+            y1 = (iy + 1) % P;
+          H[y * N + x] +=
+            amp *
+            ((L[iy * P + ix] * (1 - tx) + L[iy * P + x1] * tx) * (1 - ty) +
+              (L[y1 * P + ix] * (1 - tx) + L[y1 * P + x1] * tx) * ty);
+        }
+    }
+    const A = new Float32Array(N * N);
+    for (let i = 0; i < 420; i++) {
+      const cx = rnd() * N,
+        cy = rnd() * N,
+        k = 0.45 + 0.55 * rnd();
+      for (let oy = -3; oy <= 3; oy++)
+        for (let ox = -3; ox <= 3; ox++) {
+          const x = (Math.floor(cx) + ox + N) % N,
+            y = (Math.floor(cy) + oy + N) % N,
+            dx = Math.floor(cx) + ox + 0.5 - cx,
+            dy = Math.floor(cy) + oy + 0.5 - cy;
+          A[y * N + x] = Math.max(A[y * N + x], k * Math.exp(-(dx * dx + dy * dy) / 1.6));
+        }
+    }
+    const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const o = (y * N + x) * 4,
+          gx = (H[y * N + ((x + 1) % N)] - H[y * N + ((x + N - 1) % N)]) * 0.5,
+          gy = (H[((y + 1) % N) * N + x] - H[((y + N - 1) % N) * N + x]) * 0.5;
+        d[o] = c8(H[y * N + x]);
+        d[o + 1] = c8(0.5 + gx * 12);
+        d[o + 2] = c8(0.5 + gy * 12);
+        d[o + 3] = c8(A[y * N + x]);
+      }
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    return t;
   }
   // ---- instance list ----
   Renderer.prototype.begin = function () {
@@ -428,6 +579,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     const W = this.canvas.width,
       H = this.canvas.height;
     cam.viewProj(this.vp);
+    lightMatrix(this.ld, cam, this.shSize, this.lvp);
     const nSolid = this.nGhost > 0 ? this.ghostStart : this.n;
     for (let k = this.nLights; k < MAXL; k++) this.lp[k * 4 + 3] = 0;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ibuf);
@@ -466,6 +618,16 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     gl.uniform3fv(U.uLC, this.lc);
     gl.uniform2f(U.uRes, W, H);
     gl.uniform2f(U.uMap, this.map[0], this.map[1]);
+    gl.uniform1i(U.uNL, this.nLights);
+    gl.uniform3f(U.uEye, cam.back[0], cam.back[1], cam.back[2]);
+    gl.uniform2f(U.uCamT, cam.tx, cam.tz);
+    gl.uniform1f(
+      U.uShTex,
+      0.0004 + 0.0012 * (this.lvp.E / 44),
+    ); /* the shadow's stand-off shrinks with the sharper picture */
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.nzTex);
+    gl.uniform1i(U.uNz, 1);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.shTex);
     gl.uniform1i(U.uSh, 0);
@@ -532,8 +694,11 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
   Renderer.prototype.drawParticles = function (P, cam) {
     const gl = this.gl;
     gl.useProgram(this.pProg);
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.pProg, 'uVP'), false, this.vp);
-    gl.uniform1f(gl.getUniformLocation(this.pProg, 'uPx'), this.canvas.height / (2 * cam.zoom));
+    const PU =
+      this.PU ||
+      (this.PU = { uVP: gl.getUniformLocation(this.pProg, 'uVP'), uPx: gl.getUniformLocation(this.pProg, 'uPx') });
+    gl.uniformMatrix4fv(PU.uVP, false, this.vp);
+    gl.uniform1f(PU.uPx, this.canvas.height / (2 * cam.zoom));
     gl.bindVertexArray(this.pvao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pbuf);
     gl.bufferData(gl.ARRAY_BUFFER, P.buf.subarray(0, P.n * 8), gl.STREAM_DRAW);
@@ -555,7 +720,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
   Renderer.prototype.drawOverlay = function (ov, noDepth) {
     const gl = this.gl;
     gl.useProgram(this.lProg);
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.lProg, 'uVP'), false, this.vp);
+    gl.uniformMatrix4fv(this.LU || (this.LU = gl.getUniformLocation(this.lProg, 'uVP')), false, this.vp);
     gl.bindVertexArray(this.lvao);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -681,6 +846,26 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
         col,
         colE,
       );
+    }
+  };
+  // a soft-edged oval lying on the ground, its long axis turned to (cs, sn): centre colour col, edge colour colE
+  Overlay.prototype.oval = function (x, z, y, hl, hw, cs, sn, col, colE, seg) {
+    seg = seg || 8;
+    if (this.nt + seg * 3 > this.cap) return;
+    const T = this.tris;
+    let px = x + sn * hl,
+      pz = z + cs * hl;
+    for (let i = 1; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2,
+        l = Math.cos(a) * hl,
+        w = Math.sin(a) * hw,
+        nx = x + sn * l + cs * w,
+        nz = z + cs * l - sn * w;
+      this.v(T, this.nt++, x, y, z, col);
+      this.v(T, this.nt++, px, y, pz, colE);
+      this.v(T, this.nt++, nx, y, nz, colE);
+      px = nx;
+      pz = nz;
     }
   };
   Overlay.prototype.box = function (ab, col) {

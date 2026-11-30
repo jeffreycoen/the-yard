@@ -42,22 +42,37 @@ function frame(t) {
   }
   chainTick();
   if ((A.ucN = (A.ucN | 0) + 1) % 6 === 0) useCard();
+  const runsOn = () =>
+    s.live === 2 &&
+    !s.over &&
+    !A.replay &&
+    !A.modal &&
+    !A.intro &&
+    !A.run &&
+    !A.focus &&
+    s.phase === 'player'; /* two-stick play with nothing holding time: one slice follows another without a gap */
   // TIME RUNNING (auto-pause on): when nothing else is under way, an order given during the last slice starts, else the next quarter second of time is let pass.
   // Paused, or while a screen is open, no new slice starts. The game starts paused. An order given while paused starts and holds until Play.
   if (s.live && !s.res && !A.replay && !s.over && s.phase === 'player') {
     if (A.pend.length) doCmd(A.pend.shift());
     else if ((A.play || s.live === 2) && !A.modal && !A.intro && !A.run && !A.focus) {
-      A.prevF.set(F);
+      if (!A.carry)
+        A.prevF.set(
+          F,
+        ); /* while slices follow one another the last step's start is kept, so the picture goes on gliding between steps on screens faster than the game's 60 steps a second */
       const sv = stickVec(),
         o = Gm.op(g),
         moving = sv || (o && o.stk);
       if (
         Gm.cmd(g, s.live === 2 ? twinSlice(g, sv) : sv ? ['w', 6, sv[0], sv[1]] : ['w', moving ? 6 : Gm.LIVE.slice])
       ) {
-        /* with the stick in use, slices of a tenth of a second so he answers it quickly */ if ((s.steps | 0) - (A.saveAt | 0) >= 48) {
+        /* with the stick in use, slices of a tenth of a second so he answers it quickly */ if (
+          (s.steps | 0) - (A.saveAt | 0) >=
+          (s.live === 2 ? 300 : 48)
+        ) {
           A.saveAt = s.steps | 0;
           save();
-        } /* (version 80) saved every 48 steps of game time, however long the slices are */
+        } /* (version 80) saved every 48 steps of game time, however long the slices are; (version 83) every 300 steps (5 s) in the two-stick game, whose record is three times longer now, and whenever the page is hidden (start.js) */
       } else A.play = false;
     }
   }
@@ -107,9 +122,12 @@ function frame(t) {
         A.acc = 0;
         break;
       }
+      if (!g.s.res && A.acc >= C.DT && runsOn() && g.s.open == null /* a search has just opened something: its screen comes up first */ && !A.pend.length && !Gm.cmd(g, twinSlice(g, stickVec())))
+        break; /* a slice that ends with steps still owed this frame: the next slice starts at once, so the picture never waits a frame at a slice's end */
     }
     if (A.acc >= C.DT && performance.now() - t0 >= FRAMEB) A.behind = 60;
-    else if (A.behind) A.behind--; /* (version 80) while the page is behind, slices are cut to 2 steps so the sticks and buttons are read every couple of steps (attack.js twinSlice) */
+    else if (A.behind)
+      A.behind--; /* (version 80) while the page is behind, slices are cut to 2 steps so the sticks and buttons are read every couple of steps (attack.js twinSlice) */
     if (A.acc >= C.DT && performance.now() - t0 >= FRAMEB)
       A.acc = Math.min(
         A.acc,
@@ -139,7 +157,9 @@ function frame(t) {
     }
     A.quiet = mv < 0.05 && !s.ents.some((e) => (e.t === 'charge' || e.t === 'drum') && e.st === ST.OK && e.fuse >= 0);
     if (!g.s.res) {
-      A.acc = 0;
+      A.acc = runsOn()
+        ? Math.min(A.acc, 2 * C.DT)
+        : 0; /* two-stick play, where the next slice of time starts on the very next frame: the part of a step already waited is carried over. Dropping it at the end of every slice (ten times a second) drew one frame a step ahead and the next frame not moved at all: a stutter of the whole picture, and game time about a twelfth slow */
       A.ff = false;
       A.quiet = false;
       refreshHUD();
@@ -154,7 +174,8 @@ function frame(t) {
       g,
       s.res && !A.focus ? 8 : 20,
     ); /* the zombie's search is worked on a few ms each frame while time runs, more while it stands still */
-  const alpha = s.res ? Math.min(1, A.acc / C.DT) : 1;
+  A.carry = !s.res && runsOn();
+  const alpha = s.res || A.carry ? Math.min(1, A.acc / C.DT) : 1;
   if (s.yard) {
     hurtShow(g);
     sickShow(g);
@@ -357,7 +378,11 @@ function gameErr(err) {
   d.textContent =
     'The game hit an error and stopped here.\nPlease send this to Claude:\n\n' +
     String((err && err.stack) || err).slice(0, 600) +
-    '\n\nseed ' + (A.g && A.g.s ? A.g.s.seed : '?') + ', step ' + (A.g && A.g.s ? A.g.s.steps : '?') + '\n(tap to close)';
+    '\n\nseed ' +
+    (A.g && A.g.s ? A.g.s.seed : '?') +
+    ', step ' +
+    (A.g && A.g.s ? A.g.s.steps : '?') +
+    '\n(tap to close)';
   d.onclick = () => d.remove();
   document.body.appendChild(d);
 }

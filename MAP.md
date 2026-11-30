@@ -23,7 +23,7 @@ The two largest, `game.js` and `app.js`, are kept as folders of smaller files by
 
 ### Finding your way in `game/` and `app/`
 
-Each part's first line names its job, and the file names follow it: for example `game/zombie-crawl.js`, `game/rounds-in-flesh.js`, `game/wounds.js`, `game/weapons-aim.js`, `app/sticks-reticle.js`, `app/focus.js`, `app/hud.js`. Within a part, big sections open with a comment whose first words are in capitals (`THE ARMY CRAWL`, `WOUNDS ADD UP`, `THE CARRIED RETICLE`), so searching the folder for a heading finds it. Rounds through the zombie are `zRound`, blows are `zBlow`, and wound effects are `zMechMul` and `zAfter`.
+Each part's first line names its job, and the file names follow it: for example `game/zombie-crawl.js`, `game/rounds-in-flesh.js`, `game/wounds.js`, `game/weapons-aim.js`, `app/sticks-reticle.js`, `app/focus.js`, `app/hud.js`. Within a part, big sections open with a comment whose first words are in capitals (`THE ARMY CRAWL`, `WOUNDS ADD UP`, `THE CARRIED RETICLE`), so searching the folder for a heading finds it. What places hold, recipes, reading, and traps are in `game/craft.js`; their screens and the USE card in `app/craft-ui.js`. Rounds through the zombie are `zRound`, blows are `zBlow`, and wound effects are `zMechMul` and `zAfter`.
 
 ## Tools (`tools/`)
 
@@ -34,6 +34,7 @@ Run these from the repository root.
 - `hits.cjs <seed> <weapon> <part> [range] [shots]`: how many rounds put the zombie down.
 - `downed.cjs <seed> <weapon> <part> [range] [secs]`: what a downed zombie does next (distance, grabs, bites).
 - `mkref.cjs [seed]`: records a new reference run into `src/ref.js`.
+- `trap-test.cjs <seed> <wire|cordwire|spikes|none> [range] [dist]`: a zombie walks at him through a trap.
 - `zbench.cjs`: the zombie movement bench.
 - `found/`: movement sets saved from earlier searches.
 - `old/`: every earlier one-off bench, lab and check script, kept for the record. They load the game through `src/join.cjs` like the others, but many were written for one moment and may no longer run.

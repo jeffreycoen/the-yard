@@ -5,7 +5,21 @@ const COL = {
   alert: [1.0, 0.22, 0.18, 0.42],
   search: [1.0, 0.5, 0.18, 0.36],
 };
+// WHERE A BODY IS DRAWN THIS FRAME, between the last two game steps (the same blend the figures are drawn with), so rings, the laser and the labels sit on
+// the figures instead of a part-step ahead of them. k is 0, 1 or 2 for x, y, z.
+function dpos(b, k) {
+  const F = A.g.w.F,
+    P = A.prevF,
+    a = A.ipA,
+    o = b * S + k;
+  return a < 1 && P ? P[o] + (F[o] - P[o]) * a : F[o];
+}
+function dOp() {
+  const b = opBody();
+  return [dpos(b, 0), dpos(b, 2)];
+}
 function draw(alpha, t, dt) {
+  A.ipA = alpha;
   const g = A.g,
     w = g.w,
     s = g.s,
@@ -22,8 +36,11 @@ function draw(alpha, t, dt) {
   if (A.shake > 0) {
     A.shake -= dt;
     const k = Math.max(0, A.shake) * 0.5;
-    shx = (Math.random() - 0.5) * k;
-    shz = (Math.random() - 0.5) * k;
+    shx = (Math.sin(t * 0.071) * 0.6 + Math.sin(t * 0.113 + 1.3) * 0.4) * 0.5 * k;
+    shz =
+      (Math.sin(t * 0.083 + 2.1) * 0.6 + Math.sin(t * 0.127 + 0.4) * 0.4) *
+      0.5 *
+      k; /* a shake that swings and dies away, in place of a new random jump every frame */
     cam.tx += shx;
     cam.tz += shz;
   }
@@ -55,6 +72,7 @@ function draw(alpha, t, dt) {
   }
   SCN.fill(r, A.sc, g, A.prevF, alpha, t, cam, {
     hideZ: A.zHidS,
+    noLamps: A.lampsOff,
     debug: A.debug,
     hidden: o.hidden,
     opAim:
@@ -75,6 +93,30 @@ function draw(alpha, t, dt) {
   // scorch marks
   for (const sc of A.sc.scorch)
     ov.disc(sc[0], sc[1], sc[2], Y - 0.005, [0.03, 0.03, 0.04, 0.75], 24, [0.03, 0.03, 0.04, 0]);
+  {
+    /* tracks in the snow (footprints and drag smears, fading over two minutes as snow fills them) and the soft shade under each body; only those in view are drawn */ const TR =
+        A.sc.tracks || [],
+      vr = Math.max(cam.halfW, cam.halfH / cam.back[1]) + 1;
+    for (const k of TR) {
+      if (Math.abs(k[0] - cam.tx) > vr || Math.abs(k[1] - cam.tz) > vr) continue;
+      const a = (k[7] ? 0.2 : 0.62) * Math.max(0, 1 - (t - k[6]) / 120000);
+      if (a > 0.01)
+        ov.oval(
+          k[0],
+          k[1],
+          Y - 0.008,
+          k[4],
+          k[5],
+          k[2],
+          k[3],
+          [0.16, 0.22, 0.4, a],
+          [0.22, 0.29, 0.48, k[7] ? 0 : a * 0.45],
+          k[7] ? 12 : 8,
+        );
+    } /* a dragged body's smear is wide, faint and soft-edged; a footprint is small and crisp */
+    for (const k of A.sc.blobs || [])
+      ov.disc(k[0], k[1], k[2], Y - 0.007, [0.02, 0.04, 0.1, 0.5 * k[3]], 12, [0.02, 0.04, 0.1, 0]);
+  }
   fxDrain(g); /* blood and impacts the game reported since the last frame */
   for (const m of A.sc.marks || [])
     ov.disc(
@@ -86,13 +128,25 @@ function draw(alpha, t, dt) {
       8,
       [0.05, 0.05, 0.06, 0.3],
     ); /* where rounds went into the ground */
-  for (const b of A.sc.splat || [])
-    ov.disc(b[0], b[1], b[2], Y - 0.003, [b[3] * 0.7, b[4] * 0.7, b[5] * 0.7, 0.85], 8, [
-      b[3] * 0.6,
-      b[4] * 0.6,
-      b[5] * 0.6,
-      0.35,
-    ]); /* green blood where its drops landed */
+  {
+    /* green blood where its drops landed: a dark wet middle fading out to nothing at a round edge; only what is in view is drawn */ const vr2 =
+      Math.max(cam.halfW, cam.halfH / cam.back[1]) + 1;
+    for (const b of A.sc.splat || []) {
+      if (Math.abs(b[0] - cam.tx) > vr2 || Math.abs(b[1] - cam.tz) > vr2) continue;
+      ov.disc(b[0], b[1], b[2], Y - 0.003, [b[3] * 0.5, b[4] * 0.62, b[5] * 0.5, 0.9], 14, [
+        b[3] * 0.55,
+        b[4] * 0.6,
+        b[5] * 0.5,
+        0,
+      ]);
+      ov.disc(b[0], b[1], b[2] * 0.45, Y - 0.002, [b[3] * 0.3, b[4] * 0.42, b[5] * 0.3, 0.75], 8, [
+        b[3] * 0.4,
+        b[4] * 0.5,
+        b[5] * 0.4,
+        0,
+      ]);
+    }
+  }
   // landing zones
   if (A.aim && aimPart()) {
     const pg = PG(),
@@ -163,6 +217,11 @@ function draw(alpha, t, dt) {
     /* the laser: a straight beam from the muzzle along the bore, wavering by the spread a shot would have now, stopped by the first thing it meets */ const L =
       laserLine(g, t);
     if (L) {
+      const b0 = opBody(),
+        ddx = dpos(b0, 0) - F[b0 * S],
+        ddz = dpos(b0, 2) - F[b0 * S + 2];
+      L[0] = [L[0][0] + ddx, L[0][1], L[0][2] + ddz];
+      L[1] = [L[1][0] + ddx, L[1][1], L[1][2] + ddz]; /* the beam starts at the muzzle as drawn */
       top.wline(L[0], L[1], px(1.6), [1, 0.15, 0.1, 0.55], [1, 0.15, 0.1, 0.3]);
       const k2 = 0.8 + 0.2 * Math.sin(t / 90);
       top.ring(L[1][0], L[1][2], 0.05, L[1][1] + 0.01, [1, 0.25, 0.15, k2], 10, px(4));
@@ -171,7 +230,7 @@ function draw(alpha, t, dt) {
     }
   } /* and a faint ring: where nearly every shot would land at that distance (two widths of the shot's spread) */
   if (s.live === 2 && A.ret && !A.focus && !A.replay && Gm.alive(o)) {
-    /* the carried reticle: a ring where it sits; locked on, a second ring closes round the figure */ const p = opPos(),
+    /* the carried reticle: a ring where it sits; locked on, a second ring closes round the figure */ const p = dOp(),
       rx = p[0] + A.ret[0],
       rz = p[1] + A.ret[1],
       lk = A.lock != null ? s.ents[A.lock] : null,
@@ -182,8 +241,8 @@ function draw(alpha, t, dt) {
     top.wline([rx, Y + 0.02, rz - 0.45], [rx, Y + 0.02, rz - 0.2], px(2), [0.45, 0.95, 1, 0.9]);
     top.wline([rx, Y + 0.02, rz + 0.2], [rx, Y + 0.02, rz + 0.45], px(2), [0.45, 0.95, 1, 0.9]);
     if (lk) {
-      const lx = F[lk.b * S],
-        lz = F[lk.b * S + 2];
+      const lx = dpos(lk.b, 0),
+        lz = dpos(lk.b, 2);
       top.ring(lx, lz, 0.55, Y + 0.02, [1, 0.35, 0.2, kp], 28, px(3));
       top.ring(lx, lz, 0.7, Y + 0.02, [1, 0.35, 0.2, 0.35 * kp], 28, px(1.5));
     }
@@ -292,6 +351,22 @@ function draw(alpha, t, dt) {
     }
   }
   // the other character's ring
+  // (version 81) spilled fuel: a dark wet patch; alight: flames over it, a glow on the ground and its sound
+  for (const P of s.pools || []) {
+    if (!(P.L > 0)) continue;
+    const r = Math.sqrt((P.L * 0.001) / 0.002 / Math.PI);
+    ov.disc(P.x, P.z, r, Y - 0.002, [0.1, 0.09, 0.06, 0.6], 20, [0.1, 0.09, 0.06, 0.25]);
+    if (P.fire) {
+      top.disc(P.x, P.z, r * 1.25, 0.05, [1, 0.5, 0.1, 0.22 + 0.06 * Math.sin(t / 70)], 24);
+      SCN.fxFire(P.x, P.z, r, Math.min(0.05, dt));
+      const op2 = Gm.op(g),
+        d = op2 ? Math.hypot(F[op2.b * S] - P.x, F[op2.b * S + 2] - P.z) : 30;
+      if (t - (A.fireSnd || 0) > 260) {
+        A.fireSnd = t;
+        SFX.fire(Math.max(0, 1 - d / 25) * Math.min(1, 0.4 + r * 0.5));
+      }
+    }
+  }
   for (const f of s.fires || []) {
     top.disc(f[0], f[1], f[2], 0.07, [1, 0.45, 0.1, 0.28], 36);
     top.ring(f[0], f[1], f[2], 0.08, [1, 0.6, 0.15, 0.95], 36, px(2));
@@ -305,7 +380,7 @@ function draw(alpha, t, dt) {
   }
   // the selected character's ring and action range
   if (Gm.alive(o)) {
-    const p = opPos();
+    const p = dOp();
     const pulse = 0.85 + 0.15 * Math.sin(t * 0.005);
     ov.ring(p[0], p[1], 0.55, Y + 0.01, [0.35, 0.95, 1, 0.9 * pulse], 28, px(2.5));
     if (A.hurt > 0) {
@@ -400,7 +475,8 @@ function draw(alpha, t, dt) {
         tr.push([x, y, z]);
         if (tr.length > 40) tr.shift();
       }
-      for (let i = 1; i < tr.length; i++) top.wline(tr[i - 1], tr[i], px(3), [1, 0.85, 0.3, 0.1 + (0.6 * i) / tr.length]);
+      for (let i = 1; i < tr.length; i++)
+        top.wline(tr[i - 1], tr[i], px(3), [1, 0.85, 0.3, 0.1 + (0.6 * i) / tr.length]);
       const fl = Math.max(0, e.fuse) / Gm.GREN.fuse,
         pl = 0.5 + 0.5 * Math.sin(t * (0.008 + 0.03 * (1 - fl))),
         gr = 0.6;

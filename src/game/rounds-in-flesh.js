@@ -19,7 +19,7 @@ const RND = {
 };
 // (version 77) DEATH FROM WOUNDS: when the rounds have left ZDIE.J joules in it (head, chest and belly counted in full, arms and legs at ZDIE.limb) it dies, still,
 // as from a brain shot. About two 5.56 rounds or four .45 rounds through the body (each counted by what it leaves in it, so grazes count for little). My numbers.
-const ZDIE = { J: 1000, limb: 0.5, full: { head: 1, chest: 1, pelvis: 1 } };
+const ZDIE = { J: 2000, limb: 0.5, full: { head: 1, chest: 1, pelvis: 1 } };
 const MAT = { flesh: { rho: 1040, s: 1.0e6 }, bone: { rho: 1900, s: 150e6 }, brain: { rho: 1040, s: 0.3e6 } };
 const ZBONE = { thigh: 0.014, shank: 0.012, uarm: 0.011, farm: 0.009, hand: 0.008, foot: 0.012 }; // radius of the bone down the middle of each limb part, m
 const ZBREAK = { thigh: 80, shank: 60, uarm: 50, farm: 30, hand: 15, foot: 25, spine: 40 }; // energy into the bone that breaks it, joules

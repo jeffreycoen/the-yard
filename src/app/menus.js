@@ -77,6 +77,8 @@ function showMenu() {
       (A.jets ? 'shown' : 'hidden') +
       '</button><button class="opt" id="mf">Fog of war: ' +
       (A.fog ? 'on' : 'off') +
+      '</button><button class="opt" id="ml">Wall lamps: ' +
+      (A.lampsOff ? 'off' : 'on') +
       '</button><button class="opt" id="mm">Music: ' +
       (AU.music ? 'on' : 'off') +
       '</button>' +
@@ -109,6 +111,13 @@ function showMenu() {
     } catch (e) {}
     hideModal();
   };
+  m.querySelector('#ml').onclick = () => {
+    A.lampsOff = !A.lampsOff;
+    try {
+      localStorage.setItem('yard.lamps', A.lampsOff ? '0' : '1');
+    } catch (e) {}
+    hideModal();
+  }; /* the wall lamps are drawn only; off, the yard is lit by the moon alone and the picture is a little cheaper to draw */
   m.querySelector('#mm').onclick = () => {
     AU.music = !AU.music;
     hideModal();

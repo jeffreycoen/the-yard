@@ -276,7 +276,7 @@ function carNear(g) {
   }
   return best;
 }
-// THE YARD'S EXTRA PLACES (version 81): a workbench, duffel bags, a pallet, oil drums and a bin, set down from their own seeded stream after
+// THE YARD'S EXTRA PLACES (version 84): a workbench, duffel bags, a pallet, oil drums and a bin, set down from their own seeded stream after
 // everything else, and the cars and the van made searchable. The dead get what they carried in life.
 const YX = { bench: 1, duffel: 2, pallet: 1, drum: 2, bin: 1 };
 const YXB = {

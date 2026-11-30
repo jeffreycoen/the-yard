@@ -190,30 +190,59 @@ function mechContacts(g, cw, mech) {
       continue;
     cand.push(j);
   }
-  /* (version 81) a link held at rest by rule (unaware, or dead and settled) neither moves nor is moved, so its meeting another link at rest, or a thing that is
-     fixed or asleep, changes nothing and is not worked out: such a link is tried only against the links and things that can move. This is what lets more of them stand in the yard. */
-  const RS = new Uint8Array(nL),
-    act = [],
-    candD = [];
+  /* (version 83) one box around each body the links belong to. Two links of different bodies are compared only when their bodies' boxes meet, and a link is compared only
+     with the world's bodies that meet its own body's box. A pair this leaves out has boxes that are apart, so the checks below would have left it out too: the same
+     contacts, in the same order. With six zombies spread over the yard this is about a sixth of the comparisons. */
+  const grp = new Int32Array(nL),
+    GB = [],
+    gOf = new Map();
   for (let a = 0; a < nL; a++) {
-    const l = L[a];
-    if (l.frozen && l._zm && !l._zm.zwA) RS[a] = 1;
-    else act.push(a);
+    const r = L[a].mechRef || L[a];
+    let gi = gOf.get(r);
+    if (gi === undefined) {
+      gi = GB.length;
+      gOf.set(r, gi);
+      GB.push([1e9, 1e9, 1e9, -1e9, -1e9, -1e9, null]);
+    }
+    grp[a] = gi;
+    const B = GB[gi],
+      k = L[a].si * 6;
+    if (AB[k] < B[0]) B[0] = AB[k];
+    if (AB[k + 1] < B[1]) B[1] = AB[k + 1];
+    if (AB[k + 2] < B[2]) B[2] = AB[k + 2];
+    if (AB[k + 3] > B[3]) B[3] = AB[k + 3];
+    if (AB[k + 4] > B[4]) B[4] = AB[k + 4];
+    if (AB[k + 5] > B[5]) B[5] = AB[k + 5];
   }
-  for (let ci = 0; ci < cand.length; ci++) if (!(I[cand[ci] * NI + IO.FL] & (FL.F_STATIC | FL.F_SLEEP))) candD.push(cand[ci]);
-  let ap = 0;
+  const nG = GB.length,
+    meet = new Uint8Array(nG * nG);
+  for (let p = 0; p < nG; p++) {
+    const P = GB[p];
+    for (let q = 0; q < nG; q++) {
+      const Q = GB[q];
+      meet[p * nG + q] = p === q || !(P[0] > Q[3] || Q[0] > P[3] || P[1] > Q[4] || Q[1] > P[4] || P[2] > Q[5] || Q[2] > P[5]) ? 1 : 0;
+    }
+    const cg = (P[6] = []);
+    for (let ci = 0; ci < cand.length; ci++) {
+      const kb = cand[ci] * 6;
+      if (P[0] > AB[kb + 3] || AB[kb] > P[3] || P[1] > AB[kb + 4] || AB[kb + 1] > P[4] || P[2] > AB[kb + 5] || AB[kb + 2] > P[5]) continue;
+      cg.push(cand[ci]);
+    }
+  }
+  /* (version 84) a link held at rest by rule (unaware, or dead and settled; not one in the scripted walk) neither moves nor is moved, so its meeting another link at rest,
+     or a thing that is fixed or asleep, changes nothing and is not worked out. With the boxes above this is what lets twelve stand in the yard for less work than six did. */
+  const RS = new Uint8Array(nL);
+  for (let a = 0; a < nL; a++) if (L[a].frozen && L[a]._zm && !L[a]._zm.zwA) RS[a] = 1;
   for (let a = 0; a < nL; a++) {
     const la = L[a],
       si = la.si,
       k = si * 6;
     const moving = la.v.x * la.v.x + la.v.y * la.v.y + la.v.z * la.v.z > 0.0025;
-    const rest = RS[a] === 1,
-      CN = rest ? candD : cand;
-    while (ap < act.length && act[ap] <= a) ap++;
-    for (let bi = rest ? ap : a + 1, bn = rest ? act.length : nL; bi < bn; bi++) {
+    for (let b = a + 1; b < nL; b++) {
       // links not joined through a hinge chain may touch (foot against foot)
-      const b = rest ? act[bi] : bi,
-        lb = L[b],
+      if (RS[a] && RS[b]) continue;
+      if (grp[a] === grp[b] ? la.frozen && L[b].frozen : !meet[grp[a] * nG + grp[b]]) continue; /* two parts of one body that is held by rule cannot push each other */
+      const lb = L[b],
         kb = lb.si * 6;
       if (
         AB[k] > AB[kb + 3] ||
@@ -232,8 +261,9 @@ function mechContacts(g, cw, mech) {
       w.collide(lo, hi);
       emit(la, lb, null, lo, hi);
     }
-    for (let ci = 0; ci < CN.length; ci++) {
-      const j = CN[ci],
+    const cg = GB[grp[a]][6];
+    for (let ci = 0; ci < cg.length; ci++) {
+      const j = cg[ci],
         fl = I[j * NI + IO.FL];
       const kb = j * 6;
       if (
@@ -245,7 +275,7 @@ function mechContacts(g, cw, mech) {
         AB[kb + 2] > AB[k + 5]
       )
         continue;
-      if (rest && fl & (FL.F_STATIC | FL.F_SLEEP)) continue;
+      if (RS[a] && fl & (FL.F_STATIC | FL.F_SLEEP)) continue;
       if (fl & FL.F_SLEEP && moving) w.wakeIsland(j);
       const lo = si < j ? si : j,
         hi = si < j ? j : si;

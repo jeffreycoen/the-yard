@@ -19,8 +19,9 @@ const ZW = {
   bob: 0.012, // m its hips rise and fall in a step
   arm: 0.18, // rad its arms swing
   legMin: 0.5, // (version 76) the weakest leg joint's strength left, each way, below which the cycle does not take it: it stays in the physics body
-  stopD: 0.95, // (version 76) m from him where it comes to a stop in the cycle, then is handed to physics standing still to reach, grab and bite
+  stopD: 0.75, // (version 76) m from him where it comes to a stop in the cycle, then is handed to physics standing still to reach, grab and bite
   slowD: 0.6, // m over which it slows to that stop
+  stand: 1, // (version 82) handed to physics near him it stands where the cycle left it; it does not walk on in the physics body
   resumeV: 1.0, // m/s: it may go back into the cycle while still moving at up to this speed, upright and steady
   rise: 1, // (version 80) a downed zombie whose legs can still carry it gets up by a scripted rise, in his sight too
   riseWait: 0.5, // s it lies near still first
@@ -440,6 +441,7 @@ function zwStep(g, e, m) {
           : Math.min(1, (d * MS - ZD.reach) / 0.5)); /* (version 76) as fast as its legs have strength left; near him it slows to a stop ZW.stopD away */
     }
   }
+  if (A.halt) v = 0;
   const fx = C.fm.sin(A.yaw),
     fz = C.fm.cos(A.yaw);
   A.x += fx * v * dt;
@@ -545,7 +547,26 @@ function zwStep(g, e, m) {
   const o = op(g);
   if (o) {
     const dh = Math.hypot(px(g, o.b) - A.x * MS, pz(g, o.b) - A.z * MS);
-    if ((dh < ZW.stopD + 0.1 && !A.sw && v === 0) || dh < ZW.stopD - 0.35) zwOff(g, e, m, 'near him');
+    if (dh < ZW.stopD - 0.35) zwOff(g, e, m, 'near him');
+    else if ((dh < ZW.stopD + 0.1 || A.halt) && !A.sw && v === 0) {
+      // (version 82) before the handover it brings its weight over the middle of its feet (its hips ease there, feet planted), so the physics body starts
+      // balanced: handed over with its weight 12 cm behind its feet it stepped backward and fell
+      let M = 0,
+        cx = 0,
+        cz = 0;
+      for (const b of m.links) {
+        M += b.mass;
+        cx += b.mass * b.pos.x;
+        cz += b.mass * b.pos.z;
+      }
+      const ox = cx / M - (A.prints.L.x + A.prints.R.x) / 2,
+        oz = cz / M - (A.prints.L.z + A.prints.R.z) / 2;
+      A.bal = (A.bal | 0) + 1;
+      if (Math.hypot(ox, oz) * MS > 0.02 && A.bal < 60) {
+        A.x -= ox * 0.12;
+        A.z -= oz * 0.12;
+      } else zwOff(g, e, m, 'near him');
+    } else A.bal = 0;
   } /* (version 76) handed over standing still with both feet down at the stop, or at once if he comes right up to it */
 }
 // out of the walk cycle into the physics body, from exactly the pose and speeds the cycle had
@@ -615,7 +636,14 @@ function zwTouch(g, zw) {
     ]) {
       if (!p || !q || !p._zm || !p._zm.zwA || q._zm === p._zm) continue;
       const e = g.s.ents[p._zm.eid];
-      if (e) zwOff(g, e, p._zm, q._zm ? 'another zombie' : 'touched something');
+      if (!e) continue;
+      const o = op(g);
+      if (o && o.gun && q.ext === o.gun.b && !q._zm) {
+        p._zm._zwA.halt = 1;
+        continue;
+      } /* (version 82) the gun in his hands touching it: it stops where it is, settles its weight over its feet and is then handed over standing. Handed over
+      mid-stride at the first touch of his barrel (1.15 m out) it fell within seconds, every time */
+      zwOff(g, e, p._zm, q._zm ? 'another zombie' : 'touched something');
     }
 }
 // back into the cycle once it has stood steady on its own for ZW.steady s

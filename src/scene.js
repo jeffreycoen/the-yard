@@ -970,6 +970,91 @@
       HR: hair || sc(SK, 0.85),
     });
   }
+  // TRACKS IN THE SNOW AND THE SHADE UNDER A BODY (drawn only; the game never sees them). A print is left where a foot is really set down: for a zombie, where one
+  // of its real feet rests on the ground; for Rook, at each footfall of his drawn stride. A body dragging itself leaves a wider smear. Each is [x, z, cos, sin, half-length, half-width, time].
+  let CSC = null,
+    CT = 0;
+  const LASTP = new Map();
+  function track(key, x, z, minD, hl, hw) {
+    if (!CSC || ghost) return;
+    const L = LASTP.get(key);
+    if (L && (x - L[0]) ** 2 + (z - L[1]) ** 2 < minD * minD) return;
+    rot(0, 0, 1);
+    const l = Math.hypot(T[0], T[2]);
+    let cs = 1,
+      sn = 0;
+    if (l > 0.3) {
+      cs = T[2] / l;
+      sn = T[0] / l;
+    } else if (L) {
+      const d = Math.hypot(x - L[0], z - L[1]) || 1;
+      cs = (z - L[1]) / d;
+      sn = (x - L[0]) / d;
+    }
+    if (L) {
+      L[0] = x;
+      L[1] = z;
+    } else LASTP.set(key, [x, z]);
+    const TR = CSC.tracks || (CSC.tracks = []);
+    TR.push([x, z, cs, sn, hl, hw, CT, hw > 0.1 ? 1 : 0]);
+    if (TR.length > 260) TR.shift();
+  }
+  function blob(x, z, y, r) {
+    if (!CSC || ghost) return;
+    (CSC.blobs || (CSC.blobs = [])).push([x, z, r, Math.max(0.12, Math.min(1, 1.25 - y))]);
+  }
+  // WOUNDS THAT SHOW (drawn only): where a round really went into or came out of one of the dead, a dark wet hole is kept on that very body part, at that very spot,
+  // with a run of blood below it. The spot is stored in the part's own frame, so it stays put as the part moves. The newest 6 on each part are kept.
+  function wound(SC, g, p, big) {
+    const F = g.w.F,
+      I = g.w.I;
+    let best = -1,
+      bd = 0.12,
+      bl = null;
+    for (const e of Gm.zEnts(g))
+      for (const b of e.parts || []) {
+        if (!(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
+        const o = b * S,
+          dx = p[0] - F[o],
+          dy = p[1] - F[o + 1],
+          dz = p[2] - F[o + 2];
+        if (dx * dx + dy * dy + dz * dz > 0.36) continue;
+        const qw = F[o + 3],
+          qx = -F[o + 4],
+          qy = -F[o + 5],
+          qz = -F[o + 6],
+          cx = qy * dz - qz * dy + qw * dx,
+          cy = qz * dx - qx * dz + qw * dy,
+          cz = qx * dy - qy * dx + qw * dz,
+          lx = dx + 2 * (qy * cz - qz * cy),
+          ly = dy + 2 * (qz * cx - qx * cz),
+          lz = dz + 2 * (qx * cy - qy * cx),
+          hx = F[o + O.HX],
+          hy = F[o + O.HY],
+          hz = F[o + O.HZ],
+          d = Math.hypot(
+            Math.max(Math.abs(lx) - hx, 0),
+            Math.max(Math.abs(ly) - hy, 0),
+            Math.max(Math.abs(lz) - hz, 0),
+          );
+        if (d < bd) {
+          bd = d;
+          best = b;
+          bl = [
+            Math.max(-hx, Math.min(hx, lx)) * 0.92,
+            Math.max(-hy, Math.min(hy, ly)) * 0.96,
+            Math.max(-hz, Math.min(hz, lz)) * 0.92,
+            big ? 0.046 : 0.03,
+          ];
+        }
+      }
+    if (best < 0) return;
+    const M = SC.wounds || (SC.wounds = new Map());
+    let L = M.get(best);
+    if (!L) M.set(best, (L = []));
+    L.push(bl);
+    if (L.length > 6) L.shift();
+  }
   function drawBody(g, w, b, t, opt) {
     const F = w.F,
       I = w.I,
@@ -1074,6 +1159,20 @@
         tb = 1.15;
       }
       SNIPER = kind === K.OP && !!e && e.cls === 'sniper';
+      if (kind === K.OP && !ghost) {
+        blob(bx, bz, pose.stance === 2 ? 0.9 : 0.55, pose.stance === 2 ? 0.55 : 0.36);
+        if (pose.stance === 2) {
+          if (sp > 0.15) track(b, bx, bz, 0.22, 0.3, 0.24);
+        } else {
+          const n = Math.floor((P.ph - HPI) / Math.PI);
+          if (P.n !== undefined && n !== P.n && sp > 0.3) {
+            const sd = (n & 1 ? -1 : 1) * 0.1;
+            rot(sd, 0, 0.18);
+            track(b * 4 + (n & 1), bx + T[0], bz + T[2], 0.05, 0.14, 0.055);
+          }
+          P.n = n;
+        }
+      }
       figure(style, hy, amp, kind === K.OP ? P.ph : t * 0.013 + b * 1.7, pose);
       SNIPER = false;
       return;
@@ -1106,6 +1205,42 @@
           DK = [0.04, 0.03, 0.03],
           TH = [0.62, 0.57, 0.42];
         tint = dead ? 0.6 : 1;
+        if (!ghost) {
+          const WL = CSC && CSC.wounds && CSC.wounds.get(b);
+          if (WL)
+            for (const q of WL) {
+              part(
+                q[0] * 0.88,
+                q[1],
+                q[2] * 0.88,
+                q[3] * 1.5,
+                q[3] * 1.5,
+                q[3] * 1.5,
+                ELL,
+                [0.12, 0.25, 0.04],
+                MAT.GEAR,
+              );
+              part(q[0], q[1], q[2], q[3] * 0.75, q[3] * 0.75, q[3] * 0.75, ELL, [0.03, 0.06, 0.02], MAT.GEAR);
+              part(
+                q[0] * 0.9,
+                q[1] - q[3] * 1.5,
+                q[2] * 0.9,
+                q[3] * 0.55,
+                q[3] * 1.6,
+                q[3] * 0.55,
+                ELL,
+                [0.1, 0.21, 0.03],
+                MAT.GEAR,
+              );
+            }
+          if (i === 6 || i === 12) {
+            if (by < hy + 0.09 && CP && (CF[o] - CP[o]) ** 2 + (CF[o + 2] - CP[o + 2]) ** 2 < 0.00002)
+              track(b, bx, bz, 0.22, 0.135, 0.055);
+          } else if (i === 0 || i === 13) {
+            blob(bx, bz, by - hy * 0.5, i === 0 ? 0.3 : 0.34);
+            if (i === 13 && by < 0.42) track(b, bx, bz, 0.3, 0.3, 0.2);
+          }
+        }
         if (i === 0) {
           // hips: trousers, a belt with its buckle, the shirt tail hanging out behind, a dark stain
           part(0, -hy * 0.05, 0, hx * 0.92, hy * 0.95, hz * 0.88, SOFT, TR, MAT.CLOTH);
@@ -1159,7 +1294,7 @@
               part(0, -hy * 0.2, hz * 0.2, hx * 0.5, hy * 0.5, 0.01, BOXS, LV, MAT.SKIN);
             } else {
               part(0, -hy * 0.15, hz * 0.03, hx * 0.95, hy * 0.85, hz * 0.97, SOFT, [0.08, 0.07, 0.06], MAT.GEAR);
-              part(0, -hy * 0.86, 0, hx, hy * 0.14, hz, BOXS, [0.03, 0.03, 0.03], MAT.GEAR);
+              part(0, -hy * 0.84, hz * 0.02, hx * 0.98, hy * 0.16, hz * 0.99, SOFT, [0.03, 0.03, 0.03], MAT.GEAR);
               for (let t = 0; t < 3; t++)
                 part(
                   0,
@@ -1283,10 +1418,9 @@
           part(hx * 0.4, hy * 0.6, -hz * 0.45, hx * 0.42, hy * 0.25, hz * 0.4, ELL, HR, MAT.CLOTH);
           part(-hx * 0.55, hy * 0.2, -hz * 0.6, hx * 0.3, hy * 0.45, hz * 0.3, ELL, HR, MAT.CLOTH);
         } else {
-          part(0, 0, 0, hx * 0.95, hy * 0.9, hz * 0.95, SOFT, PK, MAT.CLOTH);
-          part(0, hy * 0.6, hz * 0.2, hx, hy * 0.1, hz * 0.7, BOXS, [0.12, 0.11, 0.09], MAT.GEAR);
-          part(hx * 0.5, -hy * 0.3, -hz * 0.9, hx * 0.3, hy * 0.4, 0.01, BOXS, CTD, MAT.CLOTH);
-        } // the two tanks on its back: a torn pack
+          part(0, 0, 0, hx * 0.97, hy * 0.96, hz * 0.97, ELL, CTD, MAT.CLOTH);
+          part(0, -hy * 0.2, -hz * 0.2, hx * 0.8, hy * 0.7, hz * 0.8, SOFT, CT, MAT.CLOTH);
+        } // the two tanks on its back: rounded into the back of the coat, so they read as hunched shoulders and not as armour
         return;
       }
       const A = WALK.arm,
@@ -1410,7 +1544,7 @@
         return;
       }
       if (ce && ce.look) {
-        // the yard's other places to search, each its own shape (version 81)
+        // the yard's other places to search, each its own shape (version 84)
         const WOOD = [0.5, 0.36, 0.2];
         if (ce.look === 'bench') {
           part(0, hy - 0.03, 0, hx, 0.03, hz, 2, WOOD, MAT.GEAR);
@@ -1528,7 +1662,16 @@
       cr = e.col[0];
       cg = e.col[1];
       cb = e.col[2];
-      if (e.t === 'car' || e.t === 'cartop') mat = MAT.METAL;
+      {
+        const E2 = g.s.ents,
+          lo = e.t === 'cartop' && E2[e.id - 1] && E2[e.id - 1].t === 'car' ? E2[e.id - 1] : e;
+        if (lo.burnt) {
+          cr = 0.09 + cr * 0.08;
+          cg = 0.085 + cg * 0.08;
+          cb = 0.08 + cb * 0.08;
+        } /* (version 81) burnt out: its paint gone to soot */
+      }
+      if (e.t === 'car' || e.t === 'cartop') mat = MAT.PAINT;
     } /* containers and vehicles: their own paint (version 65) */
     let k = 1;
     if (kind === K.DART || kind === K.SHOT || kind === K.ESHOT) k = 2.2;
@@ -1570,6 +1713,24 @@
     const tyre = [0.07, 0.07, 0.08],
       glass = [0.16, 0.22, 0.28],
       dk = [e.col[0] * 0.55, e.col[1] * 0.55, e.col[2] * 0.55];
+    // (version 81) every hole a round or fragment has made, where it struck, in the vehicle's own frame (so it moves with it): a dark pit just proud of the panel
+    for (const h of e.holes || []) {
+      const f = h[3],
+        o = 0.004;
+      part(
+        f === 0 ? Math.sign(h[0]) * (hx + o) : h[0],
+        f === 1 ? Math.sign(h[1]) * (hy + o) : h[1],
+        f === 2 ? Math.sign(h[2]) * (hz + o) : h[2],
+        f === 0 ? 0.004 : 0.022,
+        f === 1 ? 0.004 : 0.022,
+        f === 2 ? 0.004 : 0.022,
+        BOXS,
+        [0.015, 0.015, 0.02],
+        MAT.PLAIN,
+      );
+    }
+    const gone = [0.03, 0.035, 0.04],
+      gl = (bit) => ((e.gout | 0) & (1 << bit) ? gone : glass); /* a window put out shows the dark inside */
     if (e.t === 'cont') {
       for (let i = -7; i <= 7; i++) {
         part((i * hx) / 7.6, 0, hz + 0.01, 0.03, hy * 0.92, 0.012, BOXS, dk, MAT.METAL);
@@ -1581,23 +1742,43 @@
       return;
     }
     if (e.t === 'cartop') {
-      part(0, 0, hz + 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, glass, MAT.METAL);
-      part(0, 0, -hz - 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, glass, MAT.METAL);
-      part(hx + 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, glass, MAT.METAL);
-      part(-hx - 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, glass, MAT.METAL);
+      part(0, 0, hz + 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, gl(0), (e.gout | 0) & 1 ? MAT.PLAIN : MAT.METAL);
+      part(0, 0, -hz - 0.005, hx * 0.86, hy * 0.7, 0.006, BOXS, gl(1), (e.gout | 0) & 2 ? MAT.PLAIN : MAT.METAL);
+      part(hx + 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, gl(2), (e.gout | 0) & 4 ? MAT.PLAIN : MAT.METAL);
+      part(-hx - 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, gl(3), (e.gout | 0) & 8 ? MAT.PLAIN : MAT.METAL);
       return;
     }
     const wr = e.van ? 0.36 : 0.32,
       wx = hx - (e.van ? 0.85 : 0.75),
       wy = -hy + wr - 0.02;
     for (const sx of [-1, 1])
-      for (const sz of [-1, 1]) part(sx * wx, wy, sz * (hz - 0.08), wr, 0.1, wr, CYL, tyre, MAT.METAL, HPI);
+      for (const sz of [-1, 1]) {
+        const fl =
+          (e.flat | 0) &
+          (1 <<
+            ((sx > 0 ? 0 : 2) +
+              (sz > 0
+                ? 0
+                : 1))); /* (version 81) a holed tyre sits flat on its rim: drawn only, the vehicle is one box and does not sink */
+        part(
+          sx * wx,
+          fl ? -hy + wr * 0.62 : wy,
+          sz * (hz - 0.08),
+          fl ? wr * 1.08 : wr,
+          fl ? 0.12 : 0.1,
+          fl ? wr * 0.62 : wr,
+          CYL,
+          tyre,
+          MAT.METAL,
+          HPI,
+        );
+      }
     part(hx + 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
     part(-hx - 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
     if (e.van) {
-      part(hx + 0.006, hy * 0.45, 0, 0.006, hy * 0.3, hz * 0.85, BOXS, glass, MAT.METAL);
-      part(hx - 0.7, hy * 0.45, hz + 0.006, 0.45, hy * 0.3, 0.006, BOXS, glass, MAT.METAL);
-      part(hx - 0.7, hy * 0.45, -hz - 0.006, 0.45, hy * 0.3, 0.006, BOXS, glass, MAT.METAL);
+      part(hx + 0.006, hy * 0.45, 0, 0.006, hy * 0.3, hz * 0.85, BOXS, gl(2), MAT.METAL);
+      part(hx - 0.7, hy * 0.45, hz + 0.006, 0.45, hy * 0.3, 0.006, BOXS, gl(0), MAT.METAL);
+      part(hx - 0.7, hy * 0.45, -hz - 0.006, 0.45, hy * 0.3, 0.006, BOXS, gl(1), MAT.METAL);
     }
     for (const sz of [-1, 1])
       part(
@@ -1704,6 +1885,33 @@
       }
       L.push([l[0], 1.6, l[1], 6.5, 0.2, 0.85, 0.45]);
     }
+    if (g.s.yard) {
+      // THE YARD'S WALL LAMPS (drawn only; nothing in the game sees or hides by them): two old sodium lamps on the inner face of each long wall, each a small
+      // bracket and bulb fixed to the real wall, throwing a warm pool on the snow. Only the lamps near the view are lit each frame.
+      const F = g.w.F,
+        I = g.w.I;
+      for (let b = 0; b < g.w.n; b++) {
+        if (I[b * NI + IO.KD] !== K.WALL || !(I[b * NI + IO.FL] & FL.F_STATIC)) continue;
+        const o = b * S,
+          hx = F[o + O.HX],
+          hy = F[o + O.HY],
+          hz = F[o + O.HZ],
+          alongX = hx > hz,
+          len = alongX ? hx : hz;
+        if (len < 8) continue;
+        const top = F[o + 1] + hy;
+        for (const k of [-0.5, 0.5]) {
+          const ix = alongX ? 0 : -Math.sign(F[o]) || 1,
+            iz = alongX ? -Math.sign(F[o + 2]) || 1 : 0,
+            th = alongX ? hz : hx,
+            x = F[o] + (alongX ? k * len : ix * (th + 0.09)),
+            z = F[o + 2] + (alongX ? iz * (th + 0.09) : k * len);
+          box(x, top - 0.16, z, alongX ? 0.11 : 0.09, 0.05, alongX ? 0.09 : 0.11, [0.13, 0.14, 0.16], MAT.METAL);
+          box(x + ix * 0.02, top - 0.25, z + iz * 0.02, 0.07, 0.045, 0.07, [1, 0.74, 0.38], MAT.EMIS, 1, 1);
+          L.push([x + ix * 1.6, top + 0.3, z + iz * 1.6, 10.5, 2.3, 1.25, 0.5]);
+        }
+      }
+    }
     return { decor: D, lamps: L, scorch: [], seed: g.s.seed };
   }
 
@@ -1739,6 +1947,70 @@
         -1.5,
         0.8,
       );
+    }
+  }
+  // (version 81) a fuel fire r metres across: flames rising from all over it, sparks, and smoke above; called each frame with the frame's length
+  function fxFire(x, z, r, dt) {
+    const n = Math.min(14, 2 + r * 5) * dt * 30;
+    for (let i = Math.random() < n - Math.floor(n) ? -1 : 0; i < Math.floor(n); i++) {
+      const a = Math.random() * 6.283,
+        d = Math.sqrt(Math.random()) * r,
+        px = x + Math.cos(a) * d,
+        pz = z + Math.sin(a) * d,
+        hot = Math.random();
+      spawn(
+        px,
+        0.08,
+        pz,
+        (Math.random() - 0.5) * 0.4,
+        1.2 + Math.random() * (1.4 + r),
+        (Math.random() - 0.5) * 0.4,
+        0.45 + Math.random() * 0.5,
+        0.22 + r * 0.16 + Math.random() * 0.2,
+        1,
+        0.45 + hot * 0.4,
+        0.08 + hot * 0.15,
+        0.85,
+        true,
+        1.2,
+        0.5,
+      );
+      if (Math.random() < 0.25)
+        spawn(
+          px,
+          0.9 + r,
+          pz,
+          (Math.random() - 0.5) * 0.5,
+          1.4 + Math.random(),
+          (Math.random() - 0.5) * 0.5,
+          1.6 + Math.random() * 1.2,
+          0.5 + r * 0.3,
+          0.1,
+          0.1,
+          0.11,
+          0.5,
+          false,
+          0.5,
+          1.4,
+        );
+      if (Math.random() < 0.06)
+        spawn(
+          px,
+          0.3,
+          pz,
+          (Math.random() - 0.5) * 2,
+          2 + Math.random() * 3,
+          (Math.random() - 0.5) * 2,
+          0.6,
+          0.04,
+          1,
+          0.8,
+          0.3,
+          1,
+          true,
+          -6,
+          0,
+        );
     }
   }
   function fxSpark(x, y, z, n, r, g, b) {
@@ -1804,7 +2076,23 @@
   // under gravity, and a dark smoke column that lingers several seconds. Counts, sizes and colours are my choices; the simulation never sees them.
   function fxBlast(x, z, r, SC) {
     for (let i = 0; i < 14; i++)
-      spawn(x, 0.5 + Math.random() * 0.6, z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.12 + Math.random() * 0.1, 1.6 + Math.random() * 1.2, 1, 0.97, 0.85, 0.9, true, 0, 1.6);
+      spawn(
+        x,
+        0.5 + Math.random() * 0.6,
+        z,
+        (Math.random() - 0.5) * 2,
+        1 + Math.random() * 2,
+        (Math.random() - 0.5) * 2,
+        0.12 + Math.random() * 0.1,
+        1.6 + Math.random() * 1.2,
+        1,
+        0.97,
+        0.85,
+        0.9,
+        true,
+        0,
+        1.6,
+      );
     for (let i = 0; i < 90; i++) {
       const a = Math.random() * 6.283,
         v = Math.random() * r * 2.2,
@@ -1827,10 +2115,11 @@
         1.6,
       );
     }
-    for (let i = 0; i < 70; i++) {
-      const a = Math.random() * 6.283,
+    for (let i = 0; i < 30; i++) {
+      /* the smoke: 30 puffs from dark at the heart to grey-brown at the edge, thin enough to see through (70 near-black ones made one solid black mass, and a lot of drawing over drawing for a phone) */ const a =
+          Math.random() * 6.283,
         v = Math.random() * r * 0.9,
-        dk = 0.1 + Math.random() * 0.12;
+        dk = 0.13 + Math.random() * 0.2;
       spawn(
         x + Math.cos(a) * Math.random() * 0.8,
         0.4 + Math.random() * 1.2,
@@ -1838,12 +2127,12 @@
         Math.cos(a) * v,
         1.2 + Math.random() * 3,
         Math.sin(a) * v,
-        2.5 + Math.random() * 3,
-        1.2 + Math.random() * 1.4,
+        2.2 + Math.random() * 2.6,
+        1.0 + Math.random() * 1.2,
+        dk * 1.08,
         dk,
-        dk,
-        dk * 1.1,
-        0.7,
+        dk * 0.95,
+        0.42,
         false,
         0.35,
         1.8,
@@ -1875,7 +2164,23 @@
     for (let i = 0; i < 90; i++) {
       const a = Math.random() * 6.283,
         v = 5 + Math.random() * 14;
-      spawn(x, 0.5, z, Math.cos(a) * v, 1 + Math.random() * 6, Math.sin(a) * v, 0.25 + Math.random() * 0.45, 0.11, 1, 0.75, 0.3, 1, true, -9.8, 0);
+      spawn(
+        x,
+        0.5,
+        z,
+        Math.cos(a) * v,
+        1 + Math.random() * 6,
+        Math.sin(a) * v,
+        0.25 + Math.random() * 0.45,
+        0.11,
+        1,
+        0.75,
+        0.3,
+        1,
+        true,
+        -9.8,
+        0,
+      );
     }
     fxPuff(x, 0, z, 40, 3.2);
     flashes.push({ x, y: 1.5, z, r: r * 6, c: [2.2, 1.5, 0.8], t: 0, life: 0.9 });
@@ -2018,12 +2323,20 @@
     R.begin();
     ghost = null;
     LQ.length = 0;
+    for (const P of g.s.pools || [])
+      if (P.fire && P.L > 0) {
+        const r = Math.sqrt((P.L * 0.001) / 0.002 / Math.PI);
+        addLight(P.x, 0.9 + r * 0.5, P.z, 5 + r * 5, 1.3, 0.62 + 0.1 * Math.sin(t / 60 + P.x), 0.2, 3);
+      } /* (version 81) a fuel fire lights the yard round it, flickering */
     const w = g.w,
       F = w.F,
       I = w.I;
     CF = F;
     CP = prevF;
     CA = alpha;
+    CSC = SC;
+    CT = t;
+    if (SC.blobs) SC.blobs.length = 0;
     R.map[0] = Gm.MAPW / 2;
     R.map[1] = Gm.MAPH / 2;
     for (let pass = 0; pass < 2; pass++) {
@@ -2087,8 +2400,15 @@
       const l = LQ[i];
       R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
     }
-    for (let i = 0; i < lamps.length && R.nLights < MAXL; i++) {
-      const l = lamps[i][0];
+    const fl = Math.hypot(cam.back[0], cam.back[2]) || 1,
+      vd = cam.halfH / cam.back[1];
+    for (let i = 0; i < lamps.length && R.nLights < MAXL && !(opt && opt.noLamps); i++) {
+      const l = lamps[i][0],
+        dx = l[0] - cam.tx,
+        dz = l[2] - cam.tz;
+      if (Math.abs(dx * cam.right[0] + dz * cam.right[2]) > cam.halfW + l[3] * 0.9) continue;
+      if (Math.abs(dx * cam.back[0] + dz * cam.back[2]) / fl > vd + l[3] * 0.9)
+        continue; /* a lamp whose light cannot reach the view is left unlit, so it costs nothing */
       R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
     }
   }
@@ -2117,8 +2437,11 @@
     updateParticles,
     fxPuff,
     fxSpark,
+    fxFire,
+    addLight,
     fxBlast,
     fxBlood,
+    wound,
     fxMuzzle,
     spawn,
     flashes,
