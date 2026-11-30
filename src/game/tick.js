@@ -329,7 +329,7 @@ function tick(g) {
     mechBusy = (me && !me.park) || zEnts(g).some((z) => !z.park);
   const done =
     (w.stats.awake === 0 && !pending && !s.pry && !s.lift && !s.walk && !mechBusy && r.steps > 2) ||
-    (r.slice && r.steps >= r.slice && !s.pry && !s.lift && !s.walk && zEnts(g).every((z) => z.park)) ||
+    (r.slice && r.steps >= r.slice && !s.pry && !s.lift && !s.walk && zEnts(g).every((z) => z.park || z.st === ST.DOWN)) || // (version 80) a dead one's body never holds the slice open: it carries on settling in the next slice. Waiting for it to lie still held a slice open up to 800 steps after a kill, with the stick he held then still driving him and the stick he held now ignored
     r.steps >= MAX_RES ||
     s.over; // a slice of running time ends on time: whatever still moves carries on in the next
   if (done) finishResolution(g);

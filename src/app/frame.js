@@ -53,8 +53,10 @@ function frame(t) {
       if (
         Gm.cmd(g, s.live === 2 ? twinSlice(g, sv) : sv ? ['w', 6, sv[0], sv[1]] : ['w', moving ? 6 : Gm.LIVE.slice])
       ) {
-        /* with the stick in use, slices of a tenth of a second so he answers it quickly */ if (++A.slices % 8 === 0)
+        /* with the stick in use, slices of a tenth of a second so he answers it quickly */ if ((s.steps | 0) - (A.saveAt | 0) >= 48) {
+          A.saveAt = s.steps | 0;
           save();
+        } /* (version 80) saved every 48 steps of game time, however long the slices are */
       } else A.play = false;
     }
   }
@@ -105,6 +107,8 @@ function frame(t) {
         break;
       }
     }
+    if (A.acc >= C.DT && performance.now() - t0 >= FRAMEB) A.behind = 60;
+    else if (A.behind) A.behind--; /* (version 80) while the page is behind, slices are cut to 2 steps so the sticks and buttons are read every couple of steps (attack.js twinSlice) */
     if (A.acc >= C.DT && performance.now() - t0 >= FRAMEB)
       A.acc = Math.min(
         A.acc,

@@ -171,7 +171,11 @@ function preview(g, verb, qx, qz, part) {
     verb === VERB.GREN
       ? 120
       : 20000; /* a thrown grenade is previewed to where it comes to rest, not through its blast: three hundred fragments run four times a second slowed the game to a crawl while one was in hand (version 65 fix) */
+  const quick =
+    g.s.yard && g.s.live === 2 && (verb === VERB.DART || verb === VERB.HEAVY || verb === VERB.RIFLE || verb === VERB.W1 || verb === VERB.W2);
+  let doneAt = -1; /* (version 80) in the yard a shot's preview stops a few steps after its round has done its work, not at the end of the whole action (162 steps for a rifle shot, 10 to 50 ms four times a second) */
   while (c.s.res && n < nMax) {
+    if (quick && pathDone && (doneAt < 0 ? (doneAt = n) : n - doneAt >= 4)) break;
     const r = c.s.res;
     const pre = r.firstHit;
     tick(c);

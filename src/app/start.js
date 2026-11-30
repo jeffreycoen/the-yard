@@ -69,6 +69,8 @@ function startGame(seed, log, brief) {
   /* from here on the game reports its hits for drawing */ A.sc = SCN.build(A.g);
   A.entSeen = A.g.s.ents.length;
   A.trails.length = 0;
+  A.saveAt = 0;
+  A.behind = 0;
   A.prevF = new Float64Array(A.g.w.F.length);
   A.prevF.set(A.g.w.F);
   const p = opPos();

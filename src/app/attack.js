@@ -94,7 +94,7 @@ function twinSlice(g, sv) {
   /* he faces the aim only while readying to fire (or on desktop, standing with the mouse); otherwise he faces where he walks */ const c =
     [
       'w',
-      fast ? 6 : Gm.LIVE.slice,
+      fast ? (A.behind ? 2 : 6) : Gm.LIVE.slice,
       sv ? sv[0] : 0,
       sv ? sv[1] : 0,
       dir && rdy ? Math.round(dir[0] * 100) : 0,
