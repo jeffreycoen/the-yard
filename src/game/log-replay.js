@@ -257,6 +257,8 @@ G.game = {
   opPart,
   GREN,
   grenBlast,
+  blastKPa,
+  BW,
   sightRay,
   ZC,
   zCrawl,

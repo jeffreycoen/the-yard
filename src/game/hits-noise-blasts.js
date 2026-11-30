@@ -368,8 +368,44 @@ function grenBlast(g, x, y, z, by) {
     }
     mscale(0);
   }
+  blastWave(g, x, y, z, rng);
   noise(g, x, z, 45, 'blast');
   vehFlash(g, x, z); // (version 81) its flash lights spilled fuel within reach
+}
+// THE BLAST WAVE ON HIM (version 83). The peak pressure of the wave at d metres from W kg of TNT is Brode's formula for a burst in open air, with the charge counted
+// 1.8 times for a burst on the ground (the ground throws its half of the wave back up). A wall between him and the burst stops it, as it stops the push.
+// What the pressure does to a man is from the Bowen curves for a wave lasting a millisecond or two: eardrums begin to burst near 35 kPa and nearly all have by 200;
+// the lungs begin to tear near 300 kPa and about half die near 1000. The charge weight (0.24 kg: 180 g of Composition B), the formula's constants and these four
+// pressures are from memory, not from a source checked here. The dead have no use for lungs or ears: the wave only throws them (above); fragments do the harm.
+const BW = { tnt: 0.24, ground: 1.8, ear0: 35, ear1: 200, lung0: 300, lung1: 1000, bleed: 0.02 };
+function blastKPa(d) {
+  const Z = Math.max(0.05, d) / Math.cbrt(BW.tnt * BW.ground),
+    far = 0.975 / Z + 1.455 / (Z * Z) + 5.85 / (Z * Z * Z) - 0.019; // bar
+  return 100 * (far > 10 ? 6.7 / (Z * Z * Z) + 1 : Math.max(0, far));
+}
+function blastWave(g, x, y, z, rng) {
+  const o = op(g),
+    s = g.s,
+    w = g.w,
+    F = w.F,
+    I = w.I;
+  if (!s.yard || !o || !alive(o) || s.peace) return;
+  const ob = o.b * S,
+    dx = F[ob + O.PX] - x,
+    dz = F[ob + O.PZ] - z,
+    foot = F[ob + O.PY] - F[ob + O.HY],
+    at = (h) => Math.hypot(dx, foot + h - y, dz), // metres from the burst to a point h metres up his body
+    dc = at(1.2),
+    hb = w.raycastSolid(x, y + 0.05, z, dx / dc, (foot + 1.2 - y) / dc, dz / dc, dc, o.b);
+  if (hb >= 0 && I[hb * NI + IO.FL] & FL.F_STATIC) return;
+  const pc = blastKPa(dc),
+    ph = blastKPa(at(1.6)),
+    roll = rng.f();
+  if (pc >= BW.lung0) {
+    const k = Math.min(1, Math.log(pc / BW.lung0) / Math.log(BW.lung1 / BW.lung0));
+    opWound(g, opBody(o), 'torso', Math.max(5, Math.round(100 * k)), BW.bleed * k, 'blast');
+  }
+  if (alive(o) && opBody(o).ph.head > 5 && ph >= BW.ear0 && roll < Math.log(ph / BW.ear0) / Math.log(BW.ear1 / BW.ear0)) opWound(g, opBody(o), 'head', 5, 0, 'ears');
 }
 function explode(g, x, y, z, r, kv, cause) {
   // method from the coldsnap engine's explode(): linear falloff, lifted direction, mass temper,
