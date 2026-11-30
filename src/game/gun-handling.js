@@ -33,6 +33,57 @@ const GUNB = {
     [0.115, 0.03, 0.32],
   ],
 }; // piv: the shoulder pocket in his body's own frame for each stance (standing, crouched, prone)
+// THE PISTOL AS ITS OWN BODY (version 84). Until now the body in his hands was the 1.2 m, 2.6 kg rifle whatever he held, and the pistol was only drawn on it. GUNP holds
+// what differs for a weapon: the .45 is a 1.25 kg box 22 cm long (a full-size .45 with a full magazine, from memory), its middle 0.69 m ahead of his shoulder, where
+// it has always been drawn, with both hands on its grip. The one body is given the new size, mass and place when the weapon he holds changes; the joint, its motor
+// and the arms' strength are the same. Which weapon he holds is s.held, the ready slot sent with a time slice when the player changes it; without it, his first gun.
+const GUNP = {
+  p45: {
+    kg: 1.25,
+    hx: 0.0135,
+    hy: 0.065,
+    hz: 0.11,
+    cz: 0.25,
+    muz: [0, 0.03, 0.36],
+    grip: [
+      [0, -0.04, 0.2],
+      [-0.012, -0.05, 0.212],
+    ],
+  },
+};
+const _gunProf = {};
+function gunProf(wid) {
+  const k = wid && GUNP[wid] ? wid : '';
+  return _gunProf[k] || (_gunProf[k] = Object.assign({}, GUNB, GUNP[k] || {}));
+}
+function heldGun(g) {
+  const R = g.s.kit && g.s.kit.ready;
+  if (!R) return null;
+  const isG = (r) => r && WPN[r.id] && WPN[r.id].c === 'gun',
+    h = R[g.s.held | 0];
+  return isG(h) ? h : R.find(isG) || null;
+}
+function gunFit(g, o) {
+  const hw = heldGun(g),
+    k = hw && GUNP[hw.id] ? hw.id : '';
+  if ((o.gun.wid || '') === k) return;
+  const P0 = gunProf(o.gun.wid),
+    P = gunProf(k),
+    w = g.w,
+    F = w.F,
+    b = o.gun.b,
+    ob = b * S,
+    fz = qrotB(F, b, 0, 0, 1),
+    dd = P.cz - P.pz - (P0.cz - P0.pz);
+  F[ob + O.PX] += fz[0] * dd;
+  F[ob + O.PY] += fz[1] * dd;
+  F[ob + O.PZ] += fz[2] * dd;
+  w.reshape(b, P.hx, P.hy, P.hz, P.kg);
+  w.HF[o.gun.hp * C.HS + 5] = -(P.cz - P.pz); /* the joint's place in the gun's own frame: straight behind its middle */
+  o.gun.wid = k;
+  w.wake(o.b);
+  w.wake(b);
+}
 function qrotB(F, b, lx, ly, lz) {
   const o = b * S,
     w = F[o + O.QW],
@@ -106,12 +157,12 @@ function gunStance(g, o) {
   w.wake(o.b);
   w.wake(o.gun.b);
 } // the shoulder pocket moves with his stance
-const MUZ = { p45: [0, 0.03, 0.36] }; // a pistol's muzzle: just ahead of his front hand, where it is drawn (the held body is still the rifle's)
 function gunMuzzle(g, o, wid) {
   const F = g.w.F,
     b = o.gun.b,
-    M = (wid && MUZ[wid]) || GUNB.muz,
-    m = qrotB(F, b, M[0], M[1], M[2] - GUNB.cz),
+    P = gunProf(o.gun.wid),
+    M = P.muz,
+    m = qrotB(F, b, M[0], M[1], M[2] - P.cz),
     d = qrotB(F, b, 0, 0, 1);
   return [F[b * S + O.PX] + m[0], F[b * S + O.PY] + m[1], F[b * S + O.PZ] + m[2], d[0], d[1], d[2]];
 }
@@ -180,8 +231,10 @@ function gunStep(g) {
     F = w.F,
     o = op(g);
   if (!gunOk(g, o)) return;
-  const G2 = o.gun;
-  const v = s.kit && s.kit.ready ? s.kit.ready.find((r) => r && WPN[r.id] && WPN[r.id].c === 'gun') : null,
+  gunFit(g, o);
+  const G2 = o.gun,
+    GP = gunProf(G2.wid);
+  const v = heldGun(g),
     sp = v && !s.sure ? spreadOf(g, o, v.id) : 0,
     a = Math.exp(-DT / GUNB.tau),
     kq = Math.sqrt(1 - a * a);
@@ -214,7 +267,7 @@ function gunStep(g) {
     yT = Math.atan2(L[0], L[2]);
     pT = Math.atan2(L[1], Math.hypot(L[0], L[2]));
   }
-  const ff = (GUNB.kg * C.GRAV * (GUNB.cz - GUNB.pz) * Math.cos(pT)) / GUNB.kp; // his arms carry the rifle's weight as well as turning it: what holding it level against gravity takes, added to the lift
+  const ff = (GP.kg * C.GRAV * (GP.cz - GP.pz) * Math.cos(pT)) / GUNB.kp; // his arms carry the rifle's weight as well as turning it: what holding it level against gravity takes, added to the lift
   G2.D = D;
   const TD = D || (s.aimd && o.hidden < 0 ? [s.aimd[0], 0, s.aimd[1]] : null);
   if (TD) {

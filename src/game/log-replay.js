@@ -26,6 +26,7 @@ function cmd(g, c) {
   } else if (c[0] === 'l') {
     if (!applyLive(g, c[1])) return false;
   } else if (c[0] === 'w') {
+    if (c[14]) s.held = c[14] - 1; /* (version 84) the ready slot he now holds, sent when the player changes weapon */
     s.paused = null;
     if (!applyWait(g, c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12], c[13])) return false;
   } else if (c[0] === 'e') {
@@ -296,6 +297,9 @@ G.game = {
   opPart,
   GREN,
   grenBlast,
+  gunProf,
+  GUNP,
+  heldGun,
   blastKPa,
   BW,
   sightRay,

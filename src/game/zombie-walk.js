@@ -19,7 +19,7 @@ const ZW = {
   bob: 0.012, // m its hips rise and fall in a step
   arm: 0.18, // rad its arms swing
   legMin: 0.5, // (version 76) the weakest leg joint's strength left, each way, below which the cycle does not take it: it stays in the physics body
-  stopD: 0.75, // (version 76) m from him where it comes to a stop in the cycle, then is handed to physics standing still to reach, grab and bite
+  stopD: 0.9, // (version 76) m from him where it comes to a stop in the cycle, then is handed to physics standing still to reach, grab and bite
   slowD: 0.6, // m over which it slows to that stop
   standD: 0.5, // m beyond stopD inside which its physics body stands instead of walking (zombie-tick.js zPre)
   stand: 1, // (version 82) handed to physics near him it stands where the cycle left it; it does not walk on in the physics body

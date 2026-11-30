@@ -68,7 +68,8 @@ function draw(alpha, t, dt) {
   {
     const kv = twinVerb(g),
       kw = kv && kv !== VERB.GREN ? s.kit.ready[kv - VERB.W1] : s.kit.ready[0];
-    SCN.setGun(kw ? kw.id : 'r22');
+    const og = Gm.op(g) && Gm.op(g).gun;
+    SCN.setGun(kw ? kw.id : 'r22', Gm.gunProf(og && og.wid), og && og.wid);
   }
   SCN.fill(r, A.sc, g, A.prevF, alpha, t, cam, {
     hideZ: A.zHidS,
