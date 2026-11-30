@@ -146,5 +146,6 @@ function yardItems(g, ent) {
   rigsPlace(g, ent, g.s.seed); // what was left rigged in the yard (rigs.js), from its own seeded stream, after everything else
   hillPlace(g, ent); // the mound and its log pile (hills.js), where the layout put them
   jeepPlace(g, ent); // (version 103) the gate in the north wall and his jeep (jeep.js)
+  stonePlace(g, ent); // (version 110) field walls of big stones for the jeep to push over (stonewall.js)
   hidePlace(g, ent, g.s.seed); // (version 109) places to hide and the carton he carries (hide.js)
 }

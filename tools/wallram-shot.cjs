@@ -1,4 +1,5 @@
-// browser: he drives the jeep into the free-standing brick wall of seed 7 and pictures are taken as it goes over. args: outdir phone|desktop [speed m/s 3] dsf
+// browser: he drives the jeep into a wall and pictures are taken as it goes over. args: outdir phone|desktop [speed m/s 3] dsf
+// env: SEED (7), AT=x,z,yaw where the jeep is put (the free-standing brick wall of seed 7 when left out), DIR=dx,dz the way to drive (south), TAG for the file names
 const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
@@ -13,11 +14,14 @@ const path = require('path');
   const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: dsf, hasTouch: nm === 'phone' });
   const errs = [];
   p.on('pageerror', (e) => errs.push(String(e)));
-  await p.addInitScript(() => {
+  const AT = process.env.AT ? process.env.AT.split(',').map(Number) : [10.1, -0.5, Math.PI],
+    DIR = process.env.DIR ? process.env.DIR.split(',').map(Number) : [0, -1],
+    tag = process.env.TAG || 'ram';
+  await p.addInitScript((at) => {
     globalThis.G = globalThis.G || {};
-    globalThis.G._jeepAt = [10.1, -0.5, Math.PI];
-  });
-  await p.goto('file://' + path.join(__dirname, '../src', 'index.html') + '?seed=7');
+    globalThis.G._jeepAt = at;
+  }, AT);
+  await p.goto('file://' + path.join(__dirname, '../src', 'index.html') + '?seed=' + (process.env.SEED || 7));
   await p.waitForSelector('#go', { timeout: 60000 });
   await p.click('#go');
   await p.waitForTimeout(300);
@@ -56,16 +60,23 @@ const path = require('path');
     const st = await p.evaluate(() => G.app.A.g.s.stick);
     for (const k of ks) await p.keyboard.up(k);
     await wait(3);
-    if (st && (!best || st[1] < best[1][1])) best = [ks, st];
+    if (st && (!best || st[0] * DIR[0] + st[1] * DIR[1] > best[1][0] * DIR[0] + best[1][1] * DIR[1])) best = [ks, st];
   }
   console.log('[' + nm + '] keys', JSON.stringify(best));
-  await p.screenshot({ path: out + '/' + nm + '-ram-1-seated.png' });
+  await p.screenshot({ path: out + '/' + nm + '-' + tag + '-1-seated.png' });
   for (const k of best[0]) await p.keyboard.down(k);
   const shots = [70, 25, 25, 30, 60];
   for (let i = 0; i < shots.length; i++) {
     await wait(shots[i]);
-    await p.screenshot({ path: out + '/' + nm + '-ram-' + (i + 2) + '.png' });
-    console.log('[' + nm + '] shot', i + 2, 'speed', (await p.evaluate(() => G.game.jeepSpeed(G.app.A.g, G.game.jeepOf(G.app.A.g)))).toFixed(2), 'pieces', await p.evaluate(() => G.app.A.g.s.walls.filter((q) => q.slab >= 0).length));
+    await p.screenshot({ path: out + '/' + nm + '-' + tag + '-' + (i + 2) + '.png' });
+    console.log(
+      '[' + nm + '] shot',
+      i + 2,
+      'speed',
+      (await p.evaluate(() => G.game.jeepSpeed(G.app.A.g, G.game.jeepOf(G.app.A.g)))).toFixed(2),
+      'pieces',
+      await p.evaluate(() => (G.app.A.g.s.walls || []).filter((q) => q.slab >= 0).length),
+    );
   }
   for (const k of best[0]) await p.keyboard.up(k);
   console.log('[' + nm + '] errors', errs.length ? errs : 'none');

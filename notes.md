@@ -1078,3 +1078,29 @@ Asked through the coordinator after the version 108 report said none could be fo
 - Seeds 1 to 20: 0 to 21 rounds in a yard, 5.8 on average; 6 of the 20 yards have none. The dead that wander in later carry nothing (that is the wandering code's, unchanged).
 - The 15 m test shot of version 108 that missed (seed 7, phone): the reticle was set on the zombie's middle, but with no tag the shot goes to the top of whatever is under the reticle (aimSpot in attack.js casts down from 6 m). That was the crown of its head, so the line from his muzzle (1.37 m up, 14 m off) rose 0.027 rad and passed over the head; the round was at 2.0 m when it was past it. The aim and the round both did what the code says. Tagging the zombie aims at its middle instead. Not changed: how the reticle picks its height is aiming, not this rifle.
 - Also seen in that test: ATTACK held fires every 0.7 s until let go, as designed; the test held it too long and spent 9 rounds.
+
+## Version 113: the goal on screen, and tips for a first game
+
+Asked for: "we need to tell the player to search around for gas. we need a brief tutorial for how to play the game".
+
+The goal. The first line at the top, in amber, while the tank is short: "Find petrol for the jeep: 0 of 8 litres in the tank." When he carries some it adds "You carry 2 litres. Pour them in at the jeep." Once the tank has enough: "The tank has enough. Get in and drive out through the gate in the north wall." (goalLine in src/app/tips.js.)
+
+The tutorial. Short tips, one card at a time just under the top lines, each shown when its moment comes in the first game: the goal; the left stick; the right stick, ATTACK and tagging; USE to search purple-outlined things; taking petrol to the jeep; the sight cones and crouching; one noticing him (SWAP, the silenced rifle, head shots); hiding places and the carried box; treating wounds; MAKE; the dead wandering in (after two minutes); and driving out once the tank has enough. A card goes when he does the thing, taps OK (on finger landing), or after 9 to 15 seconds. "No more tips" turns them off. Seen tips are kept in this browser, so they do not come back next game; How to play has "Show the tips again". The opening card is shorter: the goal and the two sticks, then the tips take over. How to play has a paragraph on hiding. Wording, order and timings are my choices.
+
+Not done: tips do not point at the button they talk about. On a computer the tips still say "stick" first and the computer keys second. Quick tests 34 of 35 (the long-standing seed 777 preview hash).
+## Version 114: the dead that wander in carry things
+
+Jeff, 23:15 UTC 2026-11-30: "zombies that wander in can carry different items. that's something i want". Every kind, count and share below is my choice.
+
+- Each one that comes in from outside was someone in life: a medic, guard, yard hand, cook or hunter (the yard's own kinds), or a driver or a scavenger (only from outside; drivers and scavengers twice as likely as the others). Its pockets fill from that kind's table, and it is searched once dead like the dead placed at the start; the search card says what it was.
+- Driver: a fuel can with 1 to 2 litres, cord, pliers, tape, a flare, food (1 to 3 of these). Scavenger: .300 rounds (2 to 5), .45 rounds, clotting spray, medicine, rags, tape, scrap, food (2 to 3).
+- So a horde does not flood him, in a crowd most were nobody you can tell and carry a rag at most. The share carrying anything: alone or in twos 85%, a group of 4 to 6 50%, a horde 25%.
+- Measured over 40 seeds x 5 arrivals each: one arriving alone carries on average 0.57 .300 rounds, 0.14 litres of petrol, 0.12 clotting sprays, 0.1 medicine; a horde of 14 together about 2.8 .300 rounds, 0.6 litres of petrol, 0.5 sprays, 0.4 medicine.
+- Their draws come from their own stream made from the seed and the arrival, never the game's, so replays hold. Code: zinPockets in zombie-inflow.js; tables z_driver and z_scav in craft.js.
+## Version 115: pumps and canopy that come down
+
+Asked for (from the shortfall list, Jeff "start"): pumps and a canopy that can be knocked down instead of fixed in place. In src/game/station.js each pump (280 kg) is a real body bolted to the ground at its foot, each canopy post (160 kg) likewise, and the roof (about 1,600 kg) is bolted to the head of each post; a bolt is a lock that gives way when what it must hold passes its strength (pump 160 kN, post foot and head 120 kN each: my numbers). All start asleep. Measured on seed 7: kept awake 10 s they do not drift and lose no bolt; the jeep tears a pump loose when it hits at about 7 m/s (not at 4); a post hit at 7 m/s loses one bolt and stops the jeep; SET CHARGE now works at a pump or a canopy post too (masonry.js chargeInfo, stationNear): at a pump it threw three pumps and three posts down and the roof came down on what was left. A grenade does not move them. A pump torn loose spills 6 litres of petrol (my number) as a pool that spreads and that fire lights. Falling pumps, posts and roof wound the dead as falling masonry does (wallTouch).
+
+Burst on bolts: the solver spreads a burst's push over one step and asks the bolts to hold a sixtieth of it, which lets a bolt stand a burst that would shear it. So stationBlast reckons the push from the nearest point of the body (a post is 4.4 m long), and the bolts go when the body's energy from it is more than their strength times the 3 mm they give (my number).
+
+Not done: the islands are still painted, not a kerb; the tank under the ground is not reached; a falling wall onto them is not measured (it meets them by contact as the jeep does). Quick tests 34 of 35 (the old seed 777 failure).
