@@ -1,4 +1,6 @@
 // game.js, part: the command log, replays, hashes, previews, and what game.js offers the page. The parts are joined in the order src/sources.json lists and share one scope.
+const QUICK = { steps: 30 }, // half a second: my number
+  QUICKV = { [VERB.SEARCH]: 1, [VERB.MED]: 1, [VERB.BAND]: 1 };
 function cmd(g, c) {
   // apply one logged command; start resolution (caller runs ticks)
   const s = g.s;
@@ -8,7 +10,12 @@ function cmd(g, c) {
     if (!applyAction(g, c[1], c[2], c[3], c[4])) return false;
     if (s.live) {
       s.paused = null;
-      liveGo(g, Math.max(1, ap0 - s.ap));
+      if (s.yard && s.live === 2 && s.res && QUICKV[c[1]]) {
+        // (version 87) searching, bandaging and taking medicine last QUICK.steps of time and end on time, like a slice of running time. They used to
+        // run until every body in the yard lay still, which with bodies settling or a bag he had nudged was anything up to 15 s before the screen came up
+        s.res.slice = QUICK.steps;
+        liveGo(g, 1, QUICK.steps);
+      } else liveGo(g, Math.max(1, ap0 - s.ap));
     }
   } else if (c[0] === 'T') {
     if (!applyTake(g, c[1])) return false;
