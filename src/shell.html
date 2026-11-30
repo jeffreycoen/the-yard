@@ -38,6 +38,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 .mood.calm{background:#123;color:var(--acc)}.mood.amber{background:#3a2a08;color:var(--warn)}.mood.red{background:#3a0e0a;color:var(--bad);animation:bl .6s infinite alternate}
 @keyframes bl{to{opacity:.55}}
 #obj{width:100%;font-size:13px;color:#b9c9d8} .sick{color:#b6ff7a}
+@media (max-width:600px){#wind{top:calc(env(safe-area-inset-top) + 28px)}} /* on a phone the wind sits on the row under the clock, clear of the status line it used to cover */
 #stats{display:none;position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom) + 112px);font:10px ui-monospace,Menlo,monospace;color:var(--dim);background:rgba(0,0,0,.35);padding:2px 6px;border-radius:3px;pointer-events:none;max-width:70vw;text-align:right}
 #radio{position:fixed;left:62px;right:112px;top:calc(env(safe-area-inset-top) + 78px);background:var(--panel);border-left:3px solid var(--acc);padding:8px 10px;border-radius:4px;font-size:13px;opacity:0;transform:translateY(-6px);transition:.25s;pointer-events:none;max-width:560px}
 #radio.show{opacity:1;transform:none} #radio b{color:var(--acc);letter-spacing:.08em;margin-right:4px}
