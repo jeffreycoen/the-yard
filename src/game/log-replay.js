@@ -219,7 +219,7 @@ function preview(g, verb, qx, qz, part) {
       path.push(F[o], F[o + 1], F[o + 2]);
       const h = c.w.I[actor * NI + IO.HIT];
       const kd = h >= 0 ? c.w.I[h * NI + IO.KD] : 0;
-      if (h >= 0 && kd !== K.GROUND && h !== lastHit) {
+      if (h >= 0 && !isGnd(kd) && h !== lastHit) {
         impacts++;
         lastHit = h;
         hitPts.push(F[o], F[o + 1], F[o + 2]);

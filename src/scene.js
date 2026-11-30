@@ -919,6 +919,7 @@
   KM[K.CONT] = [MAT.CONT, [0.18, 0.46, 0.52]];
   KM[K.GANTRY] = [MAT.METAL, [0.26, 0.29, 0.36]];
   KM[K.ROCK] = [MAT.ROCK, [0.36, 0.41, 0.49]];
+  KM[K.HILL] = [MAT.ROCK, [0.42, 0.34, 0.27]]; // the mound: bare earth, darker than the snow round it so its faces read from above
   KM[K.FENCE] = [MAT.FENCE, [0.4, 0.46, 0.55]];
   KM[K.SHELL] = [MAT.EMIS, [1, 0.7, 0.25]];
   const WALK = { arm: [0.36, 0.42, 0.4], dark: [0.16, 0.17, 0.19], joint: [0.09, 0.09, 0.1], haz: [0.92, 0.7, 0.1] };
@@ -1790,6 +1791,41 @@
         held = e.st === ST.OK,
         P = e.P,
         C = e.C;
+      if (e.k === 'logs') {
+        // the log pile on the hill (game/hills.js): each log drawn once, as one trunk through its row of balls; the stake and the rope
+        const BARK = [0.3, 0.19, 0.1],
+          CUTW = [0.74, 0.6, 0.4],
+          Fw = g.w.F;
+        for (const row of e.logs) {
+          if (b !== row[0]) continue;
+          const a = row[0] * S,
+            z = row[row.length - 1] * S,
+            dx = Fw[z + O.PX] - Fw[a + O.PX],
+            dy = Fw[z + O.PY] - Fw[a + O.PY],
+            dz = Fw[z + O.PZ] - Fw[a + O.PZ],
+            l = Math.hypot(dx, dy, dz) || 1,
+            k = hx / l;
+          segW(Fw[a + O.PX] - dx * k, Fw[a + O.PY] - dy * k, Fw[a + O.PZ] - dz * k, Fw[z + O.PX] + dx * k, Fw[z + O.PY] + dy * k, Fw[z + O.PZ] + dz * k, hx, BARK, MAT.GEAR);
+          for (const sg of [-1, 1]) {
+            const o2 = sg < 0 ? a : z,
+              q = sg * (k + 0.004);
+            segW(Fw[o2 + O.PX] + dx * (q - sg * 0.002), Fw[o2 + O.PY] + dy * (q - sg * 0.002), Fw[o2 + O.PZ] + dz * (q - sg * 0.002), Fw[o2 + O.PX] + dx * q, Fw[o2 + O.PY] + dy * q, Fw[o2 + O.PZ] + dz * q, hx * 0.92, CUTW, MAT.GEAR); // the sawn end
+          }
+        }
+        if (b === e.load && held) {
+          segW(bx, by - hx * 0.8, bz, P[0], P[1], P[2], 0.02, ROPE, MAT.GEAR);
+          segW(P[0], P[1], P[2], C[0], C[1], C[2], 0.02, ROPE, MAT.GEAR);
+          segW(bx, by - hx, bz, bx, by + hx, bz, 0.03, ROPE, MAT.GEAR); // the hitch round the log (drawn upright; it does not turn with the log)
+        }
+        if (I[b * NI + IO.SH] === 0) return;
+        if (b === e.b) {
+          if (held) {
+            part(0, -0.05, 0, hx * 1.6, hy * 0.7, hz * 1.6, 2, ROPE, MAT.GEAR); // the rope made fast round the stake's head
+            part(0.07, -0.16, 0, 0.012, 0.1, 0.012, 0, [0.85, 0.16, 0.12], MAT.GEAR); // a red rag on the tail
+          }
+        } else part(0, 0, 0, hx, hy, hz, 0, [0.4, 0.31, 0.2], MAT.GEAR); // the stake
+        return;
+      }
       if (b === e.load) {
         if (e.lk === 'bricks') {
           part(0, -hy + 0.07, 0, hx, 0.07, hz, 0, [0.5, 0.36, 0.2], MAT.GEAR); // the pallet

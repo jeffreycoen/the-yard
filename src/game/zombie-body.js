@@ -148,6 +148,7 @@ function mechContacts(g, cw, mech) {
         depth: CF[o + C.C_D] / MS,
         fid: c,
         rv: pb ? [pb.v.x - la.v.x, pb.v.y - la.v.y, pb.v.z - la.v.z] : null /* how the thing was moving against the part before the solve, for masonry.js */,
+        fz: la.frozen ? 1 : 0 /* (version 94) the part was held by rule in this solve, so it took nothing and gave way to nothing: rigs.js */,
         pn: 0,
         pt1: 0,
         pt2: 0,
@@ -178,7 +179,7 @@ function mechContacts(g, cw, mech) {
     const fl = I[j * NI + IO.FL];
     if (!(fl & FL.F_ACTIVE) || fl & (FL.F_GHOST | FL.F_BULLET)) continue;
     const kd = I[j * NI + IO.KD];
-    if (kd === K.GROUND || kd === K.MECH || kd === K.MLINK || kd === K.MFOOT) continue;
+    if (kd === K.GROUND || kd === K.HILL || kd === K.MECH || kd === K.MLINK || kd === K.MFOOT) continue;
     const kb = j * 6;
     if (
       ux0 > AB[kb + 3] ||
