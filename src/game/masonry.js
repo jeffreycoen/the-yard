@@ -766,7 +766,10 @@ function wallStanding(g, W) {
     out = [];
   if (W.slab >= 0) {
     const o = W.slab * S;
-    return 1 - 2 * (F[o + O.QX] * F[o + O.QX] + F[o + O.QZ] * F[o + O.QZ]) > Math.cos(WALLM.tilt) ? [W.slab] : out;
+    return 1 - 2 * (F[o + O.QX] * F[o + O.QX] + F[o + O.QZ] * F[o + O.QZ]) > Math.cos(WALLM.tilt) &&
+      F[o + O.PY] + W.h / 2 > 0.9
+      ? [W.slab]
+      : out; // (version 106) and, a piece cracked off, its top above his waist
   }
   for (const b of W.bs) {
     if (!(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;

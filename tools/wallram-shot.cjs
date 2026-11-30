@@ -1,0 +1,73 @@
+// browser: he drives the jeep into the free-standing brick wall of seed 7 and pictures are taken as it goes over. args: outdir phone|desktop [speed m/s 3] dsf
+const { chromium } = require('playwright');
+const path = require('path');
+(async () => {
+  const out = process.argv[2],
+    nm = process.argv[3] || 'phone',
+    vmax = +(process.argv[4] || 3),
+    dsf = +(process.argv[5] || 1);
+  const [W, H] = nm === 'phone' ? [390, 844] : [1440, 900];
+  const b = await chromium.launch({
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  });
+  const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: dsf, hasTouch: nm === 'phone' });
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(String(e)));
+  await p.addInitScript(() => {
+    globalThis.G = globalThis.G || {};
+    globalThis.G._jeepAt = [10.1, -0.5, Math.PI];
+  });
+  await p.goto('file://' + path.join(__dirname, '../src', 'index.html') + '?seed=7');
+  await p.waitForSelector('#go', { timeout: 60000 });
+  await p.click('#go');
+  await p.waitForTimeout(300);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(1500);
+  const wait = async (n) => {
+    const s0 = await p.evaluate(() => G.app.A.g.s.steps | 0);
+    await p.waitForFunction((t) => (G.app.A.g.s.steps | 0) >= t, s0 + n, { timeout: 900000 });
+  };
+  await p.evaluate((v) => {
+    const g = G.app.A.g,
+      Gm = G.game,
+      w = g.w,
+      S = G.core.S,
+      o = Gm.op(g),
+      e = Gm.jeepOf(g),
+      F = w.F,
+      h = e.b * S,
+      r = h + 39;
+    for (const z of Gm.zEnts(g)) z.st = 5; // the dead are out of play for the pictures
+    const x = F[h] + F[r] * 1.4 - F[r + 2] * 0.4,
+      z = F[h + 2] + F[r + 6] * 1.4 - F[r + 8] * 0.4;
+    w.setPos(o.b, x, F[o.b * S + 1], z);
+    if (o.gun) w.setPos(o.gun.b, x, F[o.gun.b * S + 1], z);
+    e.fuel = 3;
+    Gm.JEEP.vmax = v;
+  }, vmax);
+  await wait(60);
+  console.log('[' + nm + '] in', await p.evaluate(() => G.game.cmd(G.app.A.g, ['J'])));
+  await wait(30);
+  // which keys send him south (toward the wall)
+  let best = null;
+  for (const ks of [['w'], ['a'], ['s'], ['d'], ['w', 'a'], ['w', 'd'], ['s', 'a'], ['s', 'd']]) {
+    for (const k of ks) await p.keyboard.down(k);
+    await wait(3);
+    const st = await p.evaluate(() => G.app.A.g.s.stick);
+    for (const k of ks) await p.keyboard.up(k);
+    await wait(3);
+    if (st && (!best || st[1] < best[1][1])) best = [ks, st];
+  }
+  console.log('[' + nm + '] keys', JSON.stringify(best));
+  await p.screenshot({ path: out + '/' + nm + '-ram-1-seated.png' });
+  for (const k of best[0]) await p.keyboard.down(k);
+  const shots = [70, 25, 25, 30, 60];
+  for (let i = 0; i < shots.length; i++) {
+    await wait(shots[i]);
+    await p.screenshot({ path: out + '/' + nm + '-ram-' + (i + 2) + '.png' });
+    console.log('[' + nm + '] shot', i + 2, 'speed', (await p.evaluate(() => G.game.jeepSpeed(G.app.A.g, G.game.jeepOf(G.app.A.g)))).toFixed(2), 'pieces', await p.evaluate(() => G.app.A.g.s.walls.filter((q) => q.slab >= 0).length));
+  }
+  for (const k of best[0]) await p.keyboard.up(k);
+  console.log('[' + nm + '] errors', errs.length ? errs : 'none');
+  await b.close();
+})();
