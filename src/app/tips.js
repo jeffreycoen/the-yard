@@ -54,7 +54,7 @@ const TIPS = [
   {
     id: 'hunted',
     when: (g) => Gm.zEnts(g).some((z) => z.st !== ST.DOWN && z.zst === 'hunting'),
-    txt: 'One has noticed you. Break its line of sight, or fight. SWAP changes weapon. The silenced rifle is the quiet one; aim for the head.',
+    txt: 'One has noticed you. Break its line of sight, or fight. SWAP changes weapon. The silenced rifle is the quiet one: a head shot kills, and two to the body.',
   },
   {
     id: 'hide',

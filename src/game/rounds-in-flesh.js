@@ -15,7 +15,7 @@ const RND = {
   frag: { n: 'grenade fragment', m: 0.0006, v: 1400, d: 0.0055, cd: 1.6, wr: 1.5 }, // a notched-wire or cast-body fragment: weight and speed are my numbers in the published range
   p45: { n: '.45 round', m: 0.0149, v: 253, d: 0.01148, cd: 0.8, wr: 1.2 }, // 230 grain full metal jacket at about 830 ft/s, the common published load; drag in flesh and crush width as the .38's (my numbers)
   ar: { n: '5.56 round', m: 0.0036, v: 990, d: 0.0057, cd: 1.1, wr: 2.5 }, // 55 grain at 990 m/s, as the published load; its drag in flesh (it yaws and breaks up) is my number
-  snp: { n: '.300 subsonic round', m: 0.0123, v: 320, d: 0.00782, cd: 0.9, wr: 2.5 }, // (version 108) 190 grain at about 1050 ft/s, the published subsonic hunting load; it is made to open in flesh, so its drag and crush width are the hunting round's and the 5.56's (my numbers)
+  snp: { n: '.458 subsonic round', m: 0.0324, v: 320, d: 0.01163, df: 0.019, cd: 0.9, wr: 2.5 }, // (version 117) a 500 grain .458 SOCOM subsonic hollow point at about 1050 ft/s (published loads, from memory; about 1,660 J). It opens to about 19 mm in flesh (df, my number from the 0.7 to 0.8 inch such bullets are sold as reaching); its drag and crush width are the hunting round's and the 5.56's
   xbow: { n: 'bolt', m: 0.026, v: 100, d: 0.0124, db: 0.006, cd: 0.5, wr: 1.3 }, // db: the width of its point, which is all that meets bone
 };
 // (version 77) DEATH FROM WOUNDS: when the rounds have left ZDIE.J joules in it (head, chest and belly counted in full, arms and legs at ZDIE.limb) it dies, still,
@@ -274,7 +274,7 @@ function zRound(g, e, cr, pe, x, y, z) {
     w = g.w,
     R = RND[pe.wid],
     d = pe.dir,
-    A0 = (Math.PI * R.d * R.d) / 4,
+    A0 = (Math.PI * (R.df || R.d) * (R.df || R.d)) / 4, // (version 117) df: the width a round that opens has in flesh, where given; d stays its width in the air
     AB = R.db ? (Math.PI * R.db * R.db) / 4 : A0,
     rw = (R.wr * R.d) / 2;
   let A = A0;
