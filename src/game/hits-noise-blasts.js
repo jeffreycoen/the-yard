@@ -132,6 +132,7 @@ function killEnt(g, e, cause) {
   const s = g.s,
     w = g.w;
   if (!alive(e)) return;
+  if (e.t === 'op' && G.game && G.game._noDie) return; // measurement harnesses only: he cannot be killed, so a crowd on him can be timed
   const prev = e.st;
   e.st = ST.DOWN;
   e.plan = null;
