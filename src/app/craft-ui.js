@@ -253,7 +253,7 @@ function trapSays(g, t) {
     both = e[0].tie && e[1].tie;
   return (
     'Left end: ' + w(e[0]) + '. Right end: ' + w(e[1]) + '. ' +
-    (both ? 'Holds ' + T.line + ' N, what the line holds.' : 'Holds up to ' + Math.min(T.hold, T.line) + ' N; tied off both ends it holds ' + T.line + '.') +
+    (both ? 'Holds ' + T.line + ' N, what the line holds.' : 'Holds ' + Math.round(Math.min(T.hold * (0.6 + (0.4 * (Gm.op(g).sk.brawn | 0)) / 100), T.line)) + ' N, what he can drive a stake to hold; tied off both ends it holds ' + T.line + '.') +
     ' Run through it and it trips him.<br>'
   );
 }
