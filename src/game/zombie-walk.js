@@ -30,6 +30,9 @@ const ZW = {
   riseSplit: 0.45, // share of the rise spent getting into the squat
   squat: 0.45, // hip height in the squat, as a share of standing
   lean: 0.55, // rad its trunk leans forward in the squat
+  sway: 0.025, // (version 102) m its hips drift side to side when it stands (a little less fore and aft); my choice, a person standing sways 1 to 3 cm
+  swayT: 3.5, // s for one side-to-side sway, each zombie between 0.8 and 1.2 times this
+  swayIn: 1.0, // s to ease into the sway once it stands
   crawl: 1, // (version 100) a downed zombie that cannot get up crawls by a scripted crawl, handed to physics at any touch
   crawlIn: 0.8, // s to ease from how it lies into lying face down
   crawlT: 1.4, // s for one full cycle of its two arms (each reaches once)
@@ -847,10 +850,39 @@ function zwStep(g, e, m) {
   // the hips: over the ground, a little higher as they pass over the standing foot
   const gy = zwGround(zw, A.x, A.z),
     bob = A.sw ? (ZW.bob / MS) * C.fm.sin(C.fm.PI * k) : 0;
-  A.root = { x: A.x, y: gy + A.h + bob, z: A.z };
+  // (version 102) standing, it sways gently: its hips drift a little over its planted feet, its trunk and arms follow late. Its own pace and phase,
+  // so no two sway together; eased in as it comes to a stand and out as it sets off. The hips do not turn, so the way it faces (and its drawn sight) holds still.
+  const stand = v === 0 && !A.sw;
+  A.swK = Math.max(0, Math.min(1, (A.swK || 0) + (stand ? dt / ZW.swayIn : -dt / 0.3)));
+  let sx = 0,
+    sz = 0,
+    sb = 0,
+    sw2 = 0,
+    sa = 0;
+  if (A.swK > 0) {
+    const id = (e.id | 0) + 1,
+      T1 = ZW.swayT * (0.8 + 0.4 * ((id * 0.618) % 1)),
+      t = (g.s.steps | 0) / 60 + id * 1.7,
+      w = (C.fm.TAU / T1) * t,
+      k = A.swK * A.swK * (3 - 2 * A.swK),
+      side = (ZW.sway / MS) * k * C.fm.sin(w),
+      fwd = (ZW.sway / MS) * 0.6 * k * C.fm.sin(0.5 * w + id);
+    sx = C.fm.cos(A.yaw) * side + C.fm.sin(A.yaw) * fwd;
+    sz = -C.fm.sin(A.yaw) * side + C.fm.cos(A.yaw) * fwd;
+    sb = 0.05 * k * C.fm.sin(0.5 * w + id - 0.6); // trunk bowing forward and back, behind the hips
+    sw2 = 0.04 * k * C.fm.sin(w - 0.7); // trunk turning a little at the waist
+    sa = 0.07 * k * C.fm.sin(w - 1.2); // arms hanging, carried late
+  }
+  A.root = { x: A.x + sx, y: gy + A.h + bob, z: A.z + sz };
   A.rq = zwQ({ x: 0, y: 1, z: 0 }, A.yaw);
   // its upper body held as it stood, the arms swinging a little against the legs
   const ang = Object.assign({}, A.keep);
+  if (A.swK > 0) {
+    if (ang.waistBow != null) ang.waistBow += sb;
+    if (ang.waist != null) ang.waist += sw2;
+    if (ang.LarmSwing != null) ang.LarmSwing += sa;
+    if (ang.RarmSwing != null) ang.RarmSwing += sa * 0.8;
+  }
   A.ph += dt / T;
   const swing = ZW.arm * C.fm.sin(C.fm.PI * A.ph);
   if (ang.LarmSwing != null) ang.LarmSwing = A.keep.LarmSwing + swing;
