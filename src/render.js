@@ -39,10 +39,10 @@ void main(){
   if (shp < 0.5) { lp = p * i2.xyz; ln = nrm; }
   else if (shp < 1.5) { vec3 d = normalize(p); lp = d * i2.xyz; ln = normalize(d / i2.xyz); }
   else if (shp < 2.5) { vec3 a = abs(p), a2 = a * a; float k = sqrt(sqrt(dot(a2, a2))); lp = p / k * i2.xyz; ln = normalize(sign(p) * a2 * a / i2.xyz); } // rounded box
-  else { // round limb along y: tp is how much the lower end narrows; the ends are domed
+  else { // round limb along y: tp is how much the lower end narrows; the ends are domed (shape 4: nearly flat ends, for a wheel)
     float m = max(abs(p.x), abs(p.z)), r = length(p.xz); vec2 c = r > 1e-5 ? p.xz * (m / r) : vec2(0.0);
     float tw = mix(1.0 - tp, 1.0, p.y * 0.5 + 0.5), capv = step(0.999, abs(p.y)), dome = sqrt(max(0.0, 1.0 - m * m));
-    lp = vec3(c.x * i2.x * tw, p.y * i2.y + sign(p.y) * capv * dome * 0.6 * min(i2.x, i2.z) * tw, c.y * i2.z * tw);
+    lp = vec3(c.x * i2.x * tw, p.y * i2.y + sign(p.y) * capv * dome * (shp > 3.5 ? 0.12 : 0.6) * min(i2.x, i2.z) * tw, c.y * i2.z * tw);
     vec2 cn = m > 1e-5 ? c / m : vec2(0.0); vec3 sn = normalize(vec3(cn.x / i2.x, 0.0, cn.y / i2.z) + vec3(1e-6));
     ln = normalize(mix(sn, vec3(0.0, sign(p.y), 0.0), capv * dome));
   }
@@ -537,7 +537,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     this.ghostStart = 0;
     this.nLights = 0;
   };
-  // shape: 0 box, 1 ellipsoid, 2 rounded box, 3 + t round limb along y whose lower end is narrower by t (0 to 0.9). q is x,y,z,w.
+  // shape: 0 box, 1 ellipsoid, 2 rounded box, 4 a round disc with nearly flat ends, 3 + t round limb along y whose lower end is narrower by t (0 to 0.9). q is x,y,z,w.
   Renderer.prototype.push = function (x, y, z, qx, qy, qz, qw, sx, sy, sz, shape, r, g, b, mat, alpha) {
     if (this.n >= CAP) return;
     const k = this.n * 16,

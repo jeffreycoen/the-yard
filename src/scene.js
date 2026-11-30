@@ -1948,6 +1948,7 @@
       part(-hx - 0.005, 0, 0, 0.006, hy * 0.7, hz * 0.86, BOXS, gl(3), (e.gout | 0) & 8 ? MAT.PLAIN : MAT.METAL);
       return;
     }
+    const bt = (c) => (e.burnt ? [c[0] * 0.2 + 0.03, c[1] * 0.2 + 0.03, c[2] * 0.2 + 0.03] : c); // burnt out: its trim gone to soot with the paint
     const wr = e.van ? 0.36 : 0.32,
       wx = hx - (e.van ? 0.85 : 0.75),
       wy = -hy + wr - 0.02;
@@ -1967,10 +1968,36 @@
           fl ? wr * 1.08 : wr,
           fl ? 0.12 : 0.1,
           fl ? wr * 0.62 : wr,
-          CYL,
+          4 /* a disc with nearly flat ends: a tyre, where the round limb bulged out like a ball */,
           tyre,
-          MAT.METAL,
+          MAT.GEAR,
           HPI,
+        );
+        // (drawn only) the wheel's steel rim and hub on its outer face, and the dark of the arch it sits in
+        const wyc = fl ? -hy + wr * 0.62 : wy;
+        part(
+          sx * wx,
+          wyc,
+          sz * (hz + 0.05),
+          wr * 0.6,
+          0.014,
+          wr * (fl ? 0.5 : 0.6),
+          4,
+          bt([0.6, 0.61, 0.64]),
+          MAT.GEAR,
+          HPI,
+        );
+        part(sx * wx, wyc, sz * (hz + 0.075), wr * 0.2, 0.012, wr * 0.2, 4, bt([0.14, 0.14, 0.15]), MAT.GEAR, HPI);
+        part(
+          sx * wx,
+          wy + wr * 0.35,
+          sz * (hz + 0.003),
+          wr * 1.2,
+          wr * 0.95,
+          0.004,
+          ELL,
+          [0.02, 0.02, 0.025],
+          MAT.PLAIN,
         );
       }
     part(hx + 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
@@ -1992,6 +2019,32 @@
         [0.95, 0.92, 0.75],
         MAT.METAL,
       );
+    // (drawn only) what a vehicle carries on its skin: tail lamps, a grille, number plates, door handles, mirrors, and a van's wipers and rear door
+    const ly = e.van ? -hy + 0.75 : hy * 0.3,
+      chrome = bt([0.5, 0.51, 0.53]),
+      blk = [0.04, 0.04, 0.045];
+    for (const sz of [-1, 1]) {
+      part(-hx - 0.012, ly, sz * (hz - 0.16), 0.01, 0.07, 0.09, BOXS, bt([0.5, 0.05, 0.04]), MAT.METAL); // tail lamp
+      part(-hx - 0.013, ly - 0.1, sz * (hz - 0.16), 0.01, 0.025, 0.09, BOXS, bt([0.75, 0.4, 0.08]), MAT.METAL);
+      const dx = e.van ? hx - 1.3 : -hx * 0.05,
+        dy = e.van ? hy * 0.12 : hy * 0.62;
+      part(dx, dy, sz * (hz + 0.012), 0.07, 0.016, 0.012, SOFT, chrome, MAT.METAL); // door handle
+      if (!e.van) part(dx - hx * 0.42, dy, sz * (hz + 0.012), 0.07, 0.016, 0.012, SOFT, chrome, MAT.METAL);
+      const mx = e.van ? hx - 0.22 : hx * 0.32,
+        my = e.van ? hy * 0.3 : hy - 0.02;
+      part(mx, my, sz * (hz + 0.07), 0.025, 0.07, 0.05, SOFT, e.van ? blk : bt(dk), MAT.METAL); // mirror on its stalk
+      part(mx, my - 0.03, sz * (hz + 0.02), 0.015, 0.015, 0.03, BOXS, blk, MAT.METAL);
+    }
+    part(hx + 0.012, ly, 0, 0.008, 0.075, hz - 0.42, BOXS, blk, MAT.METAL); // grille
+    for (let i = -1; i <= 1; i++) part(hx + 0.02, ly + i * 0.045, 0, 0.004, 0.008, hz - 0.44, BOXS, chrome, MAT.METAL);
+    for (const sx of [-1, 1])
+      part(sx * (hx + 0.032), -hy + 0.25, 0, 0.004, 0.055, 0.2, BOXS, bt([0.78, 0.77, 0.68]), MAT.PLAIN); // number plate on the bumper
+    if (e.van) {
+      for (const sz of [-1, 1])
+        part(hx + 0.014, hy * 0.24, sz * hz * 0.38, 0.004, 0.012, hz * 0.3, BOXS, blk, MAT.METAL, 0); // wipers
+      part(-hx - 0.006, 0, 0, 0.004, hy * 0.86, 0.012, BOXS, [0.02, 0.02, 0.025], MAT.PLAIN); // the rear doors' split
+      for (const sz of [-1, 1]) part(-hx - 0.014, -hy * 0.05, sz * 0.09, 0.01, 0.09, 0.016, SOFT, chrome, MAT.METAL); // and their handles
+    }
   }
   // ---- lights: dynamic ones first, then the nearest lamps ----
   const LQ = [];
