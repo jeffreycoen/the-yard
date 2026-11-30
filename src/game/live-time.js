@@ -28,6 +28,7 @@ function liveGo(g, pts, n) {
     s.liveT -= ZD.dur;
     s.turn++;
   }
+  zInflow(g, steps); /* (version 106) the dead wandering in from outside */
   for (const e of zEnts(g)) liveGoZ(g, e, steps);
 }
 function liveGoZ(g, e, steps) {
