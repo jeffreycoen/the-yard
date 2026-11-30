@@ -196,7 +196,7 @@ void main(){
   lit += glow;
   vec3 col = base * lit + spec * (dif * vec3(0.6, 0.7, 0.9) + glow * 0.5);
   if (m == 10 || m == 17 || m == 18 || m == 19) { // figures: a cool edge light from the sky, so a body reads round and stands off the snow
-    float rim = 1.0 - max(dot(n, uEye), 0.0); rim *= rim * rim;
+    float rim = 1.0 - max(dot(n, uEye), 0.0); col += base * vec3(0.21, 0.25, 0.34) * (1.0 - rim) * (1.0 - 0.6 * dif); rim *= rim * rim; // and a faint light from where he is watched from, so the side turned from the moon keeps its shape
     col += base * vec3(0.55, 0.70, 1.0) * rim * (0.35 + 0.65 * clamp(n.y + 0.6, 0.0, 1.0)) * 0.9;
   }
   if (edgeK > 0.0) {

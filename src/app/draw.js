@@ -84,10 +84,21 @@ function draw(alpha, t, dt) {
       vr = Math.max(cam.halfW, cam.halfH / cam.back[1]) + 1;
     for (const k of TR) {
       if (Math.abs(k[0] - cam.tx) > vr || Math.abs(k[1] - cam.tz) > vr) continue;
-      const a = 0.62 * Math.max(0, 1 - (t - k[6]) / 120000);
+      const a = (k[7] ? 0.2 : 0.62) * Math.max(0, 1 - (t - k[6]) / 120000);
       if (a > 0.01)
-        ov.oval(k[0], k[1], Y - 0.008, k[4], k[5], k[2], k[3], [0.16, 0.22, 0.4, a], [0.22, 0.29, 0.48, a * 0.45], 8);
-    }
+        ov.oval(
+          k[0],
+          k[1],
+          Y - 0.008,
+          k[4],
+          k[5],
+          k[2],
+          k[3],
+          [0.16, 0.22, 0.4, a],
+          [0.22, 0.29, 0.48, k[7] ? 0 : a * 0.45],
+          k[7] ? 12 : 8,
+        );
+    } /* a dragged body's smear is wide, faint and soft-edged; a footprint is small and crisp */
     for (const k of A.sc.blobs || [])
       ov.disc(k[0], k[1], k[2], Y - 0.007, [0.02, 0.04, 0.1, 0.5 * k[3]], 12, [0.02, 0.04, 0.1, 0]);
   }
@@ -102,13 +113,25 @@ function draw(alpha, t, dt) {
       8,
       [0.05, 0.05, 0.06, 0.3],
     ); /* where rounds went into the ground */
-  for (const b of A.sc.splat || [])
-    ov.disc(b[0], b[1], b[2], Y - 0.003, [b[3] * 0.7, b[4] * 0.7, b[5] * 0.7, 0.85], 8, [
-      b[3] * 0.6,
-      b[4] * 0.6,
-      b[5] * 0.6,
-      0.35,
-    ]); /* green blood where its drops landed */
+  {
+    /* green blood where its drops landed: a dark wet middle fading out to nothing at a round edge; only what is in view is drawn */ const vr2 =
+      Math.max(cam.halfW, cam.halfH / cam.back[1]) + 1;
+    for (const b of A.sc.splat || []) {
+      if (Math.abs(b[0] - cam.tx) > vr2 || Math.abs(b[1] - cam.tz) > vr2) continue;
+      ov.disc(b[0], b[1], b[2], Y - 0.003, [b[3] * 0.5, b[4] * 0.62, b[5] * 0.5, 0.9], 14, [
+        b[3] * 0.55,
+        b[4] * 0.6,
+        b[5] * 0.5,
+        0,
+      ]);
+      ov.disc(b[0], b[1], b[2] * 0.45, Y - 0.002, [b[3] * 0.3, b[4] * 0.42, b[5] * 0.3, 0.75], 8, [
+        b[3] * 0.4,
+        b[4] * 0.5,
+        b[5] * 0.4,
+        0,
+      ]);
+    }
+  }
   // landing zones
   if (A.aim && aimPart()) {
     const pg = PG(),

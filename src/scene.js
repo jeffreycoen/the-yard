@@ -996,12 +996,64 @@
       L[1] = z;
     } else LASTP.set(key, [x, z]);
     const TR = CSC.tracks || (CSC.tracks = []);
-    TR.push([x, z, cs, sn, hl, hw, CT]);
+    TR.push([x, z, cs, sn, hl, hw, CT, hw > 0.1 ? 1 : 0]);
     if (TR.length > 260) TR.shift();
   }
   function blob(x, z, y, r) {
     if (!CSC || ghost) return;
     (CSC.blobs || (CSC.blobs = [])).push([x, z, r, Math.max(0.12, Math.min(1, 1.25 - y))]);
+  }
+  // WOUNDS THAT SHOW (drawn only): where a round really went into or came out of one of the dead, a dark wet hole is kept on that very body part, at that very spot,
+  // with a run of blood below it. The spot is stored in the part's own frame, so it stays put as the part moves. The newest 6 on each part are kept.
+  function wound(SC, g, p, big) {
+    const F = g.w.F,
+      I = g.w.I;
+    let best = -1,
+      bd = 0.12,
+      bl = null;
+    for (const e of Gm.zEnts(g))
+      for (const b of e.parts || []) {
+        if (!(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
+        const o = b * S,
+          dx = p[0] - F[o],
+          dy = p[1] - F[o + 1],
+          dz = p[2] - F[o + 2];
+        if (dx * dx + dy * dy + dz * dz > 0.36) continue;
+        const qw = F[o + 3],
+          qx = -F[o + 4],
+          qy = -F[o + 5],
+          qz = -F[o + 6],
+          cx = qy * dz - qz * dy + qw * dx,
+          cy = qz * dx - qx * dz + qw * dy,
+          cz = qx * dy - qy * dx + qw * dz,
+          lx = dx + 2 * (qy * cz - qz * cy),
+          ly = dy + 2 * (qz * cx - qx * cz),
+          lz = dz + 2 * (qx * cy - qy * cx),
+          hx = F[o + O.HX],
+          hy = F[o + O.HY],
+          hz = F[o + O.HZ],
+          d = Math.hypot(
+            Math.max(Math.abs(lx) - hx, 0),
+            Math.max(Math.abs(ly) - hy, 0),
+            Math.max(Math.abs(lz) - hz, 0),
+          );
+        if (d < bd) {
+          bd = d;
+          best = b;
+          bl = [
+            Math.max(-hx, Math.min(hx, lx)) * 0.92,
+            Math.max(-hy, Math.min(hy, ly)) * 0.96,
+            Math.max(-hz, Math.min(hz, lz)) * 0.92,
+            big ? 0.046 : 0.03,
+          ];
+        }
+      }
+    if (best < 0) return;
+    const M = SC.wounds || (SC.wounds = new Map());
+    let L = M.get(best);
+    if (!L) M.set(best, (L = []));
+    L.push(bl);
+    if (L.length > 6) L.shift();
   }
   function drawBody(g, w, b, t, opt) {
     const F = w.F,
@@ -1154,12 +1206,39 @@
           TH = [0.62, 0.57, 0.42];
         tint = dead ? 0.6 : 1;
         if (!ghost) {
+          const WL = CSC && CSC.wounds && CSC.wounds.get(b);
+          if (WL)
+            for (const q of WL) {
+              part(
+                q[0] * 0.88,
+                q[1],
+                q[2] * 0.88,
+                q[3] * 1.5,
+                q[3] * 1.5,
+                q[3] * 1.5,
+                ELL,
+                [0.12, 0.25, 0.04],
+                MAT.GEAR,
+              );
+              part(q[0], q[1], q[2], q[3] * 0.75, q[3] * 0.75, q[3] * 0.75, ELL, [0.03, 0.06, 0.02], MAT.GEAR);
+              part(
+                q[0] * 0.9,
+                q[1] - q[3] * 1.5,
+                q[2] * 0.9,
+                q[3] * 0.55,
+                q[3] * 1.6,
+                q[3] * 0.55,
+                ELL,
+                [0.1, 0.21, 0.03],
+                MAT.GEAR,
+              );
+            }
           if (i === 6 || i === 12) {
             if (by < hy + 0.05 && CP && (CF[o] - CP[o]) ** 2 + (CF[o + 2] - CP[o + 2]) ** 2 < 0.00002)
               track(b, bx, bz, 0.22, 0.135, 0.055);
           } else if (i === 0 || i === 13) {
             blob(bx, bz, by - hy * 0.5, i === 0 ? 0.3 : 0.34);
-            if (i === 13 && by < 0.42) track(b, bx, bz, 0.2, 0.3, 0.22);
+            if (i === 13 && by < 0.42) track(b, bx, bz, 0.3, 0.3, 0.2);
           }
         }
         if (i === 0) {
@@ -2217,6 +2296,7 @@
     addLight,
     fxBlast,
     fxBlood,
+    wound,
     fxMuzzle,
     spawn,
     flashes,
