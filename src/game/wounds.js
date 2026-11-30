@@ -129,7 +129,7 @@ function zMechMul(cr) {
 }
 function zAfter(g, e, mech, cr) {
   // after any wound: strengths, its health readout, and whether its legs can stand it up again
-  if (e.st === ST.DOWN && e.cause === 'head') {
+  if (e.st === ST.DOWN && (e.cause === 'head' || e.cause === 'wounds')) {
     for (const j of cr.joints) j.dead = 1;
     mech.thrustersOn = false;
   }
@@ -170,7 +170,12 @@ function zAfter(g, e, mech, cr) {
 // game-sized weight times speed (WPN m x v), not the real round's, so hits do what they did in version 15.
 function zStruck(g, e, sb, imp, x, y, z, ob) {
   const mech = zOf(g, e);
-  if (!mech || e.st === ST.DOWN) return;
+  if (!mech) return;
+  if (e.st === ST.DOWN) {
+    if (mech.frozen) zFreeze(g, e, false);
+    const pd = ob != null && ob >= 0 ? entOfBody(g, ob) : null;
+    if (!(pd && pd.t === 'proj' && pd.wid && RND[pd.wid] && pd.dir)) return;
+  } /* (version 77) dead: a round still goes through it and pushes it (it wakes from rest for that), nothing else is worked out */
   if (mech.zwA) zwOff(g, e, mech, 'hit');
   if (mech.frozen) zAlert(g, e, 'hit');
   const pe = ob != null && ob >= 0 ? entOfBody(g, ob) : null;

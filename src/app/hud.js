@@ -135,7 +135,7 @@ function yardLine(s, o) {
                 },
                 h = Object.keys(N).filter((k) => zm.hp[k] < 100);
               if (ze.st === ST.DOWN)
-                return '<br>' + (ze.cause === 'head' ? 'ended by a blow to the head' : 'a leg joint worn through');
+                return '<br>' + (ze.cause === 'head' ? 'ended by a blow to the head' : ze.cause === 'wounds' ? 'dead from its wounds' : 'a leg joint worn through');
               return (
                 '<br>' +
                 (h.length ? h.map((k) => N[k] + ' ' + zm.hp[k]).join(' &nbsp;') : 'unhurt') +

@@ -230,6 +230,7 @@ function preview(g, verb, qx, qz, part) {
 G.game = {
   zAlert,
   zwFK,
+  zwOff,
   ZW,
   ZG,
   _st: stepToward,

@@ -312,6 +312,10 @@ function grenBlast(g, x, y, z, by) {
   for (const zm of s.zw ? s.zw.mechs : []) {
     mscale(1);
     zWake(g);
+    if (zm.frozen && zm.eid != null && s.ents[zm.eid] && s.ents[zm.eid].st === ST.DOWN) {
+      const dm = Math.hypot(zm.hull.pos.x * MS - x, zm.hull.pos.z * MS - z);
+      if (dm < GREN.far) zFreeze(g, s.ents[zm.eid], false);
+    } /* (version 77) a dead body at rest is woken by the blast that reaches it */
     const X = x / MS,
       Y = y / MS,
       Z = z / MS,

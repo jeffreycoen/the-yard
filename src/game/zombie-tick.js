@@ -108,6 +108,7 @@ function zTick(g) {
   zw.events.length = 0;
   for (const e of Z) if (!e.riseLeft) zPost(g, e, zOf(g, e));
   for (const e of Z) if (!e.riseLeft) zwCheck(g, e, zOf(g, e));
+  for (const e of Z) if (!e.riseLeft) zDeadRest(g, e, zOf(g, e));
   mscale(0);
 }
 // FROZEN (version 65): a zombie that has not yet seen, heard or smelt him is held by rule where it stands: its body is not stepped, its joints not solved,
@@ -203,6 +204,33 @@ function zqR(q, R) {
   R[8] = 1 - (xx + yy);
 } /* the machine's own quaternion to matrix, column by column */
 const ZG = { hunt: 2, give: 25 }; // seconds: 'hunting' while it has sensed him within the last 2 s; it gives up after 25 s with no sight, sound or smell of him (both my guesses)
+// (version 77) a dead body, once every part of it has lain still for a second, is held where it lies, as an unaware one is: solid to rounds and
+// bodies but not stepped or solved, so it costs nothing. A hit or a touch lets it go into full physics again, and it is held again once still.
+function zDeadRest(g, e, m) {
+  if (e.st !== ST.DOWN || !m || m.zwA) return;
+  if (!e.deadOff) {
+    e.deadOff = 1;
+    const cr = zCr(m);
+    for (const j of m.joints) {
+      j.dead = 1;
+      j.hP = 0;
+      j.hN = 0;
+    }
+    if (cr) for (const j of cr.joints) j.dead = 1;
+    m.thrustersOn = false;
+    for (const th of m.thrusters || []) th.cmd = th.cur = 0;
+  } /* dead: every muscle and every jet off for good, so nothing of its own moves it */
+  if (m.frozen) {
+    e.deadStill = 0;
+    e.deadT = 0;
+    return;
+  }
+  e.deadT = (e.deadT | 0) + 1;
+  let v2 = 0;
+  for (const b of m.links) v2 = Math.max(v2, b.v.x * b.v.x + b.v.y * b.v.y + b.v.z * b.v.z, b.w.x * b.w.x + b.w.y * b.w.y + b.w.z * b.w.z);
+  e.deadStill = v2 / 4 < 0.04 ? (e.deadStill | 0) + 1 : 0;
+  if (e.deadStill >= 60 || (e.deadT >= 300 && v2 / 4 < 0.36)) zFreeze(g, e, true);
+} /* at rest once every part has moved under 0.2 m/s (or turned under 0.2 rad/s) for a second; after 5 s, under 0.6 m/s is enough, so a body that keeps rocking a little on its contacts still comes to rest */
 function zStirs(m) {
   const v = m.hull.v;
   return (v.x * v.x + v.y * v.y + v.z * v.z) / 4 > 0.04;
