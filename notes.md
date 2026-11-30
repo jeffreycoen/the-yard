@@ -1070,7 +1070,7 @@ The box (USE: PUT THE BOX ON when nothing else is in reach, or GET UNDER beside 
 
 My numbers: every size, mass, time, noise, share, the 400 N, the 0.25 m/s, the counts, and the carton's 25 mm walls (real board is about 8 mm; thicker so a hand cannot slip through between steps). Left simple: doors and lids do not open on hinges (the panel is always shut; getting in and out are the timed rule above); he sees nothing from inside; rounds and fragments are stopped by cardboard and wood as by steel; the dead do not open doors or lids; places are set out at random, not in the kiosk or garage. Quick tests 34 of 35 (the long-standing seed 777 preview hash, failing the same on main before this). tools/hide-test.cjs, tools/hide-chase.cjs, tools/hideshot.cjs.
 
-## Version 110: rounds for the silenced rifle to find
+## Version 111: rounds for the silenced rifle to find
 
 Asked through the coordinator after the version 108 report said none could be found. Every count and weight is my choice.
 
