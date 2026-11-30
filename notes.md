@@ -1078,3 +1078,13 @@ Asked through the coordinator after the version 108 report said none could be fo
 - Seeds 1 to 20: 0 to 21 rounds in a yard, 5.8 on average; 6 of the 20 yards have none. The dead that wander in later carry nothing (that is the wandering code's, unchanged).
 - The 15 m test shot of version 108 that missed (seed 7, phone): the reticle was set on the zombie's middle, but with no tag the shot goes to the top of whatever is under the reticle (aimSpot in attack.js casts down from 6 m). That was the crown of its head, so the line from his muzzle (1.37 m up, 14 m off) rose 0.027 rad and passed over the head; the round was at 2.0 m when it was past it. The aim and the round both did what the code says. Tagging the zombie aims at its middle instead. Not changed: how the reticle picks its height is aiming, not this rifle.
 - Also seen in that test: ATTACK held fires every 0.7 s until let go, as designed; the test held it too long and spent 9 rounds.
+
+## Version 113: the goal on screen, and tips for a first game
+
+Asked for: "we need to tell the player to search around for gas. we need a brief tutorial for how to play the game".
+
+The goal. The first line at the top, in amber, while the tank is short: "Find petrol for the jeep: 0 of 8 litres in the tank." When he carries some it adds "You carry 2 litres. Pour them in at the jeep." Once the tank has enough: "The tank has enough. Get in and drive out through the gate in the north wall." (goalLine in src/app/tips.js.)
+
+The tutorial. Short tips, one card at a time just under the top lines, each shown when its moment comes in the first game: the goal; the left stick; the right stick, ATTACK and tagging; USE to search purple-outlined things; taking petrol to the jeep; the sight cones and crouching; one noticing him (SWAP, the silenced rifle, head shots); hiding places and the carried box; treating wounds; MAKE; the dead wandering in (after two minutes); and driving out once the tank has enough. A card goes when he does the thing, taps OK (on finger landing), or after 9 to 15 seconds. "No more tips" turns them off. Seen tips are kept in this browser, so they do not come back next game; How to play has "Show the tips again". The opening card is shorter: the goal and the two sticks, then the tips take over. How to play has a paragraph on hiding. Wording, order and timings are my choices.
+
+Not done: tips do not point at the button they talk about. On a computer the tips still say "stick" first and the computer keys second. Quick tests 34 of 35 (the long-standing seed 777 preview hash).
