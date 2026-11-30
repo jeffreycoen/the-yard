@@ -350,6 +350,7 @@ G.game = {
   ZIN,
   ZSEE,
   zinArrive,
+  zinPockets,
   zwLegStr,
   VEH,
   vehWorld,

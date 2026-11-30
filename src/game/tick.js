@@ -73,7 +73,7 @@ function tick(g) {
   if (s.walls) wallPre(g); /* (version 106) how each piece of wall moves before the step (masonry.js) */
   w.step();
   if (s.walls) wallStep(g); /* (version 106) and what the step did to its mortar */
-  if (s.yard) stationStep(g); /* (version 110) a pump torn loose spills its petrol */
+  if (s.yard) stationStep(g); /* (version 115) a pump torn loose spills its petrol */
   r.steps++;
   s.steps++;
   if (s.yard) rigRounds(g); /* a round across a rig's rope (rigs.js) */

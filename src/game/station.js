@@ -1,5 +1,5 @@
-// game.js, part: the gas station's pumps and canopy (versions 104, 110). The parts are joined in the order src/sources.json lists and share one scope.
-// THE PUMPS AND THE CANOPY (version 110: they can be knocked down). Where they stand is the layout's (yard-layout.js, L.sta). Each is a real body with its weight:
+// game.js, part: the gas station's pumps and canopy (versions 104, 115). The parts are joined in the order src/sources.json lists and share one scope.
+// THE PUMPS AND THE CANOPY (version 115: they can be knocked down). Where they stand is the layout's (yard-layout.js, L.sta). Each is a real body with its weight:
 // a pump is bolted to the ground at its foot, each canopy post likewise, and the roof is bolted to the head of each post. A bolt is a lock that gives way when the
 // push it must hold passes its strength, so a jeep driven into a pump, a post or a falling wall tears it loose, a charge or a grenade near enough throws it, and a
 // roof that loses its posts comes down. Everything starts asleep and costs nothing until something disturbs it. The islands are drawn only (a kerb 12 cm high
@@ -100,7 +100,7 @@ function stationBlast(g, x, y, z, imp, far) {
     }
   }
 }
-// (version 110) a pump or a canopy post still standing within his reach (SHOVE.reach of its side): where the demolition charge goes, at its foot on his side
+// (version 115) a pump or a canopy post still standing within his reach (SHOVE.reach of its side): where the demolition charge goes, at its foot on his side
 function stationNear(g) {
   const s = g.s,
     w = g.w,

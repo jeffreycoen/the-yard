@@ -67,6 +67,28 @@ const path = require('path');
   await p.screenshot({ path: out + '/' + nm + '-snp-1-scope.png' });
   const n0 = await p.evaluate(() => G.app.A.g.s.noise.length);
   await press('tatk');
+  // the round's path: where each of his silenced rifle rounds is, every frame, until it is gone (TRACE=1)
+  if (process.env.TRACE) {
+    const seen = {};
+    for (let k = 0; k < 400; k++) {
+      const r = await p.evaluate((zid) => {
+        const g = G.app.A.g, w = g.w, F = w.F, S = G.core.S, Gm = G.game, o = Gm.op(g), z = g.s.ents[zid];
+        const out = [];
+        g.s.ents.forEach((e, i) => {
+          if (e.t === 'proj' && e.wid === 'snp' && e.st === G.game.ST.OK) {
+            const b = e.b * S;
+            out.push([i, +F[b].toFixed(2), +F[b + 1].toFixed(2), +F[b + 2].toFixed(2), +Math.hypot(F[b + 3], F[b + 4], F[b + 5]).toFixed(0)]);
+          }
+        });
+        const m = o.gun ? Gm.gunMuzzle(g, o) : null;
+        return { st: g.s.steps, rounds: out, zb: [+F[z.b * S].toFixed(2), +F[z.b * S + 1].toFixed(2), +F[z.b * S + 2].toFixed(2)], muz: m && m.map((v) => +v.toFixed(3)), ammo: g.s.kit.ammo.a300 };
+      }, tgt.id);
+      const key = JSON.stringify(r.rounds);
+      if (!seen[key]) console.log('[' + nm + '] trace', JSON.stringify(r)), (seen[key] = 1);
+      if (r.ammo < 15 && !r.rounds.length && k > 5) break;
+      await p.waitForTimeout(30);
+    }
+  }
   await wait(4);
   await p.evaluate(() =>
     document.getElementById('tatk').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })),

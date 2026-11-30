@@ -132,6 +132,7 @@ function killEnt(g, e, cause) {
   const s = g.s,
     w = g.w;
   if (!alive(e)) return;
+  if (e.t === 'op' && G.game && G.game._noDie) return; // measurement harnesses only: he cannot be killed, so a crowd on him can be timed
   const prev = e.st;
   e.st = ST.DOWN;
   e.plan = null;
@@ -382,7 +383,7 @@ function grenBlast(g, x, y, z, by, big) {
   const slabs = s.walls
     ? wallBlast(g, x, y, z, imp, far, (d) => blastKPa(d / cb))
     : null; /* a wall in one piece takes the burst over its whole face, patch by patch (masonry.js) */
-  if (s.yard) stationBlast(g, x, y, z, imp, far); /* (version 110) the gas station's bolts, torn by the push the burst gives (station.js) */
+  if (s.yard) stationBlast(g, x, y, z, imp, far); /* (version 115) the gas station's bolts, torn by the push the burst gives (station.js) */
   for (let b = 0; b < w.n; b++) {
     const fl = I[b * NI + IO.FL];
     if (!(fl & FL.F_ACTIVE) || fl & FL.F_STATIC || I[b * NI + IO.KD] === K.SHOT) continue;

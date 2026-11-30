@@ -57,6 +57,7 @@ const PLACE = {
       ['good', 'food', 3, 1, 1],
       ['mat', 'spirits', 3, 1, 1],
       ['ammo', 'a45', 3, 4, 10],
+      ['ammo', 'a300', 2, 3, 5], // (version 111) silenced rifle rounds
       ['mat', 'cord', 3, 1, 2],
       ['book', 'aid', 2],
       ['book', 'trap', 2],
@@ -183,6 +184,7 @@ const PLACE = {
     rows: [
       ['ammo', 'a45', 5, 3, 9],
       ['ammo', 'a556', 3, 6, 20],
+      ['ammo', 'a300', 2, 3, 5], // (version 111) silenced rifle rounds
       ['mat', 'cloth', 2, 1, 1],
     ],
   },
@@ -212,7 +214,35 @@ const PLACE = {
     rows: [
       ['mat', 'cord', 4, 1, 2],
       ['ammo', 'a22', 3, 4, 10],
+      ['ammo', 'a300', 4, 3, 8], // (version 111) rounds for the silenced rifle: a hunter's quiet rifle (my counts and weights, as all here)
       ['book', 'trap', 2],
+      ['good', 'food', 2, 1, 1],
+    ],
+  },
+  // (version 114) two kinds only the dead that wander in from outside can have been (zombie-inflow.js); my counts and weights
+  z_driver: {
+    n: 'The body',
+    picks: [1, 3],
+    rows: [
+      ['mat', 'petrol', 3, 1, 2], // a fuel can with a little in it
+      ['mat', 'cord', 2, 1, 1],
+      ['tool', 'pliers', 2],
+      ['mat', 'tape', 2, 1, 1],
+      ['thr', 'flare', 2, 1, 1],
+      ['good', 'food', 1, 1, 1],
+    ],
+  },
+  z_scav: {
+    n: 'The body',
+    picks: [2, 3],
+    rows: [
+      ['ammo', 'a300', 2, 2, 5],
+      ['ammo', 'a45', 2, 3, 7],
+      ['tool', 'spray', 2],
+      ['good', 'med', 2, 1, 1],
+      ['mat', 'cloth', 2, 1, 2],
+      ['mat', 'tape', 2, 1, 1],
+      ['mat', 'scrap', 1, 1, 2],
       ['good', 'food', 2, 1, 1],
     ],
   },
@@ -225,6 +255,8 @@ const LIFEN = {
   worker: 'a yard hand',
   cook: 'a cook',
   hunter: 'a hunter',
+  driver: 'a driver',
+  scav: 'a scavenger',
 };
 const SCAVC = { hid: 0.35, base: 0.25, per: 0.0075, again: 0.5 }; // the share tucked away; the chance a search turns one up is base + per x Scavenging; each further search of the same place is worth half the one before
 function lootThing(row, rk) {

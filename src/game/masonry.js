@@ -653,14 +653,14 @@ function wallBlast(g, x, y, z, imp, far, kpa) {
 function wallTouch(g, zw) {
   const s = g.s,
     w = g.w;
-  if (!s.walls) return;
+  if (!s.walls && !s.stones) return;
   let hit = null;
   for (const c of zw.contacts) {
     const pr = c.b,
       lk = c.a;
     if (!pr || pr.ext == null || !c.rv || !(c.pn > 0) || !lk || !lk._zm) continue;
     const be = s.ents[w.I[pr.ext * NI + IO.OW]];
-    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'pump' && be.t !== 'canopy')) continue; /* (version 110) and the gas station's pumps and canopy */
+    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'stone' && be.t !== 'pump' && be.t !== 'canopy')) continue; /* (version 115) and the gas station's pumps and canopy */
     const nx = c.n.x,
       ny = c.n.y,
       nz = c.n.z,
@@ -739,7 +739,13 @@ function wallTell(g) {
     if (!T || !T.n || (s.steps | 0) - T.at < 60) continue;
     radio(
       g,
-      'MOTH', 'The wall came down on one. ' + (e.st === ST.DOWN ? (e.cause === 'head' ? 'Its skull is crushed. It is dead.' : 'It is dead.') : 'It is still moving.'),
+      'MOTH',
+      'The wall came down on one. ' +
+        (e.st === ST.DOWN
+          ? e.cause === 'head'
+            ? 'Its skull is crushed. It is dead.'
+            : 'It is dead.'
+          : 'It is still moving.'),
     );
     e.crushed = (e.crushed | 0) + T.n;
     e.crush = null;
@@ -884,10 +890,7 @@ function shoveStep(g) {
   s.shove = null;
   const went = !wallUp(g, W);
   noise(g, W.x, W.z, went ? 30 : SHOVE.noise, 'impact');
-  radio(
-    g,
-    'YOU', went ? 'It went over.' : p.moved > 0.02 ? 'It rocked but stayed up.' : 'It held. I cannot move it.',
-  );
+  radio(g, 'YOU', went ? 'It went over.' : p.moved > 0.02 ? 'It rocked but stayed up.' : 'It held. I cannot move it.');
 }
 function shoveInfo(g) {
   const N = wallNear(g),
@@ -928,7 +931,7 @@ function chargeInfo(g) {
   if (!n) return null;
   let N = wallNear(g);
   if (N && !N.W.tied) N = null;
-  const Q = N ? null : stationNear(g); /* (version 110) or at the foot of a pump or a canopy post */
+  const Q = N ? null : stationNear(g); /* (version 115) or at the foot of a pump or a canopy post */
   if (!N && !Q) return null;
   const prone = o.stance === STANCE.PRONE;
   return {
@@ -962,7 +965,7 @@ function applyCharge(g) {
     return (
       busyStart(g, { k: 'charge', n: Math.round(chargeSecs(o) * 60), txt: 'Setting the charge', at: Q.at, yaw: Q.yaw }),
       true
-    ); /* (version 110) at a pump's or a post's foot */
+    ); /* (version 115) at a pump's or a post's foot */
   busyStart(g, {
     k: 'charge',
     n: Math.round(chargeSecs(o) * 60),
