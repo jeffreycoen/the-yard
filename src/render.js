@@ -283,7 +283,24 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     this.lProg = compile(gl, LVS, LFS);
     this.pProg = compile(gl, PVS, PFS);
     this.U = {};
-    for (const n of ['uVP', 'uLVP', 'uShadow', 'uSh', 'uLD', 'uFlat', 'uFlatC', 'uLP', 'uLC', 'uRes', 'uMap', 'uNL', 'uNz', 'uEye', 'uCamT', 'uShTex'])
+    for (const n of [
+      'uVP',
+      'uLVP',
+      'uShadow',
+      'uSh',
+      'uLD',
+      'uFlat',
+      'uFlatC',
+      'uLP',
+      'uLC',
+      'uRes',
+      'uMap',
+      'uNL',
+      'uNz',
+      'uEye',
+      'uCamT',
+      'uShTex',
+    ])
       this.U[n] = gl.getUniformLocation(this.prog, n);
     this.SU = {
       uVP: gl.getUniformLocation(this.shProg, 'uVP'),
@@ -571,7 +588,10 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     gl.uniform1i(U.uNL, this.nLights);
     gl.uniform3f(U.uEye, cam.back[0], cam.back[1], cam.back[2]);
     gl.uniform2f(U.uCamT, cam.tx, cam.tz);
-    gl.uniform1f(U.uShTex, 0.0004 + 0.0012 * (this.lvp.E / 44)); /* the shadow's stand-off shrinks with the sharper picture */
+    gl.uniform1f(
+      U.uShTex,
+      0.0004 + 0.0012 * (this.lvp.E / 44),
+    ); /* the shadow's stand-off shrinks with the sharper picture */
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.nzTex);
     gl.uniform1i(U.uNz, 1);
