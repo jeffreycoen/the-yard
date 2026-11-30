@@ -223,6 +223,7 @@ function frame(t) {
       tx = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     if ($('turn').textContent !== tx) $('turn').textContent = tx;
   }
+  zVoices(g); // the zombies' voices, read from the game's state
   draw(alpha, t, dt);
   hud(t);
 }
