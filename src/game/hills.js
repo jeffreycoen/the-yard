@@ -281,7 +281,7 @@ function rigBods(e) {
 // its lower edge digs into a slope and catches on the few centimetres between the squares of a corner piece. So on the hill his legs are stood in for as his
 // grip is: each step his feet are brought to the highest ground under him, a little clear of it, no faster than a person rises or drops. The earth still stops
 // everything else, and still stops him from the side.
-function hillFoot(g, o) {
+function hillFeet(g, o) {
   const h = g.M && g.M.hill;
   if (!h || o.st === ST.DOWN) return;
   const F = g.w.F,

@@ -292,7 +292,7 @@ function stickStep(g) {
     F[o.b * S + O.WZ] = 0;
   }
   if (s.drive) return; /* (version 103) in the jeep: the move stick drives it (jeep.js) */
-  hillFoot(g, o); // (version 96) on the hill his legs keep his feet on the ground under him
+  hillFeet(g, o); // (version 96) on the hill his legs keep his feet on the ground under him
   /* he turns to the aim; no spin is left in him */ if (!o.stk) return;
   const b = o.b * S,
     st = s.stick,
@@ -318,7 +318,7 @@ function stickStep(g) {
   );
   if (sl) {
     // going uphill he is slower by the climb (my number: 0.6 of his speed where the ground rises one in 1.7 the way he is going), and what his grip has left over
-    // after holding him against the pull down the slope is all he has to speed up with. His feet themselves are hillFoot's (hills.js).
+    // after holding him against the pull down the slope is all he has to speed up with. His feet themselves are hillFeet's (hills.js).
     const rise = Math.max(0, (tx * sl.gx + tz * sl.gz) / (Math.hypot(tx, tz) || 1)),
       k = 1 / (1 + 1.2 * rise),
       grip = Math.sqrt((0.8 + s.up.grip) * 0.8) * C.GRAV * sl.cos,
