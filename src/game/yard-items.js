@@ -163,4 +163,5 @@ function yardItems(g, ent) {
     }
   }
   yardExtras(g, ent, g.s.seed);
+  rigsPlace(g, ent, g.s.seed); // what was left rigged in the yard (rigs.js), from its own seeded stream, after everything else
 }

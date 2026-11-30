@@ -18,6 +18,7 @@ function tick(g) {
     J.apply(J.val);
     mscale(0);
   } // its answer is due: used now, or, if not yet worked out, time waits for it
+  if (s.yard) rigStep(g); /* ropes shot or parted, and how each loose load is moving, before the dead are stepped (rigs.js) */
   zTick(g);
   if (s.yard) {
     airStep(g);
@@ -65,6 +66,7 @@ function tick(g) {
   w.step();
   r.steps++;
   s.steps++;
+  if (s.yard) rigRounds(g); /* a round across a rig's rope (rigs.js) */
   // impacts: noise from contact events, damage from the per-body peak impact this step
   const EV = w.EV;
   for (let k = 0; k < w.nev; k++) {

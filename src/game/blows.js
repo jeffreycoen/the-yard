@@ -124,7 +124,7 @@ function zBlow(g, e, cr, pe, x, y, z, vel) {
   cr.mus = cr.mus || {};
   cr.broken = cr.broken || {};
   cr.wounds = cr.wounds || [];
-  const E0 = 0.5 * B.m * sp * sp,
+  const E0 = pe.lostJ != null ? pe.lostJ : 0.5 * B.m * sp * sp, /* (rigs.js) a load the solver itself is pressing on the part hands over the energy that contact lost */
     out = [];
   let E = E0;
   mscale(1);
@@ -137,7 +137,8 @@ function zBlow(g, e, cr, pe, x, y, z, vel) {
       m2 = cr.mech ? b.mass * MS3 : b.mass / 64;
     const mu = (B.m * m2) / (B.m + m2),
       J = (1 + BLUNT.e) * mu * sp,
-      lost = 0.5 * mu * sp * sp * (1 - BLUNT.e * BLUNT.e); // a collision of what strikes with the part it strikes
+      lost = pe.lostJ != null ? pe.lostJ : 0.5 * mu * sp * sp * (1 - BLUNT.e * BLUNT.e); // a collision of what strikes with the part it strikes
+    if (!pe.solved) /* a load in the zombies' world has already pushed the part through the solver */
     zPush(
       cr,
       b,

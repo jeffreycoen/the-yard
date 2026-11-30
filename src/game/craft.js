@@ -681,6 +681,7 @@ function busyStep(g) {
   else if (j.k === 'study') studyDone(g, j.c);
   else if (j.k === 'set') trapSet(g, j);
   else if (j.k === 'pick') pickDone(g, j.c);
+  else if (j.k === 'cut') rigCutDone(g, j.c); // a rig's rope (rigs.js)
 }
 
 // =============================== TRAPS =================================
@@ -1251,6 +1252,7 @@ function usables(g) {
       out.push({ id: e.id, name: placeName(e), bodies, dead: e.t === 'zdead' ? 1 : 0, done: e.seen && !boxItems(e).length && !(e.hid || []).length ? 1 : 0 }); // done: searched right through and emptied
     } else if (e.t === 'trap' && (e.st === ST.OK || (e.sprung && e.st === ST.DOWN)))
       out.push({ id: e.id, name: TRAP[e.k].n + (e.sprung ? ', shut' : ''), bodies: e.parts || [e.b] });
+    else if (e.t === 'rig' && e.st === ST.OK) out.push({ id: e.id, name: RIGC[e.k].n, bodies: [e.b] }); // where a rig's rope is made fast (rigs.js)
   }
   return out;
 }
@@ -1289,6 +1291,8 @@ function useInfo(g) {
         noise: 0,
       };
   }
+  const rg = rigNear(g);
+  if (rg) return rigUse(g, rg); // a rope to cut (rigs.js)
   const pin = liftT(g);
   if (pin) {
     const c = liftChance(g);

@@ -34,6 +34,8 @@ function cmd(g, c) {
     if (!applySpray(g)) return false;
   } else if (c[0] === 'U') {
     if (!applyTrapLift(g)) return false;
+  } else if (c[0] === 'X') {
+    if (!applyRigCut(g)) return false;
   } else if (c[0] === 'l') {
     if (!applyLive(g, c[1])) return false;
   } else if (c[0] === 'w') {
@@ -289,6 +291,11 @@ G.game = {
   hasBlade,
   scavChance,
   _trapSet: trapSet,
+  RIGC,
+  rigRope,
+  rigNear,
+  rigList,
+  _rigLoose: rigLoose,
   ZDIE,
   zAlert,
   zwFK,

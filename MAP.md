@@ -23,7 +23,7 @@ The two largest, `game.js` and `app.js`, are kept as folders of smaller files by
 
 ### Finding your way in `game/` and `app/`
 
-Each part's first line names its job, and the file names follow it: for example `game/zombie-crawl.js`, `game/rounds-in-flesh.js`, `game/wounds.js`, `game/weapons-aim.js`, `app/sticks-reticle.js`, `app/focus.js`, `app/hud.js`. Within a part, big sections open with a comment whose first words are in capitals (`THE ARMY CRAWL`, `WOUNDS ADD UP`, `THE CARRIED RETICLE`), so searching the folder for a heading finds it. What places hold, recipes, reading, and traps are in `game/craft.js`; their screens and the USE card in `app/craft-ui.js`. Rounds through the zombie are `zRound`, blows are `zBlow`, and wound effects are `zMechMul` and `zAfter`.
+Each part's first line names its job, and the file names follow it: for example `game/zombie-crawl.js`, `game/rounds-in-flesh.js`, `game/wounds.js`, `game/weapons-aim.js`, `app/sticks-reticle.js`, `app/focus.js`, `app/hud.js`. Within a part, big sections open with a comment whose first words are in capitals (`THE ARMY CRAWL`, `WOUNDS ADD UP`, `THE CARRIED RETICLE`), so searching the folder for a heading finds it. The loads left hanging in the yard, their ropes and what they do to the dead are in `game/rigs.js`. What places hold, recipes, reading, and traps are in `game/craft.js`; their screens and the USE card in `app/craft-ui.js`. Rounds through the zombie are `zRound`, blows are `zBlow`, and wound effects are `zMechMul` and `zAfter`.
 
 ## Tools (`tools/`)
 
@@ -34,6 +34,8 @@ Run these from the repository root.
 - `hits.cjs <seed> <weapon> <part> [range] [shots]`: how many rounds put the zombie down.
 - `downed.cjs <seed> <weapon> <part> [range] [secs]`: what a downed zombie does next (distance, grabs, bites).
 - `mkref.cjs [seed]`: records a new reference run into `src/ref.js`.
+- `rig-test.cjs <seed> [secs]`: lets each rig in the yard go and prints what the load did (energy handed over, wounds, who died, time per step).
+- `rope-shot.cjs <seed> [range] [shots] [slot]`: he shoots a rig's rope where it is made fast; prints what each round cut.
 - `trap-test.cjs <seed> <wire|cordwire|spikes|jaw|none> [range] [dist]`: a zombie walks at him through a trap (`TIED=1`: a wire tied off at both ends).
 - `zbench.cjs`: the zombie movement bench.
 - `found/`: movement sets saved from earlier searches.
