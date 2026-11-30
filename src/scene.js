@@ -1627,7 +1627,7 @@
           cb = 0.08 + cb * 0.08;
         } /* (version 81) burnt out: its paint gone to soot */
       }
-      if (e.t === 'car' || e.t === 'cartop') mat = MAT.METAL;
+      if (e.t === 'car' || e.t === 'cartop') mat = MAT.PAINT;
     } /* containers and vehicles: their own paint (version 65) */
     let k = 1;
     if (kind === K.DART || kind === K.SHOT || kind === K.ESHOT) k = 2.2;
@@ -1709,8 +1709,25 @@
       wy = -hy + wr - 0.02;
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) {
-        const fl = (e.flat | 0) & (1 << ((sx > 0 ? 0 : 2) + (sz > 0 ? 0 : 1))); /* (version 81) a holed tyre sits flat on its rim: drawn only, the vehicle is one box and does not sink */
-        part(sx * wx, fl ? -hy + wr * 0.62 : wy, sz * (hz - 0.08), fl ? wr * 1.08 : wr, fl ? 0.12 : 0.1, fl ? wr * 0.62 : wr, CYL, tyre, MAT.METAL, HPI);
+        const fl =
+          (e.flat | 0) &
+          (1 <<
+            ((sx > 0 ? 0 : 2) +
+              (sz > 0
+                ? 0
+                : 1))); /* (version 81) a holed tyre sits flat on its rim: drawn only, the vehicle is one box and does not sink */
+        part(
+          sx * wx,
+          fl ? -hy + wr * 0.62 : wy,
+          sz * (hz - 0.08),
+          fl ? wr * 1.08 : wr,
+          fl ? 0.12 : 0.1,
+          fl ? wr * 0.62 : wr,
+          CYL,
+          tyre,
+          MAT.METAL,
+          HPI,
+        );
       }
     part(hx + 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
     part(-hx - 0.01, -hy + 0.25, 0, 0.02, 0.08, hz * 0.9, BOXS, [0.2, 0.2, 0.2], MAT.METAL);
@@ -1870,10 +1887,59 @@
         px = x + Math.cos(a) * d,
         pz = z + Math.sin(a) * d,
         hot = Math.random();
-      spawn(px, 0.08, pz, (Math.random() - 0.5) * 0.4, 1.2 + Math.random() * (1.4 + r), (Math.random() - 0.5) * 0.4, 0.45 + Math.random() * 0.5, 0.22 + r * 0.16 + Math.random() * 0.2, 1, 0.45 + hot * 0.4, 0.08 + hot * 0.15, 0.85, true, 1.2, 0.5);
+      spawn(
+        px,
+        0.08,
+        pz,
+        (Math.random() - 0.5) * 0.4,
+        1.2 + Math.random() * (1.4 + r),
+        (Math.random() - 0.5) * 0.4,
+        0.45 + Math.random() * 0.5,
+        0.22 + r * 0.16 + Math.random() * 0.2,
+        1,
+        0.45 + hot * 0.4,
+        0.08 + hot * 0.15,
+        0.85,
+        true,
+        1.2,
+        0.5,
+      );
       if (Math.random() < 0.25)
-        spawn(px, 0.9 + r, pz, (Math.random() - 0.5) * 0.5, 1.4 + Math.random(), (Math.random() - 0.5) * 0.5, 1.6 + Math.random() * 1.2, 0.5 + r * 0.3, 0.1, 0.1, 0.11, 0.5, false, 0.5, 1.4);
-      if (Math.random() < 0.06) spawn(px, 0.3, pz, (Math.random() - 0.5) * 2, 2 + Math.random() * 3, (Math.random() - 0.5) * 2, 0.6, 0.04, 1, 0.8, 0.3, 1, true, -6, 0);
+        spawn(
+          px,
+          0.9 + r,
+          pz,
+          (Math.random() - 0.5) * 0.5,
+          1.4 + Math.random(),
+          (Math.random() - 0.5) * 0.5,
+          1.6 + Math.random() * 1.2,
+          0.5 + r * 0.3,
+          0.1,
+          0.1,
+          0.11,
+          0.5,
+          false,
+          0.5,
+          1.4,
+        );
+      if (Math.random() < 0.06)
+        spawn(
+          px,
+          0.3,
+          pz,
+          (Math.random() - 0.5) * 2,
+          2 + Math.random() * 3,
+          (Math.random() - 0.5) * 2,
+          0.6,
+          0.04,
+          1,
+          0.8,
+          0.3,
+          1,
+          true,
+          -6,
+          0,
+        );
     }
   }
   function fxSpark(x, y, z, n, r, g, b) {
