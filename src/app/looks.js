@@ -97,6 +97,7 @@ function lookFrame(g) {
       wn = (sm ? sm.textContent : '') + ' ▸';
     if ($('tswp').textContent !== wn) $('tswp').textContent = wn;
   }
+  document.body.classList.toggle('lkbl', bl);
   $('lkvig').style.opacity = bl ? (LOOK === 'quiet' ? 1 : 0.6) : 0;
   if (A.frameN % 6) return;
   // the words: the goal, what the dead know, his bleeding
@@ -116,7 +117,7 @@ function lookFrame(g) {
       : done
         ? 'TANK FULL ENOUGH<br>→ north gate'
         : 'PETROL<br>' + inT + ' of ' + need + ' L in the tank' + (carry ? '<br>carrying ' + carry + ' L' : '') + '<br><u>→ north gate</u>';
-  const sub = Q || M ? [bl ? 'Bleeding' + (M && L.secs < 600 ? ' ' + Math.floor(L.secs / 60) + ':' + ('0' + Math.floor(L.secs % 60)).slice(-2) : '') : '', mood, carry && !done ? 'carrying ' + carry + ' L' : '', M ? wd0 : ''].filter(Boolean).join(' · ') : '';
+  const sub = Q || M ? [bl ? 'Bleeding' + (M && L.secs < 600 ? ' ' + Math.floor(L.secs / 60) + ':' + ('0' + Math.floor(L.secs % 60)).slice(-2) : '') : '', mood, carry && !done ? 'carrying ' + carry + ' L' : ''].filter(Boolean).join(' · ') : '';
   const key = gl + '|' + sub;
   if (A.lookK !== key) {
     A.lookK = key;
@@ -303,6 +304,25 @@ const LOOKCSS =
   'body.tw[data-look=mid].lkon:not(.foc) #aimtag{position:fixed;left:88px;right:auto;top:calc(env(safe-area-inset-top) + 76px);bottom:auto;transform:none;background:none;border:0;text-align:left;color:#fff;text-shadow:0 1px 3px #000;font-weight:600;padding:0}' +
   'body[data-look=mid].lkon #lkvig{display:block}' +
   'body[data-look=mid].lkon #radio,body[data-look=quiet].lkon #radio{top:calc(env(safe-area-inset-top) + 100px);left:12px;right:112px}' +
+  // (version 135) closer to Quiet: fewer and fainter pieces; the watch, map and plates shrink, and come up full only when they matter
+  'body[data-look=mid] #lkwatch{width:50px;height:50px;border-width:3px;opacity:.6;transition:opacity .4s}body[data-look=mid].lkbl #lkwatch{opacity:1}' +
+  'body[data-look=mid] #lkwatch svg{width:44px;height:44px}' +
+  'body[data-look=mid] #lkgoal{left:70px;right:84px;top:calc(env(safe-area-inset-top) + 12px)}' +
+  'body[data-look=mid].lkon #mini{width:64px;height:80px;border-width:3px;border-bottom-width:7px;opacity:.55}' +
+  'body[data-look=mid] #lkfuel{transform:scale(.75);transform-origin:top right;top:calc(env(safe-area-inset-top) + 148px);opacity:.85}' +
+  'body[data-look=mid].lkon #menu{top:calc(env(safe-area-inset-top) + 110px)!important;width:34px;height:30px;font-size:15px;opacity:.7;background:rgba(0,0,0,.35)!important;border:0!important;box-shadow:none!important;right:12px}' +
+  'body[data-look=mid].lkon #who{top:calc(env(safe-area-inset-top) + 110px)!important;right:52px}' +
+  'body[data-look=mid].lkon #who button{min-height:30px;height:30px;padding:0 10px;opacity:.7;background:rgba(0,0,0,.35)!important;border:0!important;box-shadow:none!important}' +
+  'body[data-look=mid].lkon #stick,body[data-look=mid].lkon #astick{background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22)}' +
+  'body[data-look=mid].lkon #stick i,body[data-look=mid].lkon #astick i{opacity:.65}' +
+  'body[data-look=mid].lkon #tatk{width:96px;height:46px;opacity:.85;font-size:13px}' +
+  'body[data-look=mid].lkon #tatk small{font-size:8.5px}' +
+  'body[data-look=mid].lkon #tfoc{width:96px;height:28px;bottom:218px;opacity:.6;font-size:10px}' +
+  'body[data-look=mid].lkon #twin .tsm{width:72px;gap:4px}' +
+  'body[data-look=mid].lkon #twin .tsm button{height:28px;font-size:9px;opacity:.7}' +
+  'body[data-look=mid].lkon #twin .tsm button:disabled{opacity:.2}' +
+  'body[data-look=mid].lkon #twin .tsm button.hot{opacity:1}' +
+  'body.tw[data-look=mid].lkon:not(.foc) #aimtag{left:70px;top:calc(env(safe-area-inset-top) + 62px);font-size:11px;opacity:.8}' +
   'body[data-look=mid] .card.invc{background:#14171b;border:1px solid #2a2f36;border-radius:10px}' +
   'body[data-look=mid] .inv .tabs button{background:linear-gradient(#5b5f3e,#40432b);border:2px solid #2a2c1c;border-radius:6px;color:#ecebd8}body[data-look=mid] .inv .tabs button.on{background:linear-gradient(#b08a45,#7c5d26);color:#211603;border-color:#4a3713}' +
   'body[data-look=mid] .inv .da button{background:linear-gradient(#5b5f3e,#40432b);border:2px solid #2a2c1c;border-radius:6px;color:#ecebd8}' +
