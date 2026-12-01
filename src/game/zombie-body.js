@@ -309,7 +309,7 @@ function mechContacts(g, cw, mech) {
       )
         continue;
       if (RS[a] && fl & (FL.F_STATIC | FL.F_SLEEP)) continue;
-      if (fl & FL.F_SLEEP && moving) w.wakeIsland(j);
+      if (fl & FL.F_SLEEP && moving) w.touchWake(j, 0); /* (version 143) coldsnap's rule: a dead one's part wakes no stone still welded to its building (core.js touchWake) */
       const lo = si < j ? si : j,
         hi = si < j ? j : si;
       w.nc = 0;

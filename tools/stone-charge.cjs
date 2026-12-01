@@ -31,8 +31,8 @@ const run = (n) => {
 const bx = -Sh.along[1],
   bz = Sh.along[0], // its +z, turned
   hz = (Math.abs(bx) * Wd.span[0] + Math.abs(bz) * Wd.span[1]) + 0.05;
-w.setPos(o.b, Sh.x + bx * (hz + 0.45), F[o.b * S + 1], Sh.z + bz * (hz + 0.45));
-if (o.gun) w.setPos(o.gun.b, Sh.x + bx * (hz + 0.45), F[o.gun.b * S + 1], Sh.z + bz * (hz + 0.45));
+w.setPos(o.b, Sh.x + bx * (hz + 0.62), F[o.b * S + 1], Sh.z + bz * (hz + 0.62));
+if (o.gun) w.setPos(o.gun.b, Sh.x + bx * (hz + 0.62), F[o.gun.b * S + 1], Sh.z + bz * (hz + 0.62));
 w.setVel(o.b, 0, 0, 0);
 run(2);
 const use = Gm.useInfo ? Gm.useInfo(g) : null;
