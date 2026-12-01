@@ -1,5 +1,5 @@
 // places to hide: node tools/hide-test.cjs <seed> [kind] [secs 6]
-// lists the places set out, then walks him to the door of one (kind: dumpster, bin, wardrobe, cabinet, crate, carton, or box for the one he carries),
+// lists the places set out, then walks him to the door of one (kind: dumpster, bin, wardrobe, cabinet, crate, carton, or box: the same as carton; a carton is picked up, then put on),
 // gets him in, and prints whether each of the dead within 12 m could see him before and after, how far the place moved, and the time per step.
 // SEE=1 stands the nearest of the dead 2.5 m in front of the door, facing it, to check it sees him go in and stays (PEACE=1: the dead out of play).
 require('../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']);
@@ -25,8 +25,8 @@ Gm.cmd(g, ['l', 2]);
 Gm.runToRest(g);
 if (process.env.PEACE) for (const z of Gm.zEnts(g)) z.st = 5;
 const o = Gm.op(g);
-const e = kind === 'box' ? null : P.find((q) => q.k === kind && !q.folded);
-if (kind !== 'box' && !e) {
+const e = P.find((q) => q.k === (kind === 'box' ? 'carton' : kind) && !q.folded);
+if (!e) {
   console.log('no', kind, 'in this yard');
   process.exit(0);
 }
@@ -64,7 +64,7 @@ const seeing = () =>
     .map((z) => z.id + ':' + (Gm.zSeesHim(g, z, o) ? 'SEES' : 'no') + '/' + (z.zst || '-'));
 console.log('use', JSON.stringify(Gm.useInfo(g)));
 console.log('before, the dead within 12 m:', seeing().join(' '));
-const ok = Gm.cmd(g, kind === 'box' ? ['Z'] : ['Y']);
+const ok = e.k === 'carton' ? Gm.cmd(g, ['Z', e.id]) && Gm.cmd(g, ['Z']) : Gm.cmd(g, ['Y']); // (version 132)
 console.log('get in', ok);
 for (let i = 0; i < 200 && s.busy; i++) {
   Gm.cmd(g, ['w', 1]);

@@ -37,6 +37,8 @@ const ICO = {
     '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round"><rect fill="url(#st-steel)" x="11" y="22" width="38" height="20"/><rect fill="url(#st-dark)" x="6" y="20" width="7" height="24" rx="1.5"/><rect fill="url(#st-dark)" x="47" y="20" width="7" height="24" rx="1.5"/><rect fill="#3a3a2c" x="25" y="22" width="9" height="20"/></g><path d="M54 31Q61 27 58 19Q56 12 61 9" fill="none" stroke="#d9c79a" stroke-width="1.6"/><path d="M12 25.5h12M35 25.5h12" stroke="#fff" stroke-opacity=".45"/>',
   ar: '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round"><path fill="url(#st-dark)" d="M3 27H14L17 30V38H10L5 41H3Z"/><rect fill="url(#st-dark)" x="16" y="25" width="24" height="10" rx="1.5"/><rect fill="url(#st-dark)" x="20" y="20" width="14" height="5" rx="1"/><path fill="url(#st-dark)" d="M24 35H31L33 50L27 51Z"/><path fill="url(#st-dark)" d="M35 35H39L40 45H36Z"/><rect fill="url(#st-steel)" x="40" y="27" width="12" height="6"/><rect fill="url(#st-dark)" x="51" y="28.5" width="10" height="3"/><rect fill="url(#st-dark)" x="56" y="24" width="2" height="5"/></g>',
   gren: '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round"><ellipse fill="url(#st-glass)" cx="30" cy="40" rx="15" ry="17"/><path fill="none" stroke="#1f4a33" stroke-width="1" d="M16 34H44M15 42H45M18 50H42"/><rect fill="url(#st-steel)" x="24" y="17" width="12" height="9" rx="1"/><path fill="url(#st-steel)" d="M36 19L50 24L50 40L46 41L45 27L36 25Z"/><circle fill="none" stroke="url(#st-brass)" stroke-width="2.4" cx="20" cy="16" r="5.5"/></g>',
+  // (version 132) a large carton folded flat: two panels of brown board, a crease between, a strip of tape
+  cbox: '<g stroke="#0a0c0e" stroke-width="1.3" stroke-linejoin="round"><path fill="#8a6a42" d="M6 22L34 14L58 22L30 30Z"/><path fill="#a27f52" d="M6 22L30 30V52L6 44Z"/><path fill="#76582f" d="M30 30L58 22V44L30 52Z"/></g><path d="M18 26L46 18" stroke="#c9b48a" stroke-width="3" opacity=".7"/><path d="M30 31V51" stroke="#4d381c" stroke-width="1" opacity=".8"/><path d="M10 30L26 35M10 37L22 41" stroke="#5a4222" stroke-width=".8" opacity=".6"/>',
   empty: '',
 };
 const ICODEFS =
@@ -113,7 +115,8 @@ function icoOf(it) {
 }
 function svgI(n) {
   if (!document.getElementById('st-steel')) document.body.insertAdjacentHTML('beforeend', ICODEFS);
-  if (typeof IADEFS === 'string' && !document.getElementById('ia-gm')) document.body.insertAdjacentHTML('beforeend', IADEFS);
+  if (typeof IADEFS === 'string' && !document.getElementById('ia-gm'))
+    document.body.insertAdjacentHTML('beforeend', IADEFS);
   const I = ICO[n];
   if (I && I.v) return '<svg viewBox="' + I.v + '" class="ic ia">' + I.d + '</svg>'; // (version 115) the redrawn pictures (item-art.js)
   return '<svg viewBox="0 0 64 64" class="ic"><g filter="url(#st-grime)">' + (I || '') + '</g></svg>';
@@ -129,7 +132,7 @@ function catOf(it) {
         ? 'cm'
         : it.k === 'ammo'
           ? 'ca'
-          : it.k === 'thr' || it.k === 'trap'
+          : it.k === 'thr' || it.k === 'trap' || it.k === 'cbox'
             ? 'cx'
             : it.k === 'book'
               ? 'ct'
@@ -142,6 +145,7 @@ function wearOf(it) {
     return W.c === 'gun' ? -1 : it.dur / Math.max(1, W.dur | 0);
   }
   if (it.k === 'tool') return it.u / Gm.TOOL[it.t].dur;
+  if (it.k === 'cbox') return 1 - it.wear; // (version 132) what the board has left in it
   return -1;
 }
 function slot(it, key, sel, cls) {
@@ -175,7 +179,8 @@ function itemInfo(it) {
   const W = it.k === 'wpn' ? Gm.WPN[it.id] : null,
     K2 = A.g.s.kit;
   if (W) {
-    if (W.c === 'gun') return K2.ammo[W.a] + ' ' + Gm.AMMON[W.a] + ' left. ' + noiseWords(it.id === 'r22' ? Gm.wpnNoise(it) : W.noise);
+    if (W.c === 'gun')
+      return K2.ammo[W.a] + ' ' + Gm.AMMON[W.a] + ' left. ' + noiseWords(it.id === 'r22' ? Gm.wpnNoise(it) : W.noise);
     const f = it.dur / Math.max(1, W.dur | 0);
     return (f > 0.75 ? 'In good shape.' : f > 0.35 ? 'Worn.' : 'Close to breaking.') + ' ' + noiseWords(W.noise | 0);
   }
@@ -196,7 +201,14 @@ function itemInfo(it) {
     );
   if (it.k === 'mat') return it.n + ' carried. Used for making things. It weighs nothing.';
   if (it.k === 'book') return (A.g.s.know.read[it.b] ? 'Read. ' : 'Not read yet. ') + Gm.BOOK[it.b].txt;
-  if (it.k === 'trap') return it.n + ' carried. Set it from the MAKE screen. It takes ' + Gm.TRAP[it.t].secs + ' seconds.';
+  if (it.k === 'cbox')
+    return (
+      (it.eq ? 'Equipped. PUT IT ON puts it over you. ' : 'Not equipped. Equip it to wear it. ') +
+      Gm.boxLeftWords(it) +
+      ' It weighs nothing.'
+    );
+  if (it.k === 'trap')
+    return it.n + ' carried. Set it from the MAKE screen. It takes ' + Gm.TRAP[it.t].secs + ' seconds.';
   if (it.k === 'ammo') return it.n + ' rounds. They weigh nothing.';
   if (it.k === 'thr') return it.n + ' to throw. They weigh nothing.';
   return it.n + ' carried. Each one takes a pack slot.' + (it.k === 'med' ? ' Cures the infection from a bite.' : '');
@@ -217,7 +229,8 @@ function rookSide(g, sel) {
       it.k === 'thr' ||
       it.k === 'mat' ||
       it.k === 'book' ||
-      it.k === 'trap'
+      it.k === 'trap' ||
+      it.k === 'cbox'
     )
       belt.push([it, 'c' + i]);
     else for (let u = 0; u < it.n; u++) cells.push([Object.assign({}, it, { n: 1 }), 'c' + i]);
@@ -348,7 +361,12 @@ function invScreen(mode) {
           ? 'TAKE'
           : 'TAKE ONE',
       ]);
-    if (p.where === 'rook' && c)
+    if (p.where === 'rook' && p.it.k === 'cbox' && !s.hide && !A.replay) {
+      // (version 132) equip it or put it away; (version 132) the equipped one is put on from here, never from USE
+      if (p.it.eq && Gm.boxUse(g)) acts.push(['Z', 'PUT IT ON']);
+      acts.push(['Z', p.it.id, 1, p.it.eq ? 'UNEQUIP' : 'EQUIP']);
+    }
+    if (p.where === 'rook' && c && p.it.k !== 'cbox')
       acts.push([
         'P',
         p.i,
@@ -435,11 +453,13 @@ function invScreen(mode) {
       (b.onclick = () => {
         const a = acts[+b.dataset.a],
           cm = a.slice(0, a.length - 1);
-        const swap = a[0] === 'k';
+        const swap = a[0] === 'k' || (a[0] === 'Z' && a.length === 2); // (version 132) putting the box on closes the kit
         if (swap) hideModal();
         if (doCmd(cm)) {
           refreshHUD();
-          if (a[0] !== 'T' || !Gm.boxItems(c)[a[1]] || Gm.boxItems(c)[a[1]].k !== p.it.k) A.isel = null;
+          if (a[0] === 'Z') {
+            // (version 132) equipped or put away: the box stays picked
+          } else if (a[0] !== 'T' || !Gm.boxItems(c)[a[1]] || Gm.boxItems(c)[a[1]].k !== p.it.k) A.isel = null;
           if (a[0] === 'P') A.isel = Gm.carried(g)[a[1]] && Gm.carried(g)[a[1]].k === p.it.k ? A.isel : null;
         }
         if (!swap) again();

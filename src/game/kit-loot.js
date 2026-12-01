@@ -128,7 +128,9 @@ function itemName(it) {
               ? BOOKN[it.b]
               : it.k === 'trap'
                 ? TRAP[it.t].n
-                : LOOTN[it.k];
+                : it.k === 'cbox'
+                  ? 'Large carton, folded'
+                  : LOOTN[it.k];
 }
 // what Rook carries, as a list of the same things (the order is fixed, so a logged index means the same thing on replay)
 function carried(g) {
@@ -143,6 +145,7 @@ function carried(g) {
   for (const m of Object.keys(MATN)) if (k.mats && k.mats[m] > 0) L.push({ k: 'mat', m, n: k.mats[m] });
   for (const b of Object.keys(BOOKN)) if (k.books && k.books[b] > 0) L.push({ k: 'book', b, n: k.books[b] });
   for (const t of Object.keys(TRAP)) if (k.traps && k.traps[t] > 0) L.push({ k: 'trap', t, n: k.traps[t] });
+  for (const e of boxesCarried(g)) L.push({ k: 'cbox', id: e.id, eq: e.eq ? 1 : 0, wear: e.wear || 0, n: 1 }); // (version 132) the folded cartons he has packed
   return L;
 }
 function openBox(g) {
@@ -202,7 +205,7 @@ function applyPut(g, i) {
     c = openBox(g);
   if (!c) return false;
   const it = carried(g)[i];
-  if (!it) return false;
+  if (!it || it.k === 'cbox') return false; // (version 132) the folded box stays with him
   const k = s.kit,
     L = boxItems(c);
   const add = (x) => {
