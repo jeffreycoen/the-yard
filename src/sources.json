@@ -63,6 +63,7 @@
   "looks.js",
   "sculpt.js",
   "models.js",
+  "gait.js",
   "scene.js",
   {
     "name": "app.js",

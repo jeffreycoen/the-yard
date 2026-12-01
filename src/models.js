@@ -594,7 +594,8 @@
         });
         g.rbox([sd * 0.088, -0.2, 0.0], [0.018, 0.068, 0.058], (u, v, P) => C(wear(mul(SUIT2, 0.92), P), M.WCLOTH), 3.5);
         g.rbox([sd * 0.098, -0.142, 0.0], [0.012, 0.016, 0.06], (u, v, P) => C(wear(mul(SUIT2, 0.8), P), M.WCLOTH), 3.5);
-      } else if (part === 'shin') {
+      } else if (part === 'shin' || part === 'shinb' || part === 'boot') {
+        if (part !== 'boot') {
         // from the knee (y 0) to the ankle, with the boot: the trouser bunched into a laced leather boot, a thick rubber sole and a heel
         const pf = curve([
           [0, 0.044, 0.05, 0, -0.004],
@@ -625,6 +626,7 @@
             return lace ? C([0.2, 0.16, 0.1], M.WCLOTH) : C(mul(BOOT, 0.8 + 0.4 * fbm(P[0] * 40, P[1] * 40, P[2] * 40, 2)), M.LEATH);
           },
         });
+        }
         // foot of the boot, toe forward
         const ff = curve([
           [0, 0.044, 0.042, 0, 0.0],
@@ -632,8 +634,8 @@
           [0.75, 0.052, 0.04, 0, 0.0],
           [1, 0.034, 0.024, 0, -0.008],
         ]);
-        const m0 = g.mark();
-        g.loft({
+        const m0 = part === 'shinb' ? -1 : g.mark();
+        if (m0 >= 0) g.loft({
           y0: -0.07,
           y1: 0.17,
           nu: 20,
@@ -641,7 +643,8 @@
           prof: ff,
           col: (u, v, P) => (P[2] < -0.024 ? C([0.05, 0.05, 0.05], M.TYRE) : C(mul(BOOT, 0.85 + 0.3 * fbm(P[0] * 40, P[1] * 40, P[2] * 40, 2)), M.LEATH)),
         });
-        g.xform(m0, (P) => [P[0], -0.43 + P[2] + 0.012, P[1] + 0.01]);
+        // (gait) 'shinb' is the shin and boot shaft without the foot, and 'boot' the foot alone with the ankle at its origin, so the foot can tip heel to toe
+        if (m0 >= 0) g.xform(m0, (P) => [P[0], (part === 'boot' ? -0.086 : -0.43) + P[2] + 0.012, P[1] + 0.01]);
       } else if (part === 'upper') {
         // shoulder (y 0) to elbow (y -0.26): the jacket sleeve over the deltoid and arm, a seam down the outside
         const pf = curve([

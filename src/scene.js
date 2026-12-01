@@ -277,6 +277,7 @@
     );
   }
   const _q = [0, 0, 0, 0];
+  const mix2 = (a, b, k) => a + (b - a) * k;
   function quatMul(aw, ax, ay, az, cw, cx, cy, cz) {
     _q[0] = aw * cw - ax * cx - ay * cy - az * cz;
     _q[1] = aw * cx + ax * cw + ay * cz - az * cy;
@@ -489,6 +490,68 @@
       }
     }
   }
+  // (gait) HIS LEGS FROM FEET SET ON THE GROUND (gait.js): hips, knees and ankles come as points of the world and are drawn as limbs between them, the boot
+  // tipped heel to toe as the foot rolls. A world point is turned into the body's own frame (the body's turn undone) before it is drawn.
+  function toLoc(p) {
+    const dx = p[0] - bx,
+      dy = p[1] - by,
+      dz = p[2] - bz,
+      qx = -bqx,
+      qy = -bqy,
+      qz = -bqz,
+      cx = qy * dz - qz * dy + bqw * dx,
+      cy = qz * dx - qx * dz + bqw * dy,
+      cz = qx * dy - qy * dx + bqw * dz;
+    return [dx + 2 * (qy * cz - qz * cy), dy + 2 * (qz * cx - qx * cz), dz + 2 * (qx * cy - qy * cx)];
+  }
+  function dirLoc(d) {
+    const o = toLoc([bx + d[0], by + d[1], bz + d[2]]);
+    return o;
+  }
+  function legsGP(L, k, gp, st) {
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1,
+        H = toLoc(gp.hip[i]),
+        Kn = toLoc(gp.knee[i]),
+        A = toLoc(gp.ank[i]),
+        yw = gp.yaw[i],
+        pt = gp.pitch[i],
+        toe = dirLoc([Math.sin(yw) * Math.cos(pt), Math.sin(pt), Math.cos(yw) * Math.cos(pt)]),
+        up = dirLoc([-Math.sin(yw) * Math.sin(pt), Math.cos(pt), -Math.cos(yw) * Math.sin(pt)]),
+        kd = dirLoc([Math.sin(yw), 0, Math.cos(yw)]);
+      if (REAL() && st === 'rook') {
+        pmSeg(G.models.rook(RR, 'thigh', L, side), H, Kn, kd);
+        pmSeg(G.models.rook(RR, 'shinb', L, side), Kn, A, kd);
+        pmSeg(G.models.rook(RR, 'boot', L, side), A, [A[0] - up[0], A[1] - up[1], A[2] - up[2]], toe);
+      } else {
+        seg(H[0], H[1], H[2], Kn[0], Kn[1], Kn[2], 0.1 * k, L.suit2, L.m2, CYL + 0.24);
+        part(Kn[0], Kn[1], Kn[2], 0.08 * k, 0.08 * k, 0.085 * k, ELL, L.suit2, L.m2, 0);
+        seg(Kn[0], Kn[1], Kn[2], A[0], A[1], A[2], 0.084 * k, L.suit2, L.m2, CYL + 0.3);
+        const hx = A[0] - toe[0] * 0.07 - up[0] * 0.05,
+          hy = A[1] - toe[1] * 0.07 - up[1] * 0.05,
+          hz = A[2] - toe[2] * 0.07 - up[2] * 0.05;
+        seg(hx, hy, hz, hx + toe[0] * 0.25, hy + toe[1] * 0.25, hz + toe[2] * 0.25, 0.05, L.boots, MAT.GEAR, CYL + 0.3); // the boot, heel to toe
+      }
+    }
+  }
+  // his head turned by a (radians, about the body's up) for what draw() does, then the body's own turn put back
+  function withYaw(a, draw) {
+    if (!a) return draw();
+    const sw = bqw,
+      sx = bqx,
+      sy = bqy,
+      sz = bqz,
+      yq = quatMul(sw, sx, sy, sz, Math.cos(a / 2), 0, Math.sin(a / 2), 0);
+    bqw = yq[0];
+    bqx = yq[1];
+    bqy = yq[2];
+    bqz = yq[3];
+    draw();
+    bqw = sw;
+    bqx = sx;
+    bqy = sy;
+    bqz = sz;
+  }
   function rookAim(L, k, hipY, hipZ, lean, la, lb, st, pose) {
     const TH = 0.6,
       c = Math.cos(TH),
@@ -498,19 +561,21 @@
       sx = bqx,
       sy = bqy,
       sz = bqz;
+    if (pose.gp) legsGP(L, k, pose.gp, st); // (gait) his feet where they stand, drawn before the upper body turns side on
     const yq = quatMul(sw, sx, sy, sz, Math.cos(h), 0, Math.sin(h), 0);
     bqw = yq[0];
     bqx = yq[1];
     bqy = yq[2];
     bqz = yq[3]; // the bladed frame
-    if (pose.legs3) legs3(L, k, pose.H, hipY, hipZ, pose.ph, pose, st);
+    if (pose.gp);
+    else if (pose.legs3) legs3(L, k, pose.H, hipY, hipZ, pose.ph, pose, st);
     else
       for (let i = 0; i < 2; i++) {
         const side = i ? 1 : -1;
         fr(side * 0.095 * k, hipY, hipZ, 0);
         leg(L, k, 0.8, la[i], lb[i], side, st);
       }
-    fr(0, hipY, hipZ, lean);
+    fr(pose.gp ? pose.gp.sway0 : 0, hipY, hipZ, lean);
     torso(L, k, 1, st, pose);
     bqw = sw;
     bqx = sx;
@@ -988,6 +1053,7 @@
   }
   let SNIPER = false;
   const GAIT = new Map(); // each walking figure's place in its stride
+  const GSTATE = new Map(); // (gait) each figure whose feet gait.js places: where its feet stand
   // a whole figure drawn inside one body (the characters, Varga): pose and gait are worked out here
   function figure(style, H, amp, ph, pose) {
     const st = style === 'op' ? (SNIPER ? 'rook' : 'moth') : style,
@@ -1067,11 +1133,25 @@
       ab = [-0.4, -0.4];
       ht = -1.05;
     }
+    // (gait) feet set on the ground: the hips at the height the planted legs allow, the crouch and the change of stance eased by gait.js's crouch amount
+    if (pose.gp && st === 'rook') {
+      const gp = pose.gp,
+        c = gp.c;
+      hipY = gp.hipY - by;
+      hipZ = -0.12 * c;
+      // leaning forward with speed and into a start; crouched, well forward over the knees; standing up from a crouch the chest goes forward first
+      lean = (0.04 + 0.08 * Math.min(1, Math.max(0, gp.vf) / 1.5) + 0.14 * gp.run) * (1 - c) + 0.55 * c + 0.18 * gp.rise + (pose.leanA || 0);
+      if (c > 0.01) {
+        aa = [mix2(aa[0], -0.5, c), mix2(aa[1], -0.7, c)];
+        ab = [mix2(ab[0], -0.9, c), mix2(ab[1], -0.8, c)];
+        ht = -0.35 * c;
+      }
+    }
     // (version 119) going from one stance to another takes its time (game.js STN_T): the figure is eased from the stance it left into this one
     pose.legs3 = st === 'rook' && pose.vw && (pose.stance === 1 || pose.stance === 2) && !pose.trans && !pose.off;
     pose.H = H;
     pose.ph = ph;
-    if (pose.trans && st === 'rook') {
+    if (pose.trans && st === 'rook' && !pose.gp) {
       const f0 = pose.trans.from,
         B = [
           { y: 0.803, z: 0, le: 0.05, la: [0, 0], lb: [0, 0], aa: [0, 0], ab: [-0.2, -0.2], ht: 0 },
@@ -1118,7 +1198,10 @@
     const u = 1;
     if (pose.gun) pose.aim = pose.gun.up; // the yard: the pose follows the real rifle: shouldered once it is raised
     if (st === 'rook' && pose.aim && pose.stance !== 2 && !pose.off) {
-      if (pose.stance === 1) {
+      if (pose.gp) {
+        const c = pose.gp.c;
+        lean = 0.1 * (1 - c) + 0.3 * c + 0.06 * pose.gp.run + 0.18 * pose.gp.rise;
+      } else if (pose.stance === 1) {
         lean = 0.3;
       } else {
         if (amp < 0.15) {
@@ -1141,22 +1224,24 @@
       );
       return;
     }
-    if (pose.legs3) legs3(L, k, H, hipY, hipZ, ph, pose, st);
+    const hipX = pose.gp && st === 'rook' ? pose.gp.sway0 : 0;
+    if (pose.gp && st === 'rook') legsGP(L, k, pose.gp, st);
+    else if (pose.legs3) legs3(L, k, H, hipY, hipZ, ph, pose, st);
     else
       for (let i = 0; i < 2; i++) {
         const side = i ? 1 : -1;
         fr(side * 0.095 * k, hipY, hipZ, 0);
         leg(L, k, 0.8, la[i], lb[i], side, st);
       }
-    fr(0, hipY, hipZ, lean);
+    fr(hipX, hipY, hipZ, lean);
     torso(L, k, u, st, pose);
     if (pose.gun && !pose.off) {
-      const sh = (side) => [side * 0.275 * k, hipY + 0.455 * Math.cos(lean), hipZ + 0.455 * Math.sin(lean)];
+      const sh = (side) => [hipX + side * 0.275 * k, hipY + 0.455 * Math.cos(lean), hipZ + 0.455 * Math.sin(lean)];
       armsTo(L, k, sh(1), sh(-1), pose.gun.gR, pose.gun.gL, [1, -1, -0.4], [-0.6, -1, -0.2]);
     } /* both hands on the rifle where it really is */ else
       for (let i = 0; i < 2; i++) {
         const side = i ? 1 : -1;
-        fr(0, hipY, hipZ, lean);
+        fr(hipX, hipY, hipZ, lean);
         sub(side * 0.275 * k, 0.455 * u, 0, aa[i] - lean);
         arm(L, k, 0, ab[i], side, st);
         if (side > 0 && (st === 'guard' || st === 'heavy')) rifle();
@@ -1166,9 +1251,9 @@
           longRifle();
         }
       }
-    fr(0, hipY, hipZ, lean);
+    fr(hipX, hipY, hipZ, lean);
     sub(0, 0.69 * u, 0.012, ht - lean * 0.6);
-    head(L, st, pose);
+    withYaw(pose.gp && st === 'rook' ? pose.gp.head : 0, () => head(L, st, pose)); // (gait) in a turn his head goes round first
     if (st === 'rook' && !pose.off && !pose.gun) {
       // the long rifle: slung across the back, laid ahead when prone, shouldered when aiming
       if (pose.stance === 2) {
@@ -1623,6 +1708,41 @@
         pose.leanA = 0;
       }
       if (kind === K.OP && e && e.gun && Gm.gunOk(g, e)) pose.gun = gunPose(e);
+      if (kind === K.OP && e && e.cls === 'sniper' && !ghost && !seated && !(boardK > 0.01) && !pose.off && G.gait) {
+        // (gait) HIS FEET SET ON THE GROUND (gait.js): told each frame where his body is, which way it faces, how fast it goes and how low he is, in the
+        // game's own time (so a pause holds the legs still and slow time slows them). Lying flat keeps the old drawing.
+        const tr = pose.trans,
+          from = tr ? tr.from : pose.stance,
+          to = pose.stance;
+        if (from !== 2 && to !== 2) {
+          const kk = tr ? Math.max(0, Math.min(1, tr.k)) : 1,
+            ke = kk * kk * (3 - 2 * kk),
+            c = (from === 1 ? 1 : 0) + ((to === 1 ? 1 : 0) - (from === 1 ? 1 : 0)) * ke;
+          let S0 = GSTATE.get(b);
+          if (!S0) GSTATE.set(b, (S0 = G.gait.make()));
+          rot(0, 0, 1);
+          const yaw = Math.atan2(T[0], T[2]),
+            gy0 = by - hy,
+            h0 = Gm.hillY ? Gm.hillY(g, bx, bz) : 0,
+            gp = G.gait.update(S0, {
+              t: ((g.s.steps | 0) - 1 + (CA == null ? 1 : CA)) / 60,
+              x: bx,
+              z: bz,
+              y: gy0,
+              yaw,
+              vx: F[o + O.VX],
+              vz: F[o + O.VZ],
+              c,
+              aim: pose.gun ? (pose.gun.up ? 1 : 0) : pose.aim ? 1 : 0,
+              gy: (x, z) => gy0 + (Gm.hillY ? Gm.hillY(g, x, z) - h0 : 0),
+              hipZ: -0.12 * c,
+            });
+          gp.c = c;
+          gp.sway0 = gp.sway;
+          gp.rise = tr && from === 1 && to === 0 ? Math.sin(Math.PI * kk) : 0; // standing up, the chest goes forward over the feet first
+          pose.gp = gp;
+        }
+      }
       if (e && e.st === ST.DOWN) tint = 0.6;
       if (e && e.sick >= 0 && kind !== K.OP) {
         tr = 0.8;
@@ -1639,6 +1759,8 @@
         blob(bx, bz, pose.stance === 2 ? 0.9 : 0.55, pose.stance === 2 ? 0.55 : 0.36);
         if (pose.stance === 2) {
           if (sp > 0.15) track(b, bx, bz, 0.22, 0.3, 0.24);
+        } else if (pose.gp) {
+          for (const ev of pose.gp.ev) track(b * 4 + (ev.sd > 0 ? 1 : 0), ev.x, ev.z, 0.05, 0.14, 0.055); // (gait) a print where each boot came down
         } else {
           const n = Math.floor((P.ph - HPI) / Math.PI);
           if (P.n !== undefined && n !== P.n && sp > 0.3) {
