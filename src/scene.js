@@ -1138,9 +1138,9 @@
       const gp = pose.gp,
         c = gp.c;
       hipY = gp.hipY - by;
-      hipZ = -0.12 * c;
+      hipZ = -0.12 * gp.hb;
       // leaning forward with speed and into a start; crouched, well forward over the knees; standing up from a crouch the chest goes forward first
-      lean = (0.04 + 0.08 * Math.min(1, Math.max(0, gp.vf) / 1.5) + 0.14 * gp.run) * (1 - c) + 0.55 * c + 0.18 * gp.rise + (pose.leanA || 0);
+      lean = (0.04 + 0.08 * Math.min(1, Math.max(0, gp.vf) / 1.5) + 0.14 * gp.run) * (1 - c) + 0.55 * c + gp.rise + (pose.leanA || 0);
       if (c > 0.01) {
         aa = [mix2(aa[0], -0.5, c), mix2(aa[1], -0.7, c)];
         ab = [mix2(ab[0], -0.9, c), mix2(ab[1], -0.8, c)];
@@ -1200,7 +1200,7 @@
     if (st === 'rook' && pose.aim && pose.stance !== 2 && !pose.off) {
       if (pose.gp) {
         const c = pose.gp.c;
-        lean = 0.1 * (1 - c) + 0.3 * c + 0.06 * pose.gp.run + 0.18 * pose.gp.rise;
+        lean = 0.1 * (1 - c) + 0.3 * c + 0.06 * pose.gp.run + pose.gp.rise;
       } else if (pose.stance === 1) {
         lean = 0.3;
       } else {
@@ -1715,9 +1715,26 @@
           from = tr ? tr.from : pose.stance,
           to = pose.stance;
         if (from !== 2 && to !== 2) {
-          const kk = tr ? Math.max(0, Math.min(1, tr.k)) : 1,
-            ke = kk * kk * (3 - 2 * kk),
-            c = (from === 1 ? 1 : 0) + ((to === 1 ? 1 : 0) - (from === 1 ? 1 : 0)) * ke;
+          const kk = tr ? Math.max(0, Math.min(1, tr.k)) : 1;
+          // (version 150) GOING DOWN INTO A CROUCH AND UP AGAIN, as a person does it. Down: the hips go back first, then sink, the chest tipping forward over
+          // the knees to keep the weight over the feet. Up: the chest goes forward over the feet first, then the legs push, and the hips come forward last.
+          // Before, the whole figure was one even blend from one pose to the other. The time it takes is still the game's (0.3 s down, 0.4 s up).
+          const s5 = (q) => q * q * q * (q * (q * 6 - 15) + 10),
+            span = (a, z) => s5(Math.max(0, Math.min(1, (kk - a) / (z - a))));
+          let c = from === 1 && to === 1 ? 1 : to === 1 ? 1 : 0,
+            hb = c,
+            lx = 0;
+          if (tr && from !== to) {
+            if (to === 1) {
+              hb = span(0, 0.55);
+              c = span(0.1, 1);
+              lx = 0.2 * Math.sin(Math.PI * kk);
+            } else {
+              c = 1 - span(0.2, 1);
+              hb = 1 - span(0.45, 1);
+              lx = 0.3 * Math.sin(Math.PI * Math.min(1, kk / 0.75));
+            }
+          }
           let S0 = GSTATE.get(b);
           if (!S0) GSTATE.set(b, (S0 = G.gait.make()));
           rot(0, 0, 1);
@@ -1735,11 +1752,12 @@
               c,
               aim: pose.gun ? (pose.gun.up ? 1 : 0) : pose.aim ? 1 : 0,
               gy: (x, z) => gy0 + (Gm.hillY ? Gm.hillY(g, x, z) - h0 : 0),
-              hipZ: -0.12 * c,
+              hipZ: -0.12 * hb,
             });
           gp.c = c;
+          gp.hb = hb;
           gp.sway0 = gp.sway;
-          gp.rise = tr && from === 1 && to === 0 ? Math.sin(Math.PI * kk) : 0; // standing up, the chest goes forward over the feet first
+          gp.rise = lx; // the extra forward tip of the chest while going down or coming up
           pose.gp = gp;
         }
       }
@@ -1771,7 +1789,26 @@
           P.n = n;
         }
       }
-      figure(style, hy, amp, kind === K.OP ? P.ph : t * 0.013 + b * 1.7, pose);
+      const bank = pose.gp ? pose.gp.bank : 0;
+      if (bank) {
+        // (version 150) LEANING INTO A CURVE: the whole figure tipped toward the inside of the turn about the way he goes, as a person leans to make the
+        // ground push them round. His feet stay where they stand (they are drawn from the ground), and his hands go to the rifle where it really is
+        const sw = bqw,
+          sx = bqx,
+          sy = bqy,
+          sz = bqz,
+          q = quatMul(sw, sx, sy, sz, Math.cos(bank / 2), 0, 0, Math.sin(bank / 2));
+        bqw = q[0];
+        bqx = q[1];
+        bqy = q[2];
+        bqz = q[3];
+        if (pose.gun) pose.gun = gunPose(e);
+        figure(style, hy, amp, kind === K.OP ? P.ph : t * 0.013 + b * 1.7, pose);
+        bqw = sw;
+        bqx = sx;
+        bqy = sy;
+        bqz = sz;
+      } else figure(style, hy, amp, kind === K.OP ? P.ph : t * 0.013 + b * 1.7, pose);
       SNIPER = false;
       return;
     }

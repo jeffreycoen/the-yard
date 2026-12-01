@@ -309,6 +309,11 @@
     out.sp = sp;
     out.vf = vf;
     out.head = cl(S.yawR * 0.12, -0.45, 0.45); // in a turn the head goes round first
+    // (version 150) leaning into a curve: as far as the push the ground gives to turn him asks (the tip whose tangent is speed times turn rate over g),
+    // at most 8 degrees, eased in and out over about a tenth of a second; tipped toward the inside (negative is to his right)
+    const bankT = S.mv ? -cl(Math.atan((Math.max(0, vf) * S.yawR) / 9.81), -0.14, 0.14) * (1 - 0.5 * I.c) : 0;
+    S.bank = (S.bank || 0) + (bankT - (S.bank || 0)) * (1 - Math.exp(-dt / 0.12));
+    out.bank = Math.abs(S.bank) > 0.003 ? S.bank : 0;
     // the knees between hips and ankles, bent the way each foot points
     for (let i = 0; i < 2; i++) {
       const sd = S.f[i].sd,

@@ -95,6 +95,12 @@ const fs = require('fs');
     const A = G.app.A,
       g0 = G.game.cmd;
     G.game.cmd = function (g, c) {
+      if (G._gaitSpin && G._gaitMove && c && c[0] === 'w') {
+        // a curve: the stick's way turned steadily, spin rad/s of game time
+        const a = (G._gaitSpin * (c[1] || 2)) / 60,
+          m = G._gaitMove;
+        G._gaitMove = [m[0] * Math.cos(a) - m[1] * Math.sin(a), m[0] * Math.sin(a) + m[1] * Math.cos(a)];
+      }
       if (G._gaitMove !== undefined && c && c[0] === 'w') {
         c[2] = G._gaitMove ? Math.round(G._gaitMove[0]) : 0;
         c[3] = G._gaitMove ? Math.round(G._gaitMove[1]) : 0;
@@ -190,6 +196,14 @@ const fs = require('fs');
       await p.clock.runFor(1500);
       await stick(null);
       await strip('stop');
+      continue;
+    }
+    if (mv === 'curve') {
+      await p.evaluate(() => (G._gaitSpin = 1.0)); // walking round a circle about 1.3 m across... 1.25 m/s at 1 rad/s
+      await stick([1, 0, 0.5]);
+      await p.clock.runFor(1500);
+      await strip('curve');
+      await p.evaluate(() => (G._gaitSpin = 0));
       continue;
     }
     const [v, f] = M[mv];
