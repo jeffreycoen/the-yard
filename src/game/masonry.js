@@ -143,7 +143,7 @@ function shedBuild(g, ent, Sh, Ws, Wd) {
     rhx = Wd
       ? Math.abs(Sh.along[0]) * Wd.span[0] + Math.abs(Sh.along[1]) * Wd.span[1] /* (version 136) across coldsnap's stone ring (stonewall.js) */
       : Sh.rhx || R.hx; /* (version 104) a wider building has longer rafters */
-  for (const [x, z] of Sh.rafters) {
+  for (const [x, z] of Wd && Wd.roof != null ? [] : Sh.rafters) { // (version 144) a stone building has coldsnap's roof plate in their place (stonewall.js)
     const b = w.addBox(x, top + R.hy, z, rhx, R.hy, R.hz, 8 * rhx * R.hy * R.hz * R.kgm3, {
         kind: K.CRATE,
         friction: 0.5,

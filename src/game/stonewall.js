@@ -61,7 +61,7 @@ function stoneWallBuild(g, ent, x, z, ax, az, n, h) {
 // the brick walls' 1.8 m (version 136 laid 0.4 m cubes, 2.07 m high). Coldsnap's pitched roof of stone gables, ridge beam and roof plates is not laid: the yard is seen from above
 // and a roof would hide the room, so the bare rafters the brick shed had lie across the top. walls: the brick walls the layout set down (back, two sides, two
 // fronts beside the doorway), read for where the building and its doorway are. Sizes beyond coldsnap's are my choice.
-const SBLDG = { hcs: 0.18, pitch: 0.3735, mass: 9.1, breakF: 1.62e4, ny: 5 };
+const SBLDG = { hcs: 0.18, pitch: 0.3735, mass: 9.1, breakF: 1.62e4, ny: 5, roofKg: 800 / 38.4, roofHy: 0.09 }; // roofKg: coldsnap's hangar roof, 800 kg over (2 x 2.9 m) x (2 x 3.31 m)
 function stoneBldg(g, ent, walls) {
   const w = g.w,
     s = g.s,
@@ -129,6 +129,41 @@ function stoneBldg(g, ent, walls) {
       b = at[key];
     for (const nb of [at[i + 1 + ',' + iy + ',' + k], at[i + ',' + (iy + 1) + ',' + k], at[i + ',' + iy + ',' + (k + 1)]])
       if (nb != null) Wd.js.push([w.weld(b, nb, SBLDG.breakF), b, nb]);
+  }
+  // (version 144) THE ROOF, as coldsnap roofs a building (sim.js, T4 THE SLAB): one rigid plate sized inside the ring with a 2 cm joint, its top level with the
+  // ring's, welded to every stone of the top two courses. Coldsnap's is 800 kg over its hangar's 38 m2, 0.4 m thick for its 0.8 m stones: here the same weight a
+  // square metre (SBLDG.roofKg) and the thickness scaled with the stones. Each weld is made at the stone's inside face, where the plate bears on it. It counts
+  // as one of the building's stones, so its welds break, it falls and it strikes as they do.
+  {
+    const shx = ((nx - 1) / 2) * Px - hc - 0.02,
+      shz = ((nz - 1) / 2) * Pz - hc - 0.02,
+      rhy = SBLDG.roofHy,
+      ry = hc + 0.01 + (ny - 1) * Py + hc - rhy,
+      b = w.addBox(cx, ry, cz, shx, rhy, shz, SBLDG.roofKg * 4 * shx * shz, {
+        kind: K.CRATE,
+        friction: MASON.mu,
+        restitution: MASON.re,
+        shun: ZGRP,
+      }),
+      e = ent({ t: 'stone', b, st: ST.OK, sw: Wd.id, roof: 1 });
+    w.I[b * NI + IO.OW] = e.id;
+    w.I[b * NI + IO.FL] |= FL.F_SLEEP;
+    Wd.bs.push(b);
+    Wd.roof = b;
+    const F = w.F;
+    for (const key in at) {
+      const iy = +key.split(',')[1];
+      if (iy < ny - 2) continue;
+      const sb = at[key],
+        px = F[sb * S + O.PX],
+        pz = F[sb * S + O.PZ],
+        dx = cx - px,
+        dz = cz - pz,
+        ins = Math.abs(dx) / Math.max(1e-6, shx) > Math.abs(dz) / Math.max(1e-6, shz), // which inside face looks at the plate
+        fx = ins ? px + Math.sign(dx) * hc : px,
+        fz = ins ? pz : pz + Math.sign(dz) * hc;
+      Wd.js.push([w.joint(sb, b, fx, F[sb * S + O.PY], fz, SBLDG.breakF, undefined, true), sb, b]);
+    }
   }
   stoneCount(g, Wd);
   s.stones.push(Wd);

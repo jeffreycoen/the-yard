@@ -2115,6 +2115,12 @@
       }
       return;
     }
+    if (kind === K.CRATE && e && e.t === 'stone' && e.roof) {
+      // (version 144) a stone building's roof plate (stonewall.js): tarred boards, dark against the pale stone, a lighter lip round its edge
+      part(0, 0, 0, hx, hy, hz, SOFT, [0.24, 0.22, 0.21], MAT.GEAR);
+      part(0, 0, 0, hx + 0.01, hy * 0.6, hz + 0.01, BOXS, [0.36, 0.33, 0.3], MAT.GEAR, 0);
+      return;
+    }
     if (kind === K.CRATE && e && e.t === 'stone') {
       // (version 110) a block of the stone field wall: pale weathered limestone, each a little different, with the mortar that clings to it set back from its faces
       const v = ((b * 2654435761) >>> 0) / 4294967296;
