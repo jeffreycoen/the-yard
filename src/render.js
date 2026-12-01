@@ -56,7 +56,7 @@ precision highp float; precision highp sampler2DShadow;
 in vec3 vN; in vec3 vW; in vec4 vL; in vec4 vC; in float vF; in vec3 vLoc; in vec3 vLN; in vec3 vS;
 uniform sampler2DShadow uSh; uniform vec3 uLD; uniform float uFlat; uniform vec4 uFlatC;
 uniform vec4 uLP[${MAXL}]; uniform vec3 uLC[${MAXL}]; uniform vec2 uRes; uniform vec2 uMap;
-uniform int uNL; uniform sampler2D uNz; uniform vec3 uEye; uniform vec2 uCamT; uniform float uShTex;
+uniform int uNL; uniform sampler2D uNz; uniform vec3 uEye; uniform vec2 uCamT; uniform float uShTex; uniform int uLook;
 out vec4 o;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -69,7 +69,9 @@ void main(){
   vec3 lm = vLoc * vS;
   vec2 fc = abs(vLN.x) > 0.5 ? vLoc.zy : (abs(vLN.y) > 0.5 ? vLoc.xz : vLoc.xy);
   vec2 fm = abs(vLN.x) > 0.5 ? lm.zy : (abs(vLN.y) > 0.5 ? lm.xz : lm.xy);
-  vec3 SNOW = vec3(0.80, 0.86, 0.95);
+  vec3 SNOW = uLook == 1 ? vec3(0.80, 0.81, 0.82) : (uLook == 2 ? vec3(0.95, 0.93, 0.88) : (uLook == 4 ? vec3(0.96, 0.95, 0.93) : vec3(0.80, 0.86, 0.95)));
+  if (uLook == 1) base = mix(base, vec3(dot(base, vec3(0.3, 0.55, 0.15))), 0.3); // LOOK 1 grey day: colours drained a little
+  if (uLook == 4) base = clamp(mix(vec3(dot(base, vec3(0.3, 0.55, 0.15))), base, 1.45) * 1.08, 0.0, 1.0); // LOOK 4 toy: colours pushed
   float spec = 0.0; float edgeK = 0.0;
   if (m == 11) { o = vec4(base * 1.5, vC.a); return; }
   if (m == 13) { float rim = 1.0 - abs(n.y) * 0.6; o = vec4(base * (0.7 + 0.5 * rim), vC.a * (0.55 + 0.45 * rim)); return; }
@@ -81,11 +83,14 @@ void main(){
       vec2 sl = (dA.gb - 0.5) * 0.85 + (dB.bg - 0.5) * 0.75;
       n = normalize(vec3(-sl.x, 1.0, -sl.y));
       base = mix(vec3(0.60, 0.68, 0.83), vec3(0.90, 0.94, 0.99), smoothstep(0.2, 0.8, hh));
+      if (uLook == 1) { base = mix(vec3(0.58, 0.59, 0.60), vec3(0.86, 0.87, 0.88), smoothstep(0.2, 0.8, hh)); base = mix(base, vec3(0.36, 0.33, 0.29), smoothstep(0.58, 0.78, dB.r) * smoothstep(0.3, 0.7, dA.g) * 0.55); } // trodden slush and grit
+      else if (uLook == 2) { base = vec3(0.95, 0.94, 0.90); n = vec3(0.0, 1.0, 0.0); }
+      else if (uLook == 4) base = mix(vec3(0.86, 0.88, 0.93), vec3(0.98, 0.97, 0.95), smoothstep(0.3, 0.7, hh));
       vec2 g = abs(fract(vW.xz) - 0.5); float line = smoothstep(0.485, 0.5, max(g.x, g.y));
       base = mix(base, base * 0.86, line * 0.16);
       float ed = min(uMap.x - abs(vW.x), uMap.y - abs(vW.z));
       float glint = texture(uNz, vW.xz * 0.43).a * smoothstep(0.42, 0.62, texture(uNz, vW.zx * 0.13 + uCamT * 0.031).r);
-      spec = glint * 1.6;
+      spec = uLook == 2 ? 0.0 : glint * 1.6;
       if (ed < 5.5) {
         float n2 = dB.r;
         float ice = smoothstep(3.6, 0.4, ed + (n2 - 0.5) * 1.6);
@@ -171,6 +176,12 @@ void main(){
     base *= 0.86 + 0.2 * vnoise(vW.xz * 2.4); base = mix(base, base * 0.7, line);
     float ee = min(vS.x - abs(lm.x), vS.z - abs(lm.z));
     if (vC.a > 1.5) base = mix(base, mix(vec3(0.07), vec3(0.9, 0.7, 0.1), step(0.5, fract((vW.x + vW.z) * 1.1))), step(ee, 0.3));
+    if (uLook == 1 || uLook == 4) { // daylight looks: asphalt greys up, packed snow and grey slush lie in drifts across it, wheel ruts run along it
+      vec4 sA = texture(uNz, vW.xz * 0.13 + 0.21);
+      base = base * (uLook == 1 ? 1.7 : 1.9) + 0.05;
+      float lie = smoothstep(0.48, 0.66, sA.r + 0.25 * texture(uNz, vW.xz * 0.9).r - 0.1);
+      base = mix(base, uLook == 1 ? vec3(0.55, 0.55, 0.54) : SNOW * 0.92, lie * 0.8);
+    }
   } else if (m == 16) {
     float side = step(abs(vLN.y), 0.5);
     base *= 0.92 + 0.1 * vnoise(fc * vec2(46.0, 3.0));
@@ -209,6 +220,11 @@ void main(){
   float wrap = (m == 10 || m == 18 || m == 19) ? 0.35 : (m == 17 ? 0.15 : 0.0);
   float dif = clamp((nl + wrap) / (1.0 + wrap), 0.0, 1.0) * sh;
   vec3 lit = mix(vec3(0.115, 0.135, 0.20), vec3(0.24, 0.30, 0.44), n.y * 0.5 + 0.5) + vec3(0.60, 0.70, 0.95) * dif * 0.92;
+  float glowK = 1.0;
+  if (uLook == 1) { lit = mix(vec3(0.34, 0.36, 0.40), vec3(0.74, 0.76, 0.80), n.y * 0.5 + 0.5) * (0.78 + 0.22 * sh) + vec3(0.42, 0.40, 0.36) * dif; glowK = 0.15; spec *= 0.3; }
+  else if (uLook == 2) { float bnd = step(0.18, dif) * 0.55 + step(0.7, dif) * 0.18; lit = mix(vec3(0.46, 0.46, 0.62), vec3(1.02, 0.98, 0.90), bnd / 0.73); glowK = 0.3; spec = step(0.75, spec * dif) * 0.6; }
+  else if (uLook == 3) { lit = mix(vec3(0.16, 0.15, 0.30), vec3(0.32, 0.36, 0.55), n.y * 0.5 + 0.5) + vec3(0.80, 0.76, 0.95) * dif; glowK = 1.4; }
+  else if (uLook == 4) { lit = mix(vec3(0.30, 0.33, 0.46), vec3(0.48, 0.52, 0.64), n.y * 0.5 + 0.5) + vec3(1.30, 1.04, 0.74) * dif; glowK = 0.2; }
   vec3 glow = vec3(0.0);
   for (int i = 0; i < ${MAXL}; i++) {
     if (i >= uNL) break;
@@ -218,6 +234,7 @@ void main(){
     float l = max(dot(n, d / dist) * 0.7 + 0.3, 0.0);
     glow += uLC[i] * a * l;
   }
+  glow *= glowK;
   lit += glow;
   vec3 col = base * lit + spec * (dif * vec3(0.6, 0.7, 0.9) + glow * 0.5);
   if (m == 10 || m == 17 || m == 18 || m == 19) { // figures: a cool edge light from the sky, so a body reads round and stands off the snow
@@ -231,8 +248,8 @@ void main(){
   }
   col = mix(vec3(0.02, 0.04, 0.07), col, clamp((vW.y + 5.0) / 5.0, 0.0, 1.0));
   vec2 uv = gl_FragCoord.xy / uRes; float vg = smoothstep(0.95, 0.25, length(uv - 0.5));
-  col *= 0.70 + 0.30 * vg;
-  col = 1.0 - exp(-col * 1.55);
+  if (uLook == 0) col *= 0.70 + 0.30 * vg; else if (uLook == 1) col *= 0.86 + 0.14 * vg; else if (uLook == 4) col *= 0.9 + 0.1 * vg;
+  if (uLook == 2) col = min(col, vec3(1.0)); else col = 1.0 - exp(-col * (uLook == 1 ? 1.35 : (uLook == 4 ? 1.45 : 1.55)));
   col += (hash(gl_FragCoord.xy * 0.7137) - 0.5) / 255.0; // a grain finer than one colour step: no banding in the dark gradients
   o = vec4(col, 1.0);
 }`;
@@ -333,6 +350,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
       'uEye',
       'uCamT',
       'uShTex',
+      'uLook',
     ])
       this.U[n] = gl.getUniformLocation(this.prog, n);
     this.SU = {
@@ -602,9 +620,12 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     gl.drawElementsInstanced(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_SHORT, 0, nSolid);
     this.draws++;
     gl.colorMask(true, true, true, true);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // LOOKS (trial): with ?look=N the scene is drawn into a picture of its own and finished by looks.js; without it, straight to the screen as before
+    const tgt = this.look && this.lookTarget ? this.lookTarget(W, H) : null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, tgt ? tgt.fbo : null);
+    this.curH = tgt ? tgt.h : H;
     // main pass
-    gl.viewport(0, 0, W, H);
+    gl.viewport(0, 0, tgt ? tgt.w : W, tgt ? tgt.h : H);
     gl.clearColor(0.02, 0.04, 0.07, 1);
     gl.clearStencil(0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
@@ -616,7 +637,8 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     gl.uniform1f(U.uShadow, 0);
     gl.uniform4fv(U.uLP, this.lp);
     gl.uniform3fv(U.uLC, this.lc);
-    gl.uniform2f(U.uRes, W, H);
+    gl.uniform2f(U.uRes, tgt ? tgt.w : W, tgt ? tgt.h : H);
+    gl.uniform1i(U.uLook, this.look | 0);
     gl.uniform2f(U.uMap, this.map[0], this.map[1]);
     gl.uniform1i(U.uNL, this.nLights);
     gl.uniform3f(U.uEye, cam.back[0], cam.back[1], cam.back[2]);
@@ -680,6 +702,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     if (parts && parts.n > 0) this.drawParticles(parts, cam);
     if (ov && ov.top) this.drawOverlay(ov.top, true);
     gl.bindVertexArray(null);
+    if (tgt) this.lookPost(tgt, W, H);
   };
   Renderer.prototype.range = function (start, count) {
     const gl = this.gl;
@@ -698,7 +721,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
       this.PU ||
       (this.PU = { uVP: gl.getUniformLocation(this.pProg, 'uVP'), uPx: gl.getUniformLocation(this.pProg, 'uPx') });
     gl.uniformMatrix4fv(PU.uVP, false, this.vp);
-    gl.uniform1f(PU.uPx, this.canvas.height / (2 * cam.zoom));
+    gl.uniform1f(PU.uPx, (this.curH || this.canvas.height) / (2 * cam.zoom));
     gl.bindVertexArray(this.pvao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pbuf);
     gl.bufferData(gl.ARRAY_BUFFER, P.buf.subarray(0, P.n * 8), gl.STREAM_DRAW);
