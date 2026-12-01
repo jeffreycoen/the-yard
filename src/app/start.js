@@ -45,8 +45,13 @@ function boot1() {
     log = [];
   }
   if (!seed) seed = freshSeed();
-  startGame(seed, log, !log.length);
   requestAnimationFrame(frame);
+  if (!log.length) return startGame(seed, log, true);
+  loadCard('Restoring your game…', 0);
+  snapGet().then(
+    (rec) => startGame(seed, log, false, rec || { none: 1 }),
+    (e) => startGame(seed, log, false, { err: e }),
+  ); /* (version 124) the game as it stood is read first; without one that fits, the record is played again */
 }
 function freshSeed() {
   const a = new Uint32Array(1);
@@ -56,8 +61,40 @@ function freshSeed() {
 function defaultZoom() {
   return A.cam.h > A.cam.w ? 12.5 : 10.5;
 }
-function startGame(seed, log, brief) {
-  const g = Gm.newGame(seed, { yard: 1 });
+function startGame(seed, log, brief, rec) {
+  let g = null,
+    from = 0,
+    why = '';
+  if (log.length && rec) {
+    // (version 124) THE QUICK RESTORE: the game as it stood at the last save, read back in a moment. It is used only when the same build made it, for
+    // this game (same seed, and its inputs are the first ones of the record kept beside it); the inputs given after it are played on from there.
+    // Anything else, or any failure, plays the whole record again as before, and the card says why.
+    try {
+      if (rec.none) why = 'There is no quick save yet, so the game is played again from the start.';
+      else if (rec.err) throw rec.err;
+      else if (rec.build !== snapBuild())
+        why = 'The quick save was made by an older build, so the game is played again from the start.';
+      else if (rec.seed !== seed || !rec.sn || rec.sn.n > log.length)
+        why = 'The quick save is from another game, so this one is played again from the start.';
+      else {
+        const t0 = performance.now(),
+          g1 = Gm.snapRestore(rec.sn);
+        if (JSON.stringify(g1.s.log) !== JSON.stringify(log.slice(0, rec.sn.n)))
+          why = 'The quick save is from another game, so this one is played again from the start.';
+        else {
+          g = g1;
+          from = rec.sn.n;
+          A.snapMs = performance.now() - t0;
+          A.snapLeft = log.length - from; /* inputs given after the quick save, played on from it */
+        }
+      }
+    } catch (e) {
+      why = 'The quick save could not be read (' + (e && e.message) + '), so the game is played again from the start.';
+    }
+    if (why) console.warn('[restore] ' + why);
+  }
+  if (!g) g = Gm.newGame(seed, { yard: 1 });
+  A.snapOff = null;
   A.restore = null; /* a restore still under way is given up */
   A.g = null; /* nothing is drawn, stepped or saved until the game is ready */
   A.focus = null;
@@ -72,15 +109,19 @@ function startGame(seed, log, brief) {
   A.prev = null;
   A.run = null;
   A.replay = null;
-  if (!log.length) return startReady(g, brief);
+  if (from >= log.length) return startReady(g, brief);
   // RESTORING A SAVED GAME: the save is the seed and every input given, so the game is played again from the start, which takes as long as the
   // physics took the first time. It runs in short pieces so the page keeps drawing the loading card and its bar, and a failure is shown on it.
-  const R = (A.restore = { g, log, i: 0, brief });
-  loadCard('Restoring your game…', 0);
+  const R = (A.restore = { g, log, i: from, brief });
+  loadCard('Restoring your game…', from / log.length, why);
   const piece = () => {
     if (A.restore !== R) return;
     const end = performance.now() + 40;
     try {
+      if (R.i === from && from)
+        Gm.runToRest(
+          g,
+        ); /* the quick save may stand partway through an input: it is finished first, as the record's play does */
       while (R.i < log.length && performance.now() < end) {
         if (!Gm.cmd(g, log[R.i])) {
           R.i = log.length;
@@ -102,7 +143,7 @@ function startGame(seed, log, brief) {
       );
     }
     if (R.i < log.length) {
-      loadCard('Restoring your game…', R.i / log.length);
+      loadCard('Restoring your game…', R.i / log.length, why);
       setTimeout(piece, 0);
     } else {
       A.restore = null;
@@ -143,13 +184,14 @@ function startReady(g, brief) {
   if (brief) showBrief();
   else hideModal();
   refreshHUD();
-  save();
+  A.snapAt = -1e9;
+  save(true);
   loadCard(null);
 }
 // THE LOADING CARD (shell.html #load): covers the page until the game is ready. loadCard(text, share) shows the text and a bar filled to share
 // (0 to 1); loadCard(null) hides it. loadFail(text, saved) shows what went wrong, with a button to start a new game; with saved, the save that
 // failed is kept aside under silentthaw.save.failed, not lost, and Try again replays it once more. Giving up a restore keeps the save aside the same way.
-function loadCard(text, share) {
+function loadCard(text, share, why) {
   const el = $('load');
   if (!el) return;
   if (text === null) {
@@ -163,12 +205,13 @@ function loadCard(text, share) {
     /* built once, then only the bar moves, so a tap on the button is never lost to a rebuild */
     el.dataset.k = 'bar';
     el.querySelector('.card').innerHTML =
-      '<h1>THE YARD</h1><p id="loadmsg"></p><div class="bar"><i id="loadbar"></i></div><p id="loadpc"></p><button id="loadnew">Start a new game instead</button>';
+      '<h1>THE YARD</h1><p id="loadmsg"></p><div class="bar"><i id="loadbar"></i></div><p id="loadpc"></p><p id="loadwhy"></p><button id="loadnew">Start a new game instead</button>';
     $('loadnew').onclick = () => loadNew(true);
   }
   $('loadmsg').textContent = text;
   $('loadbar').style.width = pc;
   $('loadpc').textContent = pc;
+  $('loadwhy').textContent = why || '';
 }
 function loadFail(text, saved) {
   const el = $('load');
@@ -254,16 +297,91 @@ function fxDrain(g) {
   }
   g.fx.length = 0;
 }
-function save() {
+function save(force) {
   try {
     localStorage.setItem('silentthaw.save', JSON.stringify({ v: 2, seed: A.g.s.seed, log: A.g.s.log }));
   } catch (e) {
     /* ignore */
   }
+  snapSave(force);
+}
+// (version 124) THE QUICK SAVE: beside the record of inputs, the game as it stands (Gm.snapTake) goes into the browser's IndexedDB, which holds far
+// more than localStorage. One write at a time; a game the snapshot refuses is saved by its record only, and the console says why once.
+function snapBuild() {
+  const b = $('build');
+  return b ? b.textContent : '';
+}
+function snapDb() {
+  if (A.snapDbP) return A.snapDbP;
+  A.snapDbP = new Promise((ok, no) => {
+    if (typeof indexedDB === 'undefined') return no(new Error('no IndexedDB'));
+    const q = indexedDB.open('theyard', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('snap');
+    q.onsuccess = () => ok(q.result);
+    q.onerror = () => no(q.error || new Error('IndexedDB would not open'));
+    q.onblocked = () => no(new Error('IndexedDB blocked'));
+  });
+  A.snapDbP.catch(() => {});
+  return A.snapDbP;
+}
+function snapGet() {
+  return new Promise((ok, no) => {
+    const timer = setTimeout(() => no(new Error('IndexedDB took over 3 s')), 3000);
+    snapDb().then(
+      (db) => {
+        const q = db.transaction('snap', 'readonly').objectStore('snap').get('save');
+        q.onsuccess = () => {
+          clearTimeout(timer);
+          ok(q.result || null);
+        };
+        q.onerror = () => {
+          clearTimeout(timer);
+          no(q.error || new Error('IndexedDB read failed'));
+        };
+      },
+      (e) => {
+        clearTimeout(timer);
+        no(e);
+      },
+    );
+  });
+}
+function snapSave(force) {
+  const g = A.g;
+  if (!g || !g.s || !g.s.yard || A.snapBusy || A.snapOff) return;
+  if (!force && (g.s.steps | 0) - (A.snapAt | 0) < 900)
+    return; /* every 15 s of game time, and whenever the page is hidden or closed: taking it costs a phone a moment, so not at every 5 s save */
+  A.snapAt = g.s.steps | 0;
+  let rec;
+  try {
+    const t0 = performance.now();
+    rec = { build: snapBuild(), seed: g.s.seed, sn: Gm.snapTake(g) };
+    A.snapTakeMs = performance.now() - t0;
+  } catch (e) {
+    A.snapOff = e.message;
+    console.warn('[quick save] off for this game: ' + e.message);
+    return;
+  }
+  A.snapBusy = true;
+  snapDb().then(
+    (db) => {
+      try {
+        const t0 = performance.now(),
+          tx = db.transaction('snap', 'readwrite');
+        tx.objectStore('snap').put(rec, 'save'); /* the copy into storage is made here, before the game steps on */
+        A.snapPutMs = performance.now() - t0;
+        tx.oncomplete = tx.onabort = tx.onerror = () => (A.snapBusy = false);
+      } catch (e) {
+        A.snapBusy = false;
+        console.warn('[quick save] ' + e.message);
+      }
+    },
+    () => (A.snapBusy = false),
+  );
 }
 if (typeof document !== 'undefined')
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && A.g && A.g.s && A.g.s.yard) save();
+    if (document.hidden && A.g && A.g.s && A.g.s.yard) save(true);
   }); /* (version 83) the game is saved as the page is hidden or closed, so the longer gap between timed saves loses nothing */
 function resize() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);

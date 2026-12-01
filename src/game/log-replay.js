@@ -454,6 +454,8 @@ G.game = {
   tick,
   runToRest,
   hashGame,
+  snapTake,
+  snapRestore,
   replay,
   preview,
   availableVerbs,

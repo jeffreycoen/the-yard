@@ -53,6 +53,7 @@
       "enemy-turn.js",
       "live-time.js",
       "gun-handling.js",
+      "snapshot.js",
       "log-replay.js"
     ]
   },
