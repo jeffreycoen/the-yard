@@ -521,7 +521,7 @@ function popBox(g, e) {
   removeFromOrder(w, e.b);
   if (o.hidden === e.id) {
     w.I[o.b * NI + IO.FL] |= FL.F_ACTIVE;
-    w.setPos(o.b, x, STN_H[o.stance | 0][1] + 0.002, z);
+    w.setPos(o.b, x, hillY(g, x, z) + STN_H[o.stance | 0][1] + 0.002, z); // (version 149) on the hill, on its ground
     w.setVel(o.b, 0, 0, 0);
     o.hidden = -1;
     w.order[w.nOrder++] = o.b;

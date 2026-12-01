@@ -184,25 +184,29 @@
       A1 = S.f[1],
       reach = (F) => Math.hypot(F.x - I.x, F.z - I.z);
     if (S.mv) {
-      const rmax = Math.sqrt(Math.max(0.01, (P.T + P.Sh) ** 2 - (mix(P.hipStand - 0.03, P.hipCrouch, I.c) - P.ank) ** 2)) * 0.95;
+      const rmax = Math.sqrt(Math.max(0.01, (P.T + P.Sh) ** 2 - (mix(P.hipStand - 0.12, P.hipCrouch - 0.05, I.c) - P.ank) ** 2)) + P.ball * 0.8; // as far as a leg reaches with the knee bent a little and the heel up
       for (let i = 0; i < 2; i++) {
         const F = S.f[i],
           o = S.f[1 - i];
         if (F.sw) continue;
         let go = false;
         if (!o.sw) {
-          if (S.last === 1 - i || o.land > F.land) go = t - F.land >= Tm.stance - (S.last < 0 ? 9 : 0) || t - o.land >= Tm.Ts - Tm.swing;
+          if (S.last === 1 - i || o.land > F.land) go = t - F.land >= Tm.stance - (S.last < 0 ? 9 : 0) || (Tm.run < 0.5 && t - o.land >= Tm.Ts - Tm.swing); // running, a foot keeps its own time on the ground
           else if (S.last < 0 || t - Math.max(F.land, o.land) > Tm.stance + 0.05) {
             // setting off: the foot on the side he goes leads a sidestep; otherwise the foot further behind
             const lead = Math.abs(vl) > Math.abs(vf) ? (vl > 0 ? 1 : 0) : ((A0.x - A1.x) * vx + (A0.z - A1.z) * vz < 0 ? 0 : 1);
             go = i === lead;
           }
-          if (reach(F) > rmax && (S.last !== i || t - F.land > 0.1)) go = true; // stretched as far as it goes: it has to come up
-        } else if (reach(F) > rmax && (t - o.lift) / o.T > 0.5) {
+          if ((reach(F) > rmax || (S.out && S.out.pull[i] > 0.004) || Math.abs(wrap(F.yaw - I.yaw)) > 1.3) && (S.last !== i || t - F.land > 0.1)) go = true; // stretched as far as it goes, or twisted round past what a hip turns: it has to come up
+        } else if ((reach(F) > rmax + 0.15 * Tm.run || (S.out && S.out.pull[i] > 0.004)) && (t - o.lift) / o.T > 0.3) {
           o.T = t - o.lift; // stretched as far as it goes while the other foot is still in the air: that one comes down short, now, and this one comes up next
         } else go = Tm.run > 0.5 && S.last === i && t - F.land >= Tm.stance; // running: up before the other comes down (both feet off the ground a moment)
         if (go) {
-          lift(i, Tm.swing, mix(0.07, 0.06, I.c) + 0.14 * Tm.run);
+          // (version 149) it comes down one step's time after the other foot does, so the feet keep turns: left, right, left. Before, running let both feet fall
+          // into step together, a two-footed bound that looked like a skipping gallop
+          const oLand = o.sw ? o.lift + o.T : o.land,
+            T = cl(oLand + Tm.Ts - t, Tm.swing * 0.6, Tm.swing * 1.4);
+          lift(i, T, mix(0.07, 0.06, I.c) + 0.14 * Tm.run);
           break;
         }
       }

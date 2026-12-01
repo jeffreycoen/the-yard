@@ -15,11 +15,13 @@ function setStanceBody(g, o, n) {
   const w = g.w,
     b = o.b,
     k = b * S,
-    h = STN_H[n];
+    h = STN_H[n],
+    foot = w.F[k + O.PY] - w.F[k + O.HY]; // (version 149) where his feet are now: on the hill too. Before, he was put back to the flat ground's height, which on the hill was inside it, and the hill threw him out
   w.F[k + O.HX] = h[0];
   w.F[k + O.HY] = h[1];
   w.F[k + O.HZ] = h[2];
-  w.setPos(b, w.F[k + O.PX], h[1] + 0.002, w.F[k + O.PZ]);
+  const hy = hillY(g, w.F[k + O.PX], w.F[k + O.PZ]);
+  w.setPos(b, w.F[k + O.PX], (hy > 0 ? Math.max(foot, hy) : 0) + h[1] + 0.002, w.F[k + O.PZ]); // on flat ground exactly as before
   o.stance = n;
   w.wake(b);
   gunStance(g, o);

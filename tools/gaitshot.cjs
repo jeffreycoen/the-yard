@@ -18,6 +18,7 @@ const fs = require('fs');
   const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: nm === 'phone' });
   const errs = [];
   p.on('pageerror', (e) => errs.push(String(e)));
+  p.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 400)));
   await p.clock.install({ time: 1e6 });
   await p.goto('file://' + path.join(__dirname, '../src', 'index.html') + '?seed=' + seed);
   await p.clock.runFor(500);
@@ -143,14 +144,17 @@ const fs = require('fs');
     await p.clock.runFor(1200);
     const crouch = mv[0] === 'c' && mv !== 'crouch';
     await stance(crouch ? 1 : 0);
-    await p.evaluate(() => {
+    await p.evaluate((at) => {
       const g = G.app.A.g,
         o = G.game.op(g),
-        S = G.core.S;
-      g.w.setPos(o.b, -1.5, g.w.F[o.b * S + 1], -8);
+        S = G.core.S,
+        x = at ? at[0] : -1.5,
+        z = at ? at[1] : -8,
+        y = g.w.F[o.b * S + 1] + (at ? G.game.hillY(g, x, z) - G.game.hillY(g, g.w.F[o.b * S], g.w.F[o.b * S + 2]) + 0.05 : 0);
+      g.w.setPos(o.b, x, y, z);
       g.w.setVel(o.b, 0, 0, 0);
       G._gaitCam = 1;
-    }); // each move from the same open spot
+    }, process.env.AT ? process.env.AT.split(',').map(Number) : null); // each move from the same open spot (AT=x,z: somewhere else, such as on the hill)
     await p.clock.runFor(800);
     await cam(+(process.env.CAMYAW || 0), 1.5);
     if (mv === 'crouch') {
@@ -186,6 +190,6 @@ const fs = require('fs');
     console.log(mv, JSON.stringify(await rookAt()), JSON.stringify(await p.evaluate(() => [G._gaitMove, G.app.A.g.s.stick, G.game.op(G.app.A.g).stance, G.app.A.cam.yaw, G.app.A.pend.length])));
     await strip(mv);
   }
-  console.log('errors', JSON.stringify(errs));
+  console.log('errors', JSON.stringify(errs), 'game error', await p.evaluate(() => (document.getElementById('gameErr') || {}).textContent || G.app.A.gameErr || ''));
   await b.close();
 })();
