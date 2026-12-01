@@ -382,7 +382,7 @@ function hidePlace(g, ent, seed) {
     const k = Bo.k,
       turn = (x, z) => (k === 0 ? [x, z] : k === 1 ? [-z, x] : k === 2 ? [-x, -z] : [z, -x]), // as the building was turned (yard-layout.js)
       T = HIDEK.cupboard,
-      l = turn(B.W - 0.1 - T.W / 2 - 0.12, B.back - T.D / 2 - 0.03),
+      l = turn(B.W - 0.1 - T.W / 2 - 0.12 - ringIn(), B.back - T.D / 2 - 0.03 - ringIn()), // (version 136) inside the stone ring
       c = [Bo.x + l[0], Bo.z + l[1]],
       [fx, fz] = turn(0, -1),
       hx = (Math.abs(fz) * T.W + Math.abs(fx) * T.D) / 2,

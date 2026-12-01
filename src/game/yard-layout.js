@@ -38,9 +38,9 @@ const SHED = {
   ],
   rafters: [-1, -0.5, 0, 0.5, 1],
   dead: [
-    [-0.75, 0],
-    [0.75, 0],
-  ],
+    [-0.55, 0],
+    [0.55, 0],
+  ], // (version 136) 0.2 m nearer the middle than before: the stone ring's inner face stands 0.3 m further in than the brick walls' did
 };
 // THE GAS STATION (version 104): mission one's map. ROAD: half its width, how far its middle may lie off the map's middle, how far west of it he starts, where the jeep
 // stands (east of the middle, back from the south wall). STA: the forecourt and its canopy, measured out from the road's edge (u) and along the road (z) from the
@@ -94,10 +94,14 @@ function bldgSpec(nB, nS, nF, courses) {
     rhx: r5(W + 0.07),
   };
 }
+// (version 136) how much further in the room's walls stand now the buildings are rings of stone (stonewall.js) and not single bricks thick
+function ringIn() {
+  return 2 * SBLDG.hcs - 2 * BRICK.hz;
+}
 let BLDG = null; // made the first time a map is laid out (the brick's size is set further on in the joined code)
 function bldgSpecs() {
   return (BLDG = BLDG || {
-    store: Object.assign(bldgSpec(19, 13, 3, 24), { nm: 'Kiosk', dead: [[-1.1, -0.2], [1.1, -0.2]] }), // 4.3 x 3.0 m, its shopfront open 2.7 m wide (the glass gone)
+    store: Object.assign(bldgSpec(19, 13, 3, 24), { nm: 'Kiosk', dead: [[-0.9, -0.2], [0.9, -0.2]] }), // (version 136) the dead 0.2 m nearer the middle, clear of the stone ring. 4.3 x 3.0 m, its shopfront open 2.7 m wide (the glass gone)
     garage: Object.assign(bldgSpec(19, 19, 2, 24), { nm: 'Garage', dead: [[0.9, 0.3]] }), // 4.3 x 4.4 m, a 3.2 m opening
   });
 }
@@ -243,7 +247,7 @@ function yardLayout(M, rng, R) {
       store = bldg(B, px, pz, sd > 0 ? 3 : 1, 'store');
       L.bldgs.push(store);
       L.res.push([px - B.half, pz - B.half, px + B.half, pz + B.half]);
-      L.petrol.push(store.at(0, B.back - 0.35));
+      L.petrol.push(store.at(0, B.back - 0.35 - ringIn())); /* (version 136) clear of the stone ring's inner face (stonewall.js) */
     }
   }
   /* (version 104) the hill is found now, before the rest of the map, so it still has room (its own stream, as before); the dead go to its foot once all are placed */
@@ -308,7 +312,7 @@ function yardLayout(M, rng, R) {
       occ.pop();
       const g0 = bldg(B, p[0], p[1], p[0] > RD.x ? 3 : 1, 'garage');
       L.bldgs.push(g0);
-      L.petrol.push(g0.at(-1.4, B.back - 0.5));
+      L.petrol.push(g0.at(-1.4, B.back - 0.5 - ringIn()));
       L.petrol.push(g0.at(-(B.W + 0.6), 0.6));
     }
   }

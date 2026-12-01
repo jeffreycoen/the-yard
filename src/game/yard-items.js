@@ -92,9 +92,16 @@ function yardItems(g, ent) {
   }
   // THE BRICK WALL (masonry.js): mortared, head high, asleep until something disturbs it. Two of the dead stand behind it (yard-layout.js).
   {
-    const Ws = (L.walls || []).map((q) => wallBuild(g, ent, q.x, q.z, q)); // the long wall, then the shed's five
-    if (L.shed) shedBuild(g, ent, L.shed, Ws);
-    for (const Bo of L.bldgs || []) shedBuild(g, ent, Bo, Ws); /* (version 104) the kiosk and the garage, of the same make */
+    // (version 136) all of it laid as coldsnap lays its masonry (stonewall.js): the free wall as a field wall of its stones, the shed, the kiosk and the
+    // garage as rings of its stones resized to fit them. The layout's brick walls are read for where each goes; no brick is laid.
+    const Ws = L.walls || [],
+      Bs = [L.shed].concat(L.bldgs || []).filter(Boolean),
+      own = new Set();
+    for (const Bo of Bs) for (let i = 0; i < 5; i++) own.add(Bo.w0 + i);
+    Ws.forEach((q, i) => {
+      if (!own.has(i)) stoneFree(g, ent, q);
+    });
+    for (const Bo of Bs) shedBuild(g, ent, Bo, Ws, stoneBldg(g, ent, Ws.slice(Bo.w0, Bo.w0 + 5)));
   }
   stationPlace(g, ent); /* (version 104) the pumps and the canopy (station.js) */
   // CONTAINERS AND VEHICLES (version 65): solid bodies with real mass that stop sight, rounds and bodies, so some of the dead start out of his view.

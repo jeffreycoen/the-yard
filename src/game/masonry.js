@@ -121,9 +121,9 @@ function wallBuild(g, ent, cx, cz, o) {
 // walls: the sheeting has gone, so what stands inside can be seen. A wall that breaks up loses its corners with it.
 const ZGRP = 851; // the group the dead's parts carry in the yard's world (zombie-setup.js). Masonry leaves meeting them to the zombies' own world, where each pushes the other with its real weight: in the yard's world their parts are fixed things, and a wall leaning on one would be held up, or shoved aside, by a thing nothing can move
 const SHEDM = { locks: 6, raft: { hx: 1.75, hy: 0.025, hz: 0.05, kgm3: 500 } };
-function shedBuild(g, ent, Sh, Ws) {
+function shedBuild(g, ent, Sh, Ws, Wd) {
   const w = g.w;
-  for (const [ia, ib, x, z] of Sh.ties) {
+  for (const [ia, ib, x, z] of Wd ? [] : Sh.ties) {
     const A = Ws[Sh.w0 + ia],
       B = Ws[Sh.w0 + ib],
       hold = MORTAR.bond * 2 * BRICK.hz * (A.h / SHEDM.locks);
@@ -139,8 +139,10 @@ function shedBuild(g, ent, Sh, Ws) {
   }
   const R = SHEDM.raft,
     q = yawQ(-Sh.along[1], Sh.along[0]),
-    top = Ws[Sh.w0 + 1].h,
-    rhx = Sh.rhx || R.hx; /* (version 104) a wider building has longer rafters */
+    top = Wd ? Wd.top : Ws[Sh.w0 + 1].h,
+    rhx = Wd
+      ? Math.abs(Sh.along[0]) * Wd.span[0] + Math.abs(Sh.along[1]) * Wd.span[1] /* (version 136) across coldsnap's stone ring (stonewall.js) */
+      : Sh.rhx || R.hx; /* (version 104) a wider building has longer rafters */
   for (const [x, z] of Sh.rafters) {
     const b = w.addBox(x, top + R.hy, z, rhx, R.hy, R.hz, 8 * rhx * R.hy * R.hz * R.kgm3, {
         kind: K.CRATE,

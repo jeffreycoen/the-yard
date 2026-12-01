@@ -49,8 +49,113 @@ function stoneWallBuild(g, ent, x, z, ax, az, n, h) {
       const b = at[i + ',' + iy];
       for (const nb of [at[i + 1 + ',' + iy], at[i + ',' + (iy + 1)]]) if (nb != null) Wd.js.push([w.weld(b, nb, MASON.breakF), b, nb]);
     }
+  stoneCount(g, Wd);
   s.stones.push(Wd);
   return Wd;
+}
+// (version 136) COLDSNAP'S BUILDINGS: the shed, the kiosk and the garage are laid as coldsnap lays a building (coldsnap src/depot/sim.js buildTown, its standing
+// form): a ring of stones round the room, every stone welded to its neighbour along x, y and z, the doorway left open the whole height (coldsnap leaves the
+// door's stones out for its three lowest courses). The stones are coldsnap's resized to fit the buildings where they stand: 0.4 m cubes in place of 0.8 m, on
+// a 0.415 m pitch (coldsnap's joint halved with them; each building's joints opened to 0 to 6 cm so its outside is exactly the brick walls'), the same stone, so an eighth of the weight (12.5 kg) and a weld a quarter as strong (20,000 N: what a
+// joint holds goes with the face it joins). The ring stands where the brick walls stood, its outside on their outside; five courses (2.07 m) for the brick
+// walls' 1.8 m, the nearest that clears his head. Coldsnap's pitched roof of stone gables, ridge beam and roof plates is not laid: the yard is seen from above
+// and a roof would hide the room, so the bare rafters the brick shed had lie across the top. walls: the brick walls the layout set down (back, two sides, two
+// fronts beside the doorway), read for where the building and its doorway are. Sizes beyond coldsnap's are my choice.
+const SBLDG = { hcs: 0.2, pitch: 0.415, mass: 12.5, breakF: 2.0e4, ny: 5 };
+function stoneBldg(g, ent, walls) {
+  const w = g.w,
+    s = g.s,
+    P = SBLDG.pitch,
+    hc = SBLDG.hcs,
+    ux = 2 * BRICK.hx + MORTAR.joint,
+    t = BRICK.hz;
+  // the brick walls' outer box
+  let x0 = 1e9,
+    z0 = 1e9,
+    x1 = -1e9,
+    z1 = -1e9;
+  const ends = walls.map((q) => {
+    const hl = (q.n * ux - MORTAR.joint) / 2;
+    const ex = Math.abs(q.ax) * hl + Math.abs(q.az) * t,
+      ez = Math.abs(q.az) * hl + Math.abs(q.ax) * t;
+    x0 = Math.min(x0, q.x - ex);
+    x1 = Math.max(x1, q.x + ex);
+    z0 = Math.min(z0, q.z - ez);
+    z1 = Math.max(z1, q.z + ez);
+    return [q.x - ex, q.z - ez, q.x + ex, q.z + ez];
+  });
+  const cx = (x0 + x1) / 2,
+    cz = (z0 + z1) / 2,
+    nx = Math.max(3, Math.floor((x1 - x0 - 2 * hc) / (2 * hc)) + 1),
+    nz = Math.max(3, Math.floor((z1 - z0 - 2 * hc) / (2 * hc)) + 1),
+    Px = (x1 - x0 - 2 * hc) / (nx - 1), // the pitch each way, so the ring's outside is the brick walls' outside exactly: the joints open a little (0 to 6 cm) to fit
+    Pz = (z1 - z0 - 2 * hc) / (nz - 1),
+    ny = SBLDG.ny;
+  // the doorway: the gap between the two front walls (walls 3 and 4), on the face they stand on
+  const fa = walls[3],
+    alongX = Math.abs(fa.ax) > 0.5,
+    fz = alongX ? fa.z : fa.x,
+    lo = alongX ? Math.min(ends[3][2], ends[4][2]) : Math.min(ends[3][3], ends[4][3]),
+    hi = alongX ? Math.max(ends[3][0], ends[4][0]) : Math.max(ends[3][1], ends[4][1]),
+    side = fz < (alongX ? cz : cx) ? 0 : 1; // the low face or the high one
+  const Wd = { id: (s.stones || (s.stones = [])).length, x: cx, z: cz, ax: 1, az: 0, n: nx, h: ny, bs: [], js: [], bldg: 1, nx, nz },
+    at = {},
+    sx = (i) => cx + (i - (nx - 1) / 2) * Px,
+    sz = (k) => cz + (k - (nz - 1) / 2) * Pz;
+  for (let i = 0; i < nx; i++)
+    for (let k = 0; k < nz; k++) {
+      const perim = i === 0 || i === nx - 1 || k === 0 || k === nz - 1;
+      if (!perim) continue;
+      const onDoor = alongX ? k === (side ? nz - 1 : 0) && i > 0 && i < nx - 1 : i === (side ? nx - 1 : 0) && k > 0 && k < nz - 1,
+        u = alongX ? sx(i) : sz(k);
+      if (onDoor && u > lo - hc && u < hi + hc) continue; // the doorway, open the whole height
+      for (let iy = 0; iy < ny; iy++) {
+        const b = w.addBox(sx(i), hc + 0.01 + iy * P, sz(k), hc, hc, hc, SBLDG.mass, {
+            kind: K.CRATE,
+            friction: MASON.mu,
+            restitution: MASON.re,
+            shun: ZGRP,
+          }),
+          e = ent({ t: 'stone', b, st: ST.OK, sw: Wd.id });
+        w.I[b * NI + IO.OW] = e.id;
+        w.I[b * NI + IO.FL] |= FL.F_SLEEP;
+        at[i + ',' + iy + ',' + k] = b;
+        Wd.bs.push(b);
+      }
+    }
+  for (const key in at) {
+    const [i, iy, k] = key.split(',').map(Number),
+      b = at[key];
+    for (const nb of [at[i + 1 + ',' + iy + ',' + k], at[i + ',' + (iy + 1) + ',' + k], at[i + ',' + iy + ',' + (k + 1)]])
+      if (nb != null) Wd.js.push([w.weld(b, nb, SBLDG.breakF), b, nb]);
+  }
+  stoneCount(g, Wd);
+  s.stones.push(Wd);
+  // for the rafters: the top of the ring, and half the building across less a few centimetres, so each rafter's ends rest on the stones
+  Wd.top = hc + 0.01 + (ny - 1) * P + hc;
+  Wd.span = [(x1 - x0) / 2 - 0.05, (z1 - z0) / 2 - 0.05];
+  return Wd;
+}
+// (version 136) how many welds each stone has: while it has any, the dead's world holds it fixed and hands their push to it (zombie-body.js mechAfter)
+function stoneCount(g, Wd) {
+  const s = g.s,
+    I = g.w.I;
+  for (const q of Wd.js) g.w.jx.push(q[0]); // and each weld gets coldsnap's passes (core.js)
+  for (const q of Wd.js)
+    for (const b of [q[1], q[2]]) {
+      const e = s.ents[I[b * NI + IO.OW]];
+      if (e) e.nw = (e.nw | 0) + 1;
+    }
+}
+// (version 136) the free-standing brick wall, laid as a coldsnap field wall in its place: as many stones long as the brick wall was long, as many courses as
+// its height holds, its far face where the brick wall's far face was, so the two of the dead behind it stand where they stood.
+function stoneFree(g, ent, q) {
+  const ux = 2 * BRICK.hx + MORTAR.joint,
+    len = q.n * ux - MORTAR.joint,
+    n = Math.max(1, Math.round(len / MASON.pitch)),
+    h = Math.max(1, Math.round((q.courses * (2 * BRICK.hy + MORTAR.joint)) / MASON.pitch)),
+    back = BRICK.hz - MASON.hcs; // its middle this far toward -z, so its +z face is the brick wall's
+  return stoneWallBuild(g, ent, q.x, q.z + back, q.ax, q.az, n, h); // the free wall runs east to west (yard-layout.js) and the dead stand on its +z side
 }
 // where they stand: coldsnap's count of walls, each on open, level ground the layout has not kept for the road, the forecourt or the station, clear of everything
 // already set down and of the dead, and not between him and his jeep. From their own seeded stream, so nothing else on the map moves.
@@ -109,7 +214,10 @@ function stoneStep(g) {
       q[3] = 1;
       for (const b of [q[1], q[2]]) {
         const e = s.ents[w.I[b * NI + IO.OW]];
-        if (e) e.fallAt = s.steps | 0;
+        if (e) {
+          e.fallAt = s.steps | 0;
+          e.nw = Math.max(0, (e.nw | 0) - 1);
+        }
       }
     }
   const o = op(g);

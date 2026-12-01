@@ -10,7 +10,13 @@ const seed = +process.argv[2] || 7,
   secs = +process.argv[5] || 10,
   behind = +(process.env.BEHIND || 1.2);
 let g = Gm.newGame(seed, { yard: 1 });
-const W0 = g.s.stones && g.s.stones[k];
+// BLDG=1: the jeep drives into the stone shed's back wall instead, with the two of the dead who stand inside it
+const BL = !!process.env.BLDG,
+  fw = (G2) =>
+    BL
+      ? (G2.s.stones || []).filter((q) => q.bldg && G2.M.lay.shed && Math.hypot(q.x - G2.M.lay.shed.x, q.z - G2.M.lay.shed.z) < 1)
+      : (G2.s.stones || []).filter((q) => !q.bldg), // the field walls, not the buildings
+  W0 = fw(g)[BL ? 0 : k];
 if (!W0) {
   console.log('seed', seed, 'no field wall', k);
   process.exit(0);
@@ -18,8 +24,22 @@ if (!W0) {
 // out of one face; the jeep comes from the other, from whichever side leaves it inside the yard
 let nx = -W0.az,
   nz = W0.ax;
-if (Math.max(Math.abs(W0.x - nx * 5.5), Math.abs(W0.z - nz * 5.5)) > Math.max(Math.abs(W0.x + nx * 5.5), Math.abs(W0.z + nz * 5.5))) (nx = -nx), (nz = -nz);
-G._jeepAt = [W0.x - nx * 5.5, W0.z - nz * 5.5, Math.atan2(nx, nz)];
+let off = 5.5;
+if (BL) {
+  const Sh = g.M.lay.shed;
+  // into the shed through its back wall (its back is +z before it was turned), else a side wall, whichever leaves the jeep's start inside the yard
+  for (const d of [[Sh.along[1], -Sh.along[0]], [Sh.along[0], Sh.along[1]], [-Sh.along[0], -Sh.along[1]]]) {
+    const o2 = 5.1 + Math.abs(d[0]) * W0.span[0] + Math.abs(d[1]) * W0.span[1];
+    if (Math.max(Math.abs(W0.x - d[0] * o2), Math.abs(W0.z - d[1] * o2)) < 17) {
+      nx = d[0];
+      nz = d[1];
+      off = o2;
+      break;
+    }
+  }
+}
+if (!BL && Math.max(Math.abs(W0.x - nx * 5.5), Math.abs(W0.z - nz * 5.5)) > Math.max(Math.abs(W0.x + nx * 5.5), Math.abs(W0.z + nz * 5.5))) (nx = -nx), (nz = -nz);
+G._jeepAt = [W0.x - nx * off, W0.z - nz * off, Math.atan2(nx, nz)];
 g = Gm.newGame(seed, { yard: 1 });
 const s = g.s,
   w = g.w,
@@ -27,14 +47,15 @@ const s = g.s,
   e = Gm.jeepOf(g),
   o = Gm.op(g),
   hb = e.b * S,
-  W = s.stones[k];
+  W = fw(g)[BL ? 0 : k];
 e.fuel = 5;
 Gm.cmd(g, ['l', 2]);
 Gm.runToRest(g);
-for (const z of Gm.zEnts(g)) z.st = 5;
+const inside = BL ? Gm.zEnts(g).filter((z) => Math.hypot(F[z.b * S] - W.x, F[z.b * S + 2] - W.z) < 2.6) : [];
+for (const z of Gm.zEnts(g)) if (inside.indexOf(z) < 0) z.st = 5;
 const L = W.n * 0.83,
-  zs = [];
-for (const f of [-0.3, 0, 0.3]) {
+  zs = inside.slice();
+for (const f of BL ? [] : [-0.3, 0, 0.3]) {
   const x = W.x + W.ax * f * L + nx * (0.4 + behind),
     z = W.z + W.az * f * L + nz * (0.4 + behind);
   zs.push(Gm.spawnZ(g, x, z, Math.atan2(-nx, -nz)));

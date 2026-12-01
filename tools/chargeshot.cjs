@@ -21,6 +21,9 @@ const path = require('path');
   await p.waitForTimeout(300);
   await p.keyboard.press('Escape');
   await p.waitForTimeout(1500);
+  // (version 136) he arrives belted into the jeep: out of it first, or moving him drags him against the belt
+  await p.evaluate(() => G.app.A.g.s.drive && G.game.cmd(G.app.A.g, ['J']));
+  await p.waitForTimeout(4000);
   const place = (d) =>
     p.evaluate(
       ([wl, d]) => {
@@ -31,7 +34,7 @@ const path = require('path');
           o = Gm.op(g),
           Sh = g.M.lay.shed;
         if (!Sh) return null;
-        const Wl = g.s.walls[Sh.w0 + wl],
+        const Wl = g.M.lay.walls[Sh.w0 + wl], // (version 136) where the layout put the wall: the shed is a ring of stones now
           out = Gm.wallOf(Wl, Sh.x, Sh.z)[1] > 0 ? 1 : -1;
         for (const z of Gm.zEnts(g)) if (Math.hypot(w.F[z.b * S] - Sh.x, w.F[z.b * S + 2] - Sh.z) > 2.6) z.st = 5; // the others are out of play for the picture
         let c = Gm.wallAt(Wl, 0, -d * out);
@@ -73,7 +76,7 @@ const path = require('path');
         const g = G.app.A.g,
           Sh = g.M.lay.shed;
         return {
-          walls: g.s.walls.slice(Sh.w0).map((X) => (X.slab < 0 ? X.bs.length : 'whole')),
+          welds: (() => { const Wd = g.s.stones.find((q) => q.bldg && Math.hypot(q.x - Sh.x, q.z - Sh.z) < 1); return Wd.js.filter((q) => !g.w.JI[q[0] * G.core.JNI + G.core.JALIVE]).length + ' of ' + Wd.js.length + ' broken'; })(),
           hp: G.game.op(g).hp,
           radio: g.s.radio.slice(-3).map((r) => r.who + ': ' + r.txt),
         };
