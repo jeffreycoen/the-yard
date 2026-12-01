@@ -53,7 +53,7 @@ const path = require('path');
   await wait(90);
   console.log('[' + nm + '] use', JSON.stringify(await p.evaluate(() => G.game.useInfo(G.app.A.g))));
   await p.screenshot({ path: out + '/' + nm + '-jeep-2-get-in.png' });
-  await p.evaluate(() => (G.app.A.g.s.jeepFuelTest = G.game.jeepOf(G.app.A.g).fuel = 3));
+  if (!process.env.KEEPFUEL) await p.evaluate(() => (G.app.A.g.s.jeepFuelTest = G.game.jeepOf(G.app.A.g).fuel = 3)); // KEEPFUEL: leave the tank as he finds it
   console.log('[' + nm + '] in', await p.evaluate(() => G.game.cmd(G.app.A.g, ['J'])));
   await wait(30);
   await p.screenshot({ path: out + '/' + nm + '-jeep-3-in.png' });

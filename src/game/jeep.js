@@ -31,7 +31,7 @@ const JEEP = {
   steerRate: 1.6, // rad/s: how fast the driver turns the wheel
   aLat: 6, // m/s/s: the sideways pull the driver steers no harder than
   tankL: 57,
-  fuel0: 0.25, // litres in the tank when he finds it
+  fuel0: 0.04, // (version 121) litres in the tank when he finds it: a few swallows, the needle on E, enough for half a minute's driving
   need: 8, // litres to get home: the mission
   idle: 1.2 / 3600, // litres a second at idle
   eff: 0.22,
@@ -44,6 +44,44 @@ const JEEP = {
   outV: 2.0, // m/s: he gets out only when it is going slower than this
   pour: 2, // s to pour a litre
 };
+// (version 121) THE TANK: a flat box under the seat, its floor 0.8 m long and 0.6 m across (57 litres stand 11.9 cm deep in it). The fuel is drawn from a
+// small well let into the middle of the floor, which holds 0.02 litres; the petrol on the floor runs into the well (0.02 litres a second) wherever the floor
+// round its mouth is wet. The petrol's surface lies square to what the jeep's weight and its speeding up, slowing and turning add up to, so with a quarter of
+// a litre (half a millimetre over the floor) it runs to one end the moment the jeep moves off, brakes or turns, and leaves the well's mouth dry: the engine
+// then runs on what is in the well, falters as that goes, and dies. A dead engine is cranked (0.8 s) while he holds the move stick, and catches only when
+// there is petrol in the well. The surface follows the jeep's motion a little late, as fuel sloshing in a tank does (0.3 s): a stand-in for the slosh
+// itself, which is not simulated. All these sizes, rates and times are my numbers.
+const JTANK = { L: 0.8, W: 0.6, at: 0, well: 0.02, fill: 0.02, low: 0.006, crank: 0.8, lag: 0.3 };
+// how deep the petrol on the floor stands at the well's mouth (m; less than nothing when it is dry there), with the floor tipped to the weight and
+// speeding-up ge (m/s/s, in the jeep's own frame: x across, y up, z forward)
+function jeepPickup(floorL, ge) {
+  const V = Math.max(0, floorL) / 1000,
+    T = JTANK,
+    gy = Math.max(0.5, -ge[1]),
+    sx = ge[0] / gy, // the surface rises this much a metre toward the side its weight is thrown to
+    sz = ge[2] / gy,
+    nx = 8,
+    nz = 10,
+    dA = (T.W / nx) * (T.L / nz),
+    vol = (c) => {
+      let v = 0;
+      for (let i = 0; i < nx; i++)
+        for (let k = 0; k < nz; k++) {
+          const h = c + sx * ((i + 0.5) * (T.W / nx) - T.W / 2) + sz * ((k + 0.5) * (T.L / nz) - T.L / 2);
+          if (h > 0) v += h * dA;
+        }
+      return v;
+    };
+  if (V <= 0) return -1;
+  let lo = -2,
+    hi = 2;
+  for (let n = 0; n < 30; n++) {
+    const m = (lo + hi) / 2;
+    if (vol(m) > V) hi = m;
+    else lo = m;
+  }
+  return (lo + hi) / 2 + sz * T.at;
+}
 const JEEPN = 'Jeep';
 function jeepOf(g) {
   const s = g.s;
@@ -191,7 +229,10 @@ function jeepPlace(g, ent) {
 function jeepBrief(g) {
   radio(
     g,
-    'MOTH', 'Your jeep is almost out of petrol. You need ' + JEEP.need + ' litres to get home. Find petrol in the yard, pour it into the tank, and drive out through the gate in the north wall.',
+    'MOTH',
+    'Your jeep is almost out of petrol. You need ' +
+      JEEP.need +
+      ' litres to get home. Find petrol in the yard, pour it into the tank, and drive out through the gate in the north wall.',
   );
 }
 function jeepFwd(g, e) {
@@ -253,7 +294,7 @@ function jeepStep(g) {
     inIt = !!s.drive;
   let thr = 0,
     stT = 0;
-  if (inIt && s.stick && e.fuel > 0) {
+  if (inIt && s.stick && e.on) {
     // the stick says where he wants to go, on the ground as he sees it: he steers toward it, or backs toward it when it lies well behind
     const st = s.stick,
       mag = Math.min(1, Math.hypot(st[0], st[1]));
@@ -287,12 +328,54 @@ function jeepStep(g) {
   const c = Math.cos(e.steer),
     sn = Math.sin(e.steer);
   for (let i = 0; i < 2; i++) w.hingeAxisA(e.hg[i], c, 0, -sn, 0, 1, 0);
-  // the engine: running while he sits in it with petrol in the tank
-  const was = e.on;
-  e.on = inIt && e.fuel > 0 ? 1 : 0;
-  if (was && !e.on && inIt) radio(g, 'YOU', 'The engine coughs and dies. The tank is dry.');
+  // (version 121) the engine: it runs on what the pickup draws (JTANK). What the petrol feels: the jeep's weight and how its speed changes, in its own frame
+  {
+    const o0 = e.b * S,
+      r = o0 + O.R0,
+      pv = e.pvel || [F[o0 + O.VX], F[o0 + O.VY], F[o0 + O.VZ]],
+      a = [(F[o0 + O.VX] - pv[0]) / DT, (F[o0 + O.VY] - pv[1]) / DT, (F[o0 + O.VZ] - pv[2]) / DT],
+      gw = [-a[0], -C.GRAV - a[1], -a[2]],
+      gl = [
+        F[r] * gw[0] + F[r + 3] * gw[1] + F[r + 6] * gw[2],
+        F[r + 1] * gw[0] + F[r + 4] * gw[1] + F[r + 7] * gw[2],
+        F[r + 2] * gw[0] + F[r + 5] * gw[1] + F[r + 8] * gw[2],
+      ],
+      k = Math.min(1, DT / JTANK.lag),
+      ge = e.ge || (e.ge = gl.slice());
+    for (let i = 0; i < 3; i++) ge[i] += (gl[i] - ge[i]) * k;
+    e.pvel = [F[o0 + O.VX], F[o0 + O.VY], F[o0 + O.VZ]];
+    if (e.well == null) e.well = Math.min(JTANK.well, e.fuel);
+    e.wet = jeepPickup(e.fuel - e.well, ge) > 0 ? 1 : 0; // petrol on the floor at the well's mouth
+    if (e.wet) e.well = Math.min(JTANK.well, e.fuel, e.well + JTANK.fill * DT);
+  }
+  if (!inIt) {
+    e.on = 0;
+    e.crank = 0;
+  } else if (e.on) {
+    if (e.well <= 0) {
+      e.on = 0;
+      e.crank = 0;
+      if ((s.steps | 0) - (e.saidDie | 0) > 600) {
+        e.saidDie = s.steps | 0; // said once in ten seconds, however often it happens
+        radio(g, 'YOU', 'The engine coughs and dies. The tank is all but dry.');
+      }
+    }
+  } else if (e.crank > 0 || (s.stick && Math.hypot(s.stick[0], s.stick[1]) > 0.12)) {
+    // cranking: it catches if petrol reaches the pickup by the time the starter has turned it over
+    e.crank = (e.crank || 0) + DT;
+    if (e.crank >= JTANK.crank) {
+      e.crank = 0;
+      if (e.well > JTANK.low / 3) {
+        e.on = 1;
+        if (e.noCatch && (s.steps | 0) - e.noCatch < 600) radio(g, 'YOU', 'It catches.');
+      } else if ((s.steps | 0) - (e.noCatch | 0) > 900) {
+        e.noCatch = s.steps | 0;
+        radio(g, 'YOU', 'It turns over but will not catch. No petrol is reaching it.');
+      }
+    }
+  }
   const om = Math.abs(v) / Wd.r,
-    Tw = Math.min(JEEP.T1, JEEP.P / Math.max(om, 1)) / 4; // torque each wheel can be given now
+    Tw = (Math.min(JEEP.T1, JEEP.P / Math.max(om, 1)) / 4) * (e.on ? Math.min(1, e.well / JTANK.low) : 0); // torque each wheel can be given now: less as the well runs dry
   let work = 0;
   for (let i = 0; i < 4; i++) {
     const h = e.hg[i],
@@ -304,7 +387,7 @@ function jeepStep(g) {
     else if (thr !== 0 && e.on) {
       const vt = thr > 0 ? thr * JEEP.vmax : thr * JEEP.vrev,
         same = vt * v >= 0 && Math.abs(vt) >= Math.abs(v) - 0.3;
-      w.hingeDrive(h, vt / Wd.r, same ? Tw : Math.max(Tw, JEEP.brake));
+      w.hingeDrive(h, vt / Wd.r, same ? Tw * Math.max(0.25, Math.abs(thr)) : Math.max(Tw, JEEP.brake)); // (version 121) the stick part way is the pedal part way down
     } else if (thr !== 0) w.hingeDrive(h, 0, JEEP.roll);
     else w.hingeDrive(h, 0, JEEP.brake);
   }
@@ -322,7 +405,9 @@ function jeepStep(g) {
     }
   }
   if (e.on) {
-    e.fuel = Math.max(0, e.fuel - JEEP.idle * DT - work / (JEEP.eff * JEEP.JL));
+    const burn = Math.min(e.well, JEEP.idle * DT + work / (JEEP.eff * JEEP.JL)); // (version 121) all of it from the well
+    e.fuel = Math.max(0, e.fuel - burn);
+    e.well -= burn;
     if (s.steps % 30 === 0) {
       const load = Math.min(1, Math.abs(thr));
       noise(g, F[e.b * S + O.PX], F[e.b * S + O.PZ], JEEP.noise[0] + (JEEP.noise[1] - JEEP.noise[0]) * load, 'engine');
@@ -377,7 +462,8 @@ function jeepAfter(g) {
     e.outSaid = 1;
     radio(
       g,
-      'MOTH', 'There is not enough petrol to get home. You need ' + JEEP.need + ' litres. Go back and find more.',
+      'MOTH',
+      'There is not enough petrol to get home. You need ' + JEEP.need + ' litres. Go back and find more.',
     );
   }
 }
@@ -411,7 +497,8 @@ function applyJeepSeat(g) {
   const s = g.s,
     e = jeepOf(g),
     o = op(g);
-  if (!s.yard || !e || !o || !alive(o) || s.over || s.busy || s.hide || s.phase !== 'player' || o.st === ST.DOWN) return false;
+  if (!s.yard || !e || !o || !alive(o) || s.over || s.busy || s.hide || s.phase !== 'player' || o.st === ST.DOWN)
+    return false;
   if (s.drive) {
     if (Math.abs(jeepSpeed(g, e)) > JEEP.outV) return false;
     jeepLeave(g, e, 0);
@@ -463,10 +550,9 @@ function applyJeepSeat(g) {
   s.drive = { j: w.joint(e.b, o.b, p[0], p[1], p[2], 1e9, undefined, false), id: e.id, t0: s.steps | 0 };
   w.wake(o.b);
   w.wake(e.b);
-  radio(
-    g,
-    'YOU', e.fuel > 0 ? 'In. The engine catches.' + (e.fuel < JEEP.need ? ' Not enough petrol to get home yet.' : ' Enough petrol to get home.') : 'In. The engine turns over but will not catch. The tank is empty.',
-  );
+  radio(g, 'YOU', 'In.' + (e.fuel < JEEP.need ? ' The needle sits on empty.' : ' Enough petrol to get home.'));
+  e.on = 0;
+  e.crank = DT; // (version 121) he turns the key: it cranks, and catches if petrol reaches the pickup (jeepStep)
   return true;
 }
 function jeepLeave(g, e, thrown) {
@@ -543,7 +629,13 @@ function jeepFillDone(g, j) {
   e.fuel = Math.min(JEEP.tankL, e.fuel + L);
   radio(
     g,
-    'YOU', 'Poured in ' + L + (L === 1 ? ' litre.' : ' litres.') + (e.fuel >= JEEP.need ? ' That is enough to get home. The gate is in the north wall.' : ' I need about ' + Math.ceil(JEEP.need - e.fuel) + ' more to get home.'),
+    'YOU',
+    'Poured in ' +
+      L +
+      (L === 1 ? ' litre.' : ' litres.') +
+      (e.fuel >= JEEP.need
+        ? ' That is enough to get home. The gate is in the north wall.'
+        : ' I need about ' + Math.ceil(JEEP.need - e.fuel) + ' more to get home.'),
   );
 }
 // the USE card for the jeep: get out when in it; beside it, pour petrol if he has some, else get in
@@ -554,7 +646,7 @@ function jeepUse(g) {
   if (!e || !o) return null;
   const fl = Math.floor(e.fuel + 0.05),
     note =
-      (e.fuel < 0.05 ? 'The tank is empty.' : e.fuel < 1 ? 'Less than a litre in the tank.' : 'About ' + fl + (fl > 1 ? ' litres' : ' litre') + ' in the tank.') +
+      (e.fuel < 0.6 ? 'The needle is on empty.' : 'About ' + fl + (fl > 1 ? ' litres' : ' litre') + ' in the tank.') +
       (e.fuel >= JEEP.need ? ' Enough to get home.' : ' He needs ' + JEEP.need + ' to get home.');
   if (s.drive) {
     const fast = Math.abs(jeepSpeed(g, e)) > JEEP.outV;
@@ -563,7 +655,11 @@ function jeepUse(g) {
       cmd: fast ? null : ['J'],
       name: JEEPN,
       act: 'GET OUT',
-      tool: e.on ? 'The engine is running.' : 'The engine is off.',
+      tool: e.on
+        ? 'The engine is running.'
+        : e.crank > 0
+          ? 'Cranking the engine.'
+          : 'The engine has stopped. Hold the move stick to start it.',
       skill: '',
       note,
       noise: null,
@@ -592,7 +688,7 @@ function jeepUse(g) {
     cmd: prone ? null : ['J'],
     name: JEEPN,
     act: 'GET IN',
-    tool: e.fuel > 0 ? 'Drive with the move stick.' : 'It will not go without petrol.',
+    tool: 'Drive with the move stick.',
     skill: '',
     note,
     noise: null,

@@ -68,7 +68,11 @@ function frame(t) {
       ) {
         /* with the stick in use, slices of a tenth of a second so he answers it quickly */ if (
           (s.steps | 0) - (A.saveAt | 0) >=
-          (s.live === 2 ? (s.log.length < 4000 ? 300 : 900) : 48) /* (version 84) every 15 s once the record is long: writing it out takes longer as it grows */
+          (s.live === 2
+            ? s.log.length < 4000
+              ? 300
+              : 900
+            : 48) /* (version 84) every 15 s once the record is long: writing it out takes longer as it grows */
         ) {
           A.saveAt = s.steps | 0;
           save();
@@ -122,7 +126,14 @@ function frame(t) {
         A.acc = 0;
         break;
       }
-      if (!g.s.res && A.acc >= C.DT && runsOn() && g.s.open == null /* a search has just opened something: its screen comes up first */ && !A.pend.length && !Gm.cmd(g, twinSlice(g, stickVec())))
+      if (
+        !g.s.res &&
+        A.acc >= C.DT &&
+        runsOn() &&
+        g.s.open == null /* a search has just opened something: its screen comes up first */ &&
+        !A.pend.length &&
+        !Gm.cmd(g, twinSlice(g, stickVec()))
+      )
         break; /* a slice that ends with steps still owed this frame: the next slice starts at once, so the picture never waits a frame at a slice's end */
     }
     if (A.acc >= C.DT && performance.now() - t0 >= FRAMEB) A.behind = 60;
@@ -211,7 +222,16 @@ function frame(t) {
     const idle2 =
       s.live === 2 &&
       A.lastPT !== 'mouse' &&
-      !(A.aimS || A.fire || A.fireHeld || A.focus || A.slow || A.sticky || (A.fq && A.fq.length) || performance.now() - (A.readyT || -1e9) < 1200);
+      !(
+        A.aimS ||
+        A.fire ||
+        A.fireHeld ||
+        A.focus ||
+        A.slow ||
+        A.sticky ||
+        (A.fq && A.fq.length) ||
+        performance.now() - (A.readyT || -1e9) < 1200
+      );
     /* (version 84) in the two-stick game on a touch screen the shot is worked out ahead only while he is readying one (aim stick held, firing, focus, or within 1.2 s of
        those). Worked out about four times a second all the time, it cost as much as every game step put together, in hitches of several steps' worth each. */
     if (idle2) {
@@ -262,6 +282,7 @@ function frame(t) {
       el.lastChild.textContent = 'WIND ' + Math.hypot(wd[0], wd[1]).toFixed(1) + ' m/s';
     } else el.style.display = 'none';
   } /* which way the wind blows, turned to the screen */
+  if (A.frameN % 6 === 0) fuelGauge(g); /* (version 121) the jeep's fuel gauge (fuel-gauge.js) */
   if (s.live === 2 && s.yard && A.frameN % 15 === 0 && Gm.op(g)) yardLine(s, Gm.op(g));
   if (s.live === 2 && A.frameN % 15 === 0) {
     const sec = Math.floor((s.steps | 0) / 60),
@@ -302,7 +323,8 @@ function fxScan(g, nb, nf) {
     if ((k !== 12 && k !== 13 && k !== 23) || !(I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
     const o = b * S;
     if (F[o + O.VX] ** 2 + F[o + O.VZ] ** 2 < 100) continue;
-    if (Math.hypot(F[o] - A.prevF[o], F[o + 2] - A.prevF[o + 2]) > 1 + 0.12 * Math.hypot(F[o + O.VX], F[o + O.VZ])) continue; /* (version 84) a round in a spent round's place: no streak from where the old one ended */
+    if (Math.hypot(F[o] - A.prevF[o], F[o + 2] - A.prevF[o + 2]) > 1 + 0.12 * Math.hypot(F[o + O.VX], F[o + O.VZ]))
+      continue; /* (version 84) a round in a spent round's place: no streak from where the old one ended */
     A.trails.push({
       a: [A.prevF[o], A.prevF[o + 1], A.prevF[o + 2]],
       b: [F[o], F[o + 1], F[o + 2]],
