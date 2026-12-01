@@ -1516,12 +1516,11 @@ function useInfo(g) {
       why: !has ? 'Find a crowbar first.' : prone ? 'He has to get up first.' : '',
     };
   }
-  const hu = hideUse(g);
-  if (hu) return hu; // (version 109) before a door to hide behind, or by a carton (hide.js). (version 120) Ahead of a wall's charge or shove: inside the kiosk and garage the walls are always in reach, and HIDE never showed
-  const ch = chargeInfo(g);
-  if (ch) return ch;
-  const sh = shoveInfo(g);
-  if (sh) return sh;
+  const hu = hideUse(g),
+    cn = hu ? cacheNear(g) : null;
+  if (hu && !(cn && entD(g, cn) < entD(g, s.ents[hu.eid]))) return hu; // (version 109) before a door to hide behind, or by a carton (hide.js). (version 157) Unless something to search is nearer
+  // (version 157) a wall's charge or shove comes after everything else in reach (below): inside a building the walls are always in reach, and they took USE from
+  // the cans, drums and bodies in there
   const gl = opNear(g, ['cache'], 1.8, (e) => e.st === ST.OK && glazed(g, e));
   if (gl)
     return {
@@ -1573,5 +1572,9 @@ function useInfo(g) {
       study: !!studyT(g),
     };
   }
+  const ch = chargeInfo(g);
+  if (ch) return ch;
+  const sh = shoveInfo(g);
+  if (sh) return sh;
   return healInfo(g); // nothing in reach: USE treats him, if he needs it. (version 132) The box goes on from the kit, not from USE
 }

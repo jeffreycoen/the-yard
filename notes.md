@@ -1205,3 +1205,9 @@ Asked for: "a grenade landing and blowing up on top of logs doesn't move logs". 
 What was wrong: fragments are flown only along lines that meet something, and a rope is not a body, so none was ever flown at the rope. A grenade could not cut it wherever it burst. Lines that cross a rope still holding a load are flown now, first; what a fragment does to the rope is what a round does (rigRounds). Seeds 1 to 11: a burst on top of the pile cut the rope on 1 of 11; a burst 0.9 m uphill of the top log, beside the rope and stake, cut it on 6 of 8, and the logs rolled 6 to 8 m. The radio says "A fragment cut the rope".
 
 Not done: the wave's pressure itself does nothing to the rope or the stake; the logs are not scarred or splintered. Quick tests 34 of 35 (the long-standing seed 777 preview hash).
+
+## Version 157: the can in the stone building, and what USE reaches
+
+A jerry can or drum standing against a stone wall offered only LIFT ("Crate under a shelf", usually 0%). The cause was the pinned-load check: since the walls became stone blocks, a wall's stone beside the can, within 0.8 m and at the can's height, counted as a load lying on it. A load now has to lie over the can (their footprints overlap). Across 20 seeds that leaves only the real shelf on the crate. The false pin also ran the lift's trial pulls near every such can.
+
+What USE picks in reach also changed. A dead body is searched when it is nearer than any container (before, any container within 1.8 m hid it). A hiding place gives way to a nearer thing to search. A wall's charge or shove now comes after everything else, because inside a building the walls are always in reach. Seed 1, a 5 by 5 m patch round the can in the stone building: before, LIFT at 0 to 100% on 194 spots, the can searchable on none, the body on 8; now the can on 47, the drum on 105, the body on 206, and no LIFT.

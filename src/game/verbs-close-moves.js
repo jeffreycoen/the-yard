@@ -1,10 +1,15 @@
 // game.js, part: which actions are offered, close moves (grab, hold, choke, question) and aiming. The parts are joined in the order src/sources.json lists and share one scope.
 function cacheNear(g) {
-  return (
-    opNear(g, ['cache'], 1.8, (e) => e.st === ST.OK && !shut(g, e) && !glazed(g, e) && covering(g, e) < 0) ||
-    (g.s.yard ? opNear(g, ['zdead'], 1.8, (e) => e.st === ST.DOWN) || carNear(g) : null)
-  );
+  const c = opNear(g, ['cache'], 1.8, (e) => e.st === ST.OK && !shut(g, e) && !glazed(g, e) && covering(g, e) < 0),
+    d = g.s.yard ? opNear(g, ['zdead'], 1.8, (e) => e.st === ST.DOWN) : null;
+  if (c && d) return entD(g, d) < entD(g, c) ? d : c; // (version 157) the nearer of the two: a body lying among cans and cupboards could never be searched
+  return c || d || (g.s.yard ? carNear(g) : null);
 } // in the yard a body that is truly dead can be searched too
+// how far a thing's body is from his, on the ground
+function entD(g, e) {
+  const o = op(g);
+  return e && e.b != null && o ? Math.hypot(px(g, e.b) - px(g, o.b), pz(g, e.b) - pz(g, o.b)) : 99;
+}
 function inAnyLZ(g, b) {
   return g.M.lz.some((l) => {
     const dx = px(g, b) - l[0],
