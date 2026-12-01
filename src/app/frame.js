@@ -1,16 +1,26 @@
 // app.js, part: each frame: the game step and effects. The parts are joined in the order src/sources.json lists and share one scope.
 function frame(t) {
   requestAnimationFrame(frame);
+  const pf0 = performance.now();
   {
-    const F = A.fps || (A.fps = { n: 0, t0: t });
+    const F = A.fps || (A.fps = { n: 0, t0: t, st: 0, dr: 0, gap: 0, wSt: 0, wDr: 0 });
     F.n++;
-    if (t - F.t0 >= 500) {
+    if (A.pfLast != null) F.gap = Math.max(F.gap, t - A.pfLast);
+    A.pfLast = t;
+    if (t - F.t0 >= (A.perf ? 1000 : 500)) {
       const el = document.getElementById('fps');
-      if (el) el.textContent = Math.round((F.n * 1000) / (t - F.t0)) + ' fps';
-      F.n = 0;
+      if (el)
+        el.textContent =
+          Math.round((F.n * 1000) / (t - F.t0)) +
+          ' fps' +
+          (A.perf
+            ? ' · game ' + (F.st / F.n).toFixed(1) + '/' + F.wSt.toFixed(0) + ' · draw ' + (F.dr / F.n).toFixed(1) + '/' + F.wDr.toFixed(0) + ' · gap ' + F.gap.toFixed(0)
+            : '');
+      F.n = F.st = F.dr = F.gap = F.wSt = F.wDr = 0;
       F.t0 = t;
     }
-  } /* frames drawn per second, counted over each half second */
+  } /* frames drawn per second, counted over each half second. (version 129) With ?perf=1 in the address, over each second: the game's steps this frame and the
+       drawing (mean / worst, ms of the page's own work), and the longest gap between frames, which also holds what the graphics chip took */
   const g = A.g;
   if (!g) return;
   const dt = Math.min(0.1, (t - (A.last || t)) / 1000);
@@ -291,8 +301,16 @@ function frame(t) {
     if ($('turn').textContent !== tx) $('turn').textContent = tx;
   }
   zVoices(g); // the zombies' voices, read from the game's state
+  const pf1 = performance.now();
   draw(alpha, t, dt);
   hud(t);
+  if (A.fps) {
+    const pf2 = performance.now();
+    A.fps.st += pf1 - pf0;
+    A.fps.dr += pf2 - pf1;
+    A.fps.wSt = Math.max(A.fps.wSt, pf1 - pf0);
+    A.fps.wDr = Math.max(A.fps.wDr, pf2 - pf1);
+  }
 }
 function fxScan(g, nb, nf) {
   const s = g.s,
