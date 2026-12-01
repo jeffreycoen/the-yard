@@ -400,6 +400,7 @@ G.game = {
   seesZ,
   eyeOf,
   zCr,
+  zRound,
   buildGun,
   GUNB,
   gunMuzzle,
