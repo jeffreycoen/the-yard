@@ -29,6 +29,7 @@ function zHold(g, cw, m) {
         const G0 = hideGripAt(g, inP, tb, c.p.x * MS, c.p.y * MS, c.p.z * MS);
         if (!G0) continue; // a flat face: nothing to close its hand on
         m.hold[sd] = { li, lp: zLocal(c.a, c.p), tb: G0.tb, pl: G0.pl, str, part: null };
+        if (inP.k === 'carton') inP.wear = Math.min(0.999, (inP.wear || 0) + BOXW.grab); // (version 132) a hand closing on the board tears it; worn through, it comes off him (hideStep)
         if (!inP.heldSaid || s.steps - inP.heldSaid > 1200) {
           inP.heldSaid = s.steps;
           radio(g, 'YOU', 'One of them has hold of the ' + hidePartName(inP, G0.tb) + '!');

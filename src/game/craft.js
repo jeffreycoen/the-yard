@@ -1564,5 +1564,5 @@ function useInfo(g) {
       study: !!studyT(g),
     };
   }
-  return boxUse(g) || healInfo(g); // nothing in reach: the box he carries goes on (version 109); with no box, USE treats him instead
+  return healInfo(g); // nothing in reach: USE treats him, if he needs it. (version 132) The box goes on from the kit, not from USE
 }

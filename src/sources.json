@@ -87,6 +87,7 @@
       "menus.js",
       "hurt-signs.js",
       "fuel-gauge.js",
+      "looks.js",
       "frame.js",
       "draw.js",
       "labels.js",

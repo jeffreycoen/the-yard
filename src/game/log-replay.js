@@ -50,7 +50,7 @@ function cmd(g, c) {
   } else if (c[0] === 'Y') {
     if (!applyHide(g, c[1])) return false;
   } else if (c[0] === 'Z') {
-    if (!applyBox(g)) return false;
+    if (!(c[2] ? applyBoxEq(g, c[1]) : applyBox(g, c[1]))) return false; // (version 132) ['Z', id]: pick up; ['Z', id, 1]: equip or unequip
   } else if (c[0] === 'l') {
     if (!applyLive(g, c[1])) return false;
   } else if (c[0] === 'w') {
@@ -287,6 +287,8 @@ G.game = {
   hideAt,
   hideUse,
   boxUse,
+  boxLeft,
+  boxLeftWords,
   zSeesHim,
   zSeesBox,
   hideBuild,
