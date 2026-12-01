@@ -297,6 +297,7 @@ function hillFeet(g, o) {
   if (up < -0.35) return; // in the air above it: he falls to it
   F[b + O.VY] = Math.max(-3, Math.min(2.5, up / DT));
   g.w.wake(o.b);
+  return true;
 }
 // the slope under Rook, where he is on the hill: how much the ground rises each metre east and north (gx, gz) and the slope's sine and cosine. Null on level ground.
 function hillSlope(g, o) {

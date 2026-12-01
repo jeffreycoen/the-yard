@@ -297,8 +297,24 @@ function stickStep(g) {
   }
   if (s.drive) return; /* (version 103) in the jeep: the move stick drives it (jeep.js) */
   if (s.board) return; /* (version 146) getting in or out of the jeep: the climb moves him (jeep.js boardStep) */
-  hillFeet(g, o); // (version 96) on the hill his legs keep his feet on the ground under him
-  /* he turns to the aim; no spin is left in him */ if (!o.stk) return;
+  const onHill = hillFeet(g, o); // (version 96) on the hill his legs keep his feet on the ground under him
+  if (!o.stk) {
+    // (version 151) off the stick on the hill: his body is held just clear of the earth there, so the earth's own friction never touches him and he glided
+    // on whatever push he last had. His planted feet grip instead: they take his speed off as hard as his grip allows, after holding him against the pull
+    // down the slope, as when he pulls up on the stick.
+    if (onHill) {
+      const b = o.b * S,
+        sl = hillSlope(g, o),
+        vx = F[b + O.VX],
+        vz = F[b + O.VZ],
+        sp = Math.hypot(vx, vz),
+        grip = Math.sqrt((0.8 + s.up.grip) * 0.8) * C.GRAV * (sl ? sl.cos : 1) - (sl ? C.GRAV * sl.sin : 0),
+        k = sp > 1e-6 ? Math.max(0, sp - Math.max(0, grip) * DT) / sp : 0;
+      F[b + O.VX] = vx * k;
+      F[b + O.VZ] = vz * k;
+    }
+    return; /* he turns to the aim; no spin is left in him */
+  }
   const b = o.b * S,
     st = s.stick,
     vm = stanceBusy(g, o) ? 0 : STICK.v[o.stance | 0], // (version 119) getting up or down: he does not set off until it is done
