@@ -40,7 +40,7 @@ const JEEP = {
   seat: [0.36, 0.62, -0.42], // where he sits, the hull's own frame (x to its left)
   hold: 6000, // N: what he can hold on against in his seat (feet, hands on the wheel), on average over holdN steps, before a crash throws him out
   holdN: 6,
-  // (version 124) THE SEATBELT: a lap and shoulder belt, buckled when he sits down and undone when he gets out. It holds him to the seat as a spring holds:
+  // (version 126) THE SEATBELT: a lap and shoulder belt, buckled when he sits down and undone when he gets out. It holds him to the seat as a spring holds:
   // the webbing stretches, so a crash stops him over a hand's breadth instead of all at once, and what it pulls with is what it pulls on the jeep, back the
   // other way. Its strength is the US seat belt standard's (FMVSS 209) for a belt's loop, 22,240 N, for each of its two parts, the lap and the shoulder, which
   // share the pull, so it tears past 44,480 N (the figure from memory, not from a source checked here; it is the least a belt must hold). Its stiffness is my number from the same standard's stretch limits (the lap webbing may stretch a fifth
@@ -291,7 +291,7 @@ function jeepStep(g) {
   let thrown = false,
     torn = false;
   if (D && D.belt && o && alive(o)) {
-    // (version 124) belted: the belt and seat pull him toward the seat with the webbing's spring and damping, and pull the jeep back the other way
+    // (version 126) belted: the belt and seat pull him toward the seat with the webbing's spring and damping, and pull the jeep back the other way
     const p = jeepSeatW(g, e),
       h = e.b * S,
       ob = o.b * S,
@@ -344,7 +344,7 @@ function jeepStep(g) {
             : 'Dragged out of the seat.',
       );
   }
-  // (version 124) the belt goes on JEEP.buckle seconds after he sits down, and comes off JEEP.unbuckle seconds after he asks to get out
+  // (version 126) the belt goes on JEEP.buckle seconds after he sits down, and comes off JEEP.unbuckle seconds after he asks to get out
   if (s.drive && o && alive(o)) {
     const D2 = s.drive;
     if (!D2.belt && D2.bk != null && s.steps >= D2.bk && !e.beltTorn) {
@@ -576,7 +576,7 @@ function applyJeepSeat(g) {
     const D = s.drive;
     if (Math.abs(jeepSpeed(g, e)) > JEEP.outV || D.ub != null) return false;
     if (D.belt) {
-      // (version 124) he undoes the belt first: the seat holds him as it does unbelted while he does, and he gets out when it is undone (jeepStep)
+      // (version 126) he undoes the belt first: the seat holds him as it does unbelted while he does, and he gets out when it is undone (jeepStep)
       const w = g.w,
         F = w.F,
         b = o.b * S;
@@ -638,7 +638,7 @@ function applyJeepSeat(g) {
     j: w.joint(e.b, o.b, p[0], p[1], p[2], 1e9, undefined, false),
     id: e.id,
     t0: s.steps | 0,
-    bk: e.beltTorn ? null : (s.steps | 0) + Math.round(JEEP.buckle / DT), // (version 124) he buckles up
+    bk: e.beltTorn ? null : (s.steps | 0) + Math.round(JEEP.buckle / DT), // (version 126) he buckles up
   };
   w.wake(o.b);
   w.wake(e.b);

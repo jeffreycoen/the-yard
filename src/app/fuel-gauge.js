@@ -21,13 +21,30 @@ function fuelGauge(g) {
       '#fuelg .fgd{position:relative;height:16px;margin-top:4px;border-bottom:2px solid #6c7a86;display:flex;justify-content:space-between;align-items:flex-end;color:#8a98a4;font-size:9px}' +
       '#fuelg .fgd span{transform:translateY(-3px)}#fuelg .fgd span:first-of-type{color:#ff7b6b}' +
       '#fuelg .fgd i{position:absolute;bottom:-2px;width:3px;height:19px;margin-left:-1px;background:#ffb347;border-radius:2px;box-shadow:0 0 4px rgba(255,170,60,.7);transition:left .4s}' +
-      '#fuelg .fgl{display:flex;justify-content:space-between;margin-top:4px;font-weight:600;letter-spacing:.02em}#fuelg .fgl u{text-decoration:none}#fuelg .fgl em{font-style:normal;color:#9fb3c4}' +
-      '@media (max-width:600px){#fuelg{top:calc(env(safe-area-inset-top) + 170px)}}';
+      '#fuelg .fgl{display:flex;justify-content:space-between;margin-top:4px;font-weight:600;letter-spacing:.02em}#fuelg .fgl u{text-decoration:none}#fuelg .fgl em{font-style:normal;color:#9fb3c4}' ;
     document.head.appendChild(st);
     document.body.appendChild(el);
   }
   el.style.display = show ? 'block' : 'none';
   if (!show) return;
+  {
+    // (version 126) it sits just under the menu button, which moves down as the top bar gains lines; if that would reach the survivor card, it sits beside the button instead
+    const mb = $('menu'),
+      who = $('who');
+    if (mb) {
+      const m = mb.getBoundingClientRect(),
+        h = el.offsetHeight || 64,
+        lim = who && who.offsetParent ? who.getBoundingClientRect().top - 6 : innerHeight;
+      let top = m.bottom + 8,
+        left = m.left;
+      if (top + h > lim) {
+        top = m.top;
+        left = m.right + 8;
+      }
+      el.style.top = Math.round(top) + 'px';
+      el.style.left = Math.round(left) + 'px';
+    }
+  }
   const T = Gm.JEEP.tankL,
     f = Math.max(0, Math.min(T, e.fuel)),
     low = f < FUELG.low;

@@ -438,7 +438,7 @@
   const GUN = [0.08, 0.09, 0.1],
     WOOD = [0.3, 0.19, 0.1],
     STEEL = [0.55, 0.57, 0.6],
-    BELTC = [0.17, 0.18, 0.16], // (version 124) seatbelt webbing
+    BELTC = [0.17, 0.18, 0.16], // (version 126) seatbelt webbing
     BLOOD = [0.5, 0.08, 0.08],
     EYE = [0.05, 0.05, 0.06];
   // what each kind of figure wears. suit: upper body; suit2: legs; rig: vest and pads; m and m2: the cloth of each
@@ -689,11 +689,15 @@
       p2(0, 0.545 * u, -0.158, 0.2, 0.05, 0.05, ELL, L.roll, MAT.CLOTH); // rolled blanket
       p2(0, 0.24 * u, 0.126, 0.14, 0.012, 0.006, BOXS, L.gear, MAT.GEAR); // chest strap
       if (pose.belt) {
-        // (version 124) the jeep's seatbelt, drawn only: the shoulder strap from his left shoulder across to his right hip, and the lap strap across his hips
+        // (version 126) the jeep's seatbelt, drawn only: the shoulder strap from his left shoulder across to his right hip, and the lap strap across his hips
         const bp = (lx, ly, lz) => [fx + lx, fy + ly * fcs - lz * fsn, fz + ly * fsn + lz * fcs],
           A = bp(-0.15, 0.5 * u, 0.12),
           Bq = bp(0.14, by - 0.02, 0.145);
         seg(A[0], A[1], A[2], Bq[0], Bq[1], Bq[2], 0.02, BELTC, MAT.CLOTH);
+        const Cq = bp(-0.16, 0.58 * u, -0.02),
+          Dq = bp(-0.2, 0.66 * u, -0.32); // over his shoulder and back to where it is anchored behind the seat
+        seg(A[0], A[1], A[2], Cq[0], Cq[1], Cq[2], 0.02, BELTC, MAT.CLOTH);
+        seg(Cq[0], Cq[1], Cq[2], Dq[0], Dq[1], Dq[2], 0.02, BELTC, MAT.CLOTH);
         p2(0, by - 0.03, 0.14, 0.2, 0.026, 0.006, BOXS, BELTC, MAT.CLOTH);
         p2(0.12, by - 0.03, 0.148, 0.026, 0.02, 0.006, BOXS, STEEL, MAT.METAL); // the buckle
       }

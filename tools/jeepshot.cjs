@@ -55,7 +55,7 @@ const path = require('path');
   await p.screenshot({ path: out + '/' + nm + '-jeep-2-get-in.png' });
   if (!process.env.KEEPFUEL) await p.evaluate(() => (G.app.A.g.s.jeepFuelTest = G.game.jeepOf(G.app.A.g).fuel = 3)); // KEEPFUEL: leave the tank as he finds it
   console.log('[' + nm + '] in', await p.evaluate(() => G.game.cmd(G.app.A.g, ['J'])));
-  await wait(100); // (version 124) past the buckling up
+  await wait(100); // (version 126) past the buckling up
   await p.screenshot({ path: out + '/' + nm + '-jeep-3-in.png' });
   await p.keyboard.down('w');
   await wait(60);
@@ -64,7 +64,7 @@ const path = require('path');
   await wait(150);
   console.log('[' + nm + '] speed', await p.evaluate(() => G.game.jeepSpeed(G.app.A.g, G.game.jeepOf(G.app.A.g))));
   console.log('[' + nm + '] out', await p.evaluate(() => G.game.cmd(G.app.A.g, ['J'])));
-  await wait(80); // (version 124) undoing the belt first
+  await wait(80); // (version 126) undoing the belt first
   await put(0, -2.3);
   await wait(60);
   console.log('[' + nm + '] trunk', JSON.stringify(await p.evaluate(() => G.game.useInfo(G.app.A.g))));
