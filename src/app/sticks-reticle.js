@@ -126,7 +126,7 @@ function twinTarget(g, dir) {
 }
 // THE CARRIED RETICLE, after coldsnap's direct control of a unit: the aim is a point held as an offset from Rook. The right stick steers it at up to 14 m/s and it stays put when let go, so walking carries it along;
 // the mouse sets it where it points. It keeps within 25 m. Within 4 m of one of the dead it locks on, and the lock holds until the raw point moves more than 4 m off it.
-const RET = { speed: 14, r: 25, snap: 4, scope: 45, look: 0.6, untag: 0.3, untagPx: 40 }; // (version 108) scope: the reticle's reach with the silenced rifle in his hands; look: how far toward it the view slides (my numbers)
+const RET = { speed: 14, r: 25, snap: 4, scope: 45, untag: 0.3, untagPx: 40 }; // (version 108) scope: the reticle's reach with the silenced rifle in his hands (my number); it still stays on the screen
 function retDead(g, x, z) {
   const s = g.s,
     w = g.w;
