@@ -16,10 +16,10 @@
 // no lock broken), which a mortared wall does not do. One body is exact for as long as no bed in it fails, and wallBeds asks each bed every step it moves.
 // Nothing decides that a wall falls or where it breaks: pushes, blows and blasts load the locks and the beds, and the overloaded ones let go. Not done: a crack
 // up through the upright joints (a piece cracks only along its beds, so it stays the wall's whole length until it is down to two courses).
-// bond: the pull a square metre of mortar joint holds, Pa. Lime mortar weathered almost to sand; sound mortar holds two to ten times this. My number.
+// bond: the pull a square metre of mortar joint holds, Pa. (version 127) Sound mortar: 0.2 MPa, the characteristic flexural strength (the bed joint pulled open, fxk1) of clay brickwork in general-purpose mortar of class M6 or stronger in the UK National Annex to Eurocode 6 (EN 1996-1-1). That figure is from memory: a search confirmed the table but not its values. A characteristic value is the strength 95 in 100 walls beat, so many real walls hold more. Before version 127 it was 0.05 MPa, lime mortar weathered almost to sand.
 // kgm3: mortar's density. The rest are a common clay brick's sizes and weight.
 // shatter: the burst pressure, kPa, at which a wall in one piece is taken as its bricks (wallBlast). The same pressure that takes a limb off the dead; my number.
-const MORTAR = { bond: 0.05e6, joint: 0.01, kgm3: 1800, shatter: 2500 };
+const MORTAR = { bond: 0.2e6, joint: 0.01, kgm3: 1800, shatter: 2500 };
 const WALLM = { n: 11, courses: 24, behind: 0.75, apart: 0.6, tilt: 0.12 }; // eleven bricks long (2.47 m), twenty-four courses (1.8 m); the dead stood behind it: how far back, and how far to each side of its middle; tilt: leaning this far (radians) its weight is past its edge and it is going over
 const SHOVE = { h: 1.35, steps: 90, reach: 1.1, lo: 0.8, hi: 1.0, noise: 6, hands: 0.2, follow: 0.35 }; // his shoulder's height, how long he leans into it (1.5 s), how near he must stand, how far his arms follow it
 const WBLOW = { J: 2, gap: 6, most: 60 }; // the work masonry does on a part is gathered while it keeps arriving, and worked out as one wound once none has come for gap of the zombies' steps (25 ms) or most of them have passed (a quarter of a second); less than J joules is no wound
