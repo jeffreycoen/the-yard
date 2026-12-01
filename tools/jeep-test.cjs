@@ -88,7 +88,7 @@ for (let i = 0; i < 60 * secs; i++) {
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   if (process.env.JT && s.drive) {
     const o2 = s.drive.j * 12,
-      f = Math.hypot(w.JF[o2 + 7], w.JF[o2 + 8], w.JF[o2 + 9]) * 60;
+      f = s.drive.belt ? s.drive.bf : Math.hypot(w.JF[o2 + 7], w.JF[o2 + 8], w.JF[o2 + 9]) * 60;
     if (f > +(process.env.JMIN || 2000)) console.log('   seat force', f.toFixed(0), 'N at', (i / 60).toFixed(2));
   }
   tms += ms;
