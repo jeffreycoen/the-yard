@@ -373,6 +373,7 @@ function refreshHUD() {
     const n = +b.dataset.s;
     b.className = (o.stance | 0) === n ? 'on' : '';
     b.disabled = (o.stance | 0) !== n && !Gm.canStance(g, n);
+    b.hidden = n === 2 && !PRONE_PICK && (o.stance | 0) !== 2 && !o.lit; // (version 125) lying flat only to roll out a fire, or while he is down
   });
   $('stcost').textContent = s.phase === 'player' && !s.over ? (Gm.stanceCost(g) ? 'next: 1 AP' : 'next: free') : '';
   if (s.radio.length > A.lastRadio) {
