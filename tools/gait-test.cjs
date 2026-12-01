@@ -21,7 +21,7 @@ const moves = {
   'turn on the spot 7 rad/s': (t) => ({ v: [0, 0], yaw: Math.min(Math.PI, Math.max(0, t % 3 - 1) * 7) * (Math.floor(t / 3) % 2 ? -1 : 1) }),
   'slow turn on the spot': (t) => ({ v: [0, 0], yaw: t * 1.2 }),
   'walk in a circle r 2': (t) => ({ v: [Math.sin(t * 0.65) * 1.3, Math.cos(t * 0.65) * 1.3], yaw: t * 0.65 }),
-  // a full about-turn at walking pace (the stick flicked back): one leg may be pulled up to 2 cm for a moment as he spins on it
+  // a full about-turn at walking pace (the stick flicked back): one leg may be pulled up to 3.5 cm for a moment as he spins on it (2 cm before version 154: the heel now rises further)
   'reverse sharply': (t) => ({ v: [0, t % 2 < 1 ? 1.3 : -1.3], yaw: t % 2 < 1 ? 0 : Math.PI }),
   'crouch down and up': (t) => ({ v: [0, 0], yaw: 0, c: Math.min(1, Math.max(0, Math.sin(t * 2) * 1.5 + 0.5)) }),
   'aim up standing': (t) => ({ v: [0, 0], yaw: 0, aim: t % 2 < 1 ? 1 : 0 }),
@@ -81,7 +81,7 @@ for (const [name, f] of Object.entries(moves)) {
       if (k > 60) reachMax = Math.max(reachMax, Math.hypot(o.ank[i][0] - x, o.ank[i][2] - z));
     }
   }
-  const ok = slide < 0.01 && pull < (name === 'reverse sharply' ? 0.02 : 0.01) && downMax < 1.2;
+  const ok = slide < 0.01 && pull < (name === 'reverse sharply' ? 0.035 : 0.01) && downMax < 1.2;
   if (!ok) bad++;
   if (!quiet || !ok)
     console.log(

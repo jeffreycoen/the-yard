@@ -124,7 +124,7 @@
       aim = S.mv ? I.aim * 0.4 : I.aim;
     // a foot's landing spot for a landing at time tl: where the hips will be then, plus half its time on the ground of travel, so the hips pass over it
     const target = (F, tl, other) => {
-      const ahead = Math.max(0, tl - t) + (S.mv ? Tm.stance * mix(0.36, 0.38, Tm.run) : 0),
+      const ahead = Math.max(0, tl - t) + (S.mv ? Tm.stance * mix(mix(0.33, 0.36, I.c), 0.38, Tm.run) : 0),
         h = home(P, F.sd, I.x + vx * ahead, I.z + vz * ahead, I.yaw, I.c, aim);
       if (other && !other.sw) {
         // never across the other foot: kept at least 9 cm to its own side of it, measured across the way he faces
@@ -248,10 +248,19 @@
         const s = t - F.land,
           q = S.mv ? s / Tm.stance : 0;
         let pit = F.pitch * Math.max(0, 1 - s / 0.1);
-        const q0 = mix(0.5, 0.25, Tm.run); // (version 152) the heel comes up from half the time on the ground walking, from a quarter running (was half)
-        if (S.mv && q > q0) {
-          const r = Math.min(1, (q - q0) / (1 - q0));
-          pit = F.kind < 0 ? 0.18 * r * r : -mix(mix(0.45, 0.65, I.c), 1.0, Tm.run) * r * r; // running, the foot leaves the ground steep, on its toes
+        // (version 154) the heel comes up by how far his hips have gone on ahead of the foot (from 12 cm ahead, right up at 45 cm), not by the clock:
+        // the leg reaches back, the heel lifts and he goes over the ball of the foot, steep by the time it leaves the ground (a person's foot leaves
+        // at 60 degrees or so). That keeps the hips up between steps: they dipped 13 cm at a walk, now 5 to 6 (a person's is 4 to 5). Backing up, the
+        // toes lift a little instead, by the clock as before.
+        if (S.mv && F.kind < 0) {
+          if (q > 0.5) pit = 0.18 * ((q - 0.5) / 0.5) ** 2;
+        } else if (S.mv) {
+          const d = (I.x - F.x) * Math.sin(F.yaw) + (I.z - F.z) * Math.cos(F.yaw),
+            va = vx * Math.sin(F.yaw) + vz * Math.cos(F.yaw), // only while he is going on the way the foot points: pulling up or turning back, the heel comes down
+            r = cl((d - 0.12) / mix(0.33, 0.22, I.c), 0, 1) * cl(va / 0.5, 0, 1),
+            rr = cl((q - 0.25) / 0.75, 0, 1),
+            up = mix(-mix(0.95, 0.8, I.c) * r * Math.sqrt(r), -rr * rr, Tm.run); // running, by the clock: up from a quarter of its time on the ground
+          if (up < 0) pit = up;
         }
         F.pitch = pit;
         const A = ankleAt(P, F.x, F.y, F.z, F.yaw, pit);
@@ -298,7 +307,9 @@
       cx = I.x + rx * S.sway + Math.sin(I.yaw) * (I.hipZ || 0),
       cz = I.z + rz * S.sway + Math.cos(I.yaw) * (I.hipZ || 0);
     for (let i = 0; i < 2; i++)
-      if (out.down[i]) {
+      if (out.down[i] || (S.mv && Tm.run < 0.5 && (t - S.f[i].lift) / S.f[i].T > 0.5)) {
+        // (version 154) a walking foot on its way down holds the hips too, through the second half of its swing: they come down to meet the step
+        // over those frames. Before, they dropped 4 cm in the one frame the heel struck.
         const sd = S.f[i].sd,
           A = out.ank[i],
           d = Math.hypot(A[0] - (cx + pc * sd * P.hipW), A[2] - (cz - ps * sd * P.hipW));
