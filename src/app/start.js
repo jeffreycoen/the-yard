@@ -43,10 +43,7 @@ function boot1() {
   A.r.models = q.get('models') === 'old' ? '' : 'real'; // (version 140) the sculpted models (models.js) are the normal look; ?models=old brings back the old block figures
   if (q.get('look') && A.r.setLook) A.r.setLook(parseInt(q.get('look'), 10) || 0); // TRIAL art styles (looks.js): 1 grey day, 2 ink, 3 pixel, 4 toy; none without it
   A.perf = q.get('perf') === '1'; // (version 129) the frame's costs shown on the screen (frame.js)
-  if (A.perf) {
-    const el = document.getElementById('fps');
-    if (el) el.style.cssText += ';position:fixed;left:' + (innerWidth > 600 ? 62 : 6) + 'px;top:108px;z-index:50;background:rgba(10,14,18,.75);padding:3px 5px;border-radius:4px;opacity:1;margin:0;font-size:10px;max-width:270px';
-  }
+  // (version 156) the frame rate sits at the bottom of the screen beside the version label, in every interface (Jeff: "can we get the fps at the bottom?"); before, it was in the top bar, which the newer interfaces hide
   if (q.get('seed')) {
     seed = parseInt(q.get('seed'), 10) >>> 0;
     log = [];
