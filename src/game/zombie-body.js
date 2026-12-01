@@ -342,7 +342,7 @@ function mechAfter(g, cw, mech) {
       if (e && e.t !== 'mech' && alive(e) && !(g.s.peace && e.t === 'op'))
         hitEntity(g, j, imp, mech.hull.si, mech.zd ? 'the thawed' : 'the Walker');
     }
-  if (mech.zd && g.s.yard) zHold(g, cw, mech); // its hands and teeth on him
+  if (mech.zd && g.s.yard && !mech.frozen) zHold(g, cw, mech); // its hands and teeth on him (version 130: not while it is held still, as before, when this was not called for it then)
   // its cannon
   for (const sh of cw.shots) mechShell(g, sh);
   cw.shots.length = 0;

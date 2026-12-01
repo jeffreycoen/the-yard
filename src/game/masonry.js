@@ -654,13 +654,29 @@ function wallTouch(g, zw) {
   const s = g.s,
     w = g.w;
   if (!s.walls && !s.stones) return;
-  let hit = null;
+  let hit = null,
+    pressed = null;
+  const dts = (zw.dt * MS) / MRS,
+    PN = (g._wtS = (g._wtS | 0) + 1);
   for (const c of zw.contacts) {
     const pr = c.b,
       lk = c.a;
     if (!pr || pr.ext == null || !c.rv || !(c.pn > 0) || !lk || !lk._zm) continue;
+    if (c.fz) continue; // (version 130) the part was held by rule in this solve (as rigs.js rigTouch): it stopped the masonry as a fixed thing would, which it is not. The touch has woken it; they meet for real from the next step
     const be = s.ents[w.I[pr.ext * NI + IO.OW]];
     if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'stone' && be.t !== 'pump' && be.t !== 'canopy')) continue; /* (version 115) and the gas station's pumps and canopy */
+    if (c.n.y > RIGC.crush.down && be.t !== 'pump' && be.t !== 'canopy') {
+      // (version 130) masonry lying on the part, pressing it down: the push this step, newtons, and the weight of what presses (crushStep, below)
+      if (lk._mN !== PN) {
+        lk._mN = PN;
+        lk._mNow = 0;
+        lk._mKg = new Set();
+        (pressed || (pressed = [])).push(lk);
+      }
+      lk._mNow += (c.pn * MS3 * MRS) / dts;
+      lk._mKg.add(pr.ext);
+      lk._mAt = [c.p.x * MS, c.p.y * MS, c.p.z * MS];
+    }
     const nx = c.n.x,
       ny = c.n.y,
       nz = c.n.z,
@@ -682,6 +698,7 @@ function wallTouch(g, zw) {
       H.v = vn;
     }
   }
+  if (pressed) for (const lk of pressed) wallCrush(g, lk, PN);
   const pend = g._wPend || (g._wPend = new Set());
   if (hit)
     for (const [lk, H] of hit) {
@@ -728,6 +745,119 @@ function wallTouch(g, zw) {
     T.n++;
     T.J += E;
     T.at = s.steps | 0;
+  }
+}
+// CRUSHED UNDER MASONRY (version 130), the logs' rule (rigs.js, CRUSHED UNDER A LOAD) carried over to masonry. A part with a piece of wall lying on it is not
+// struck: the two are not closing, so the blows above count nothing. What the solver gives is the push down on the part. Once that push has stayed above what
+// the part can bear (RIGC.crush.N, the same numbers) for RIGC.crush.steps of the zombies' steps running, the part gives way: the piece sinks RIGC.crush.give of
+// the part's thickness into it, and the work is that distance times the push, never more than the weight of the pieces lying on it. Unlike a log's single
+// give, the crushing goes on: for every MCRUSH.again seconds the push stays above what the part bears, it sinks the same share of what is left of the part
+// again (my number). A head that gives way has its skull broken and the brain under it destroyed; a chest is crushed toward the line that ends the dead (ZDIE);
+// a shin is broken and nothing more.
+const MCRUSH = { again: 1.0 };
+function wallCrush(g, lk, PN) {
+  const s = g.s,
+    w = g.w,
+    F = w.F,
+    CR = RIGC.crush,
+    tol = CR.N[lk.seg];
+  if (!tol) return;
+  if (lk._mL !== PN - 1) lk._mH = [];
+  lk._mL = PN;
+  const H = lk._mH;
+  H.push(lk._mNow);
+  if (H.length > CR.steps) H.shift();
+  if (H.length < CR.steps) return;
+  let kg = 0;
+  for (const b of lk._mKg) kg += F[b * S + O.MASS];
+  const Fs = Math.min(Math.min.apply(null, H), C.GRAV * kg);
+  if (lk._mT == null || PN - lk._mT > CR.rest) {
+    lk._mPaid = 0;
+    lk._mLeft = 1;
+    lk._mT0 = PN;
+  }
+  if (Fs <= tol) return;
+  lk._mT = PN;
+  const per = Math.max(1, Math.round(MCRUSH.again / ((g.s.zw.dt * MS) / MRS))); // zombie steps in MCRUSH.again seconds
+  const again = PN - lk._mT0 >= per;
+  if (Fs <= lk._mPaid && !again) return;
+  const o2 = lk.si * S,
+    thick = 2 * Math.min(F[o2 + O.HX], F[o2 + O.HY], F[o2 + O.HZ]),
+    sink = CR.give * lk._mLeft,
+    E = sink * thick * (again ? Fs : Fs - lk._mPaid);
+  if (again) {
+    lk._mLeft -= sink;
+    lk._mT0 = PN;
+  } else if (!lk._mPaid) lk._mLeft -= sink;
+  lk._mPaid = Fs;
+  const ze = s.ents[lk._zm.eid];
+  if (!ze || ze.st === ST.DOWN || E < RIGC.minJ) return;
+  const m = lk._zm,
+    cr = zCr(m),
+    q = lk._mAt;
+  if (m.zwA) zwOff(g, ze, m, 'hit');
+  if (m.frozen) zAlert(g, ze, 'hit');
+  zBlow(g, ze, cr, { wid: 'wbrick', k: 'fall', b: -1, E, noPush: 1, quiet: 1 }, q[0], q[1] + 0.05, q[2], [0, -0.6, 0]);
+  mscale(1); // zBlow leaves the scale set for the main world
+  zAfter(g, ze, m, cr);
+  const T = ze.crush || (ze.crush = { n: 0, J: 0, at: 0 });
+  T.n++;
+  T.J += E;
+  T.at = s.steps | 0;
+  ze.pinJ = Math.round((ze.pinJ || 0) + E);
+}
+// (version 130) MASONRY LYING ON HIM. He is one box in the yard's world, so the part is found from where the piece touches him (opPart). A push down on that
+// part above what it bears (the same RIGC.crush.N numbers) for RIGC.crush.steps steps running crushes it, and goes on crushing it once a second while it
+// stays there: each time the harm is 50 for each time over what it bears the push is (my number), the push never counted above the weight of what lies on
+// him. A whole wall's slab on his chest (about 2.2 times what it bears) kills him in a second; a crushed leg or arm is ruined but does not kill.
+function wallOnHim(g) {
+  const s = g.s,
+    w = g.w,
+    F = w.F,
+    CI = w.CI,
+    CF = w.CF,
+    o = op(g);
+  if (!o || !alive(o) || !(s.walls || s.stones)) return;
+  const by = {};
+  for (let c = 0; c < w.nc; c++) {
+    let a = CI[c * 2],
+      b = CI[c * 2 + 1];
+    if (a < 0) a = -1 - a;
+    if (b < 0) b = -1 - b;
+    if (a !== o.b && b !== o.b) continue;
+    const other = a === o.b ? b : a,
+      be = s.ents[w.I[other * NI + IO.OW]];
+    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'stone')) continue;
+    const q = c * C.CS,
+      sg = b === o.b ? 1 : -1,
+      fy = (sg * (CF[q + C.C_NX + 1] * CF[q + C.C_JN])) / DT; // up on him; pressed down is negative
+    if (fy >= 0) continue;
+    const part = opPart(g, o, CF[q + C.C_PX], CF[q + C.C_PX + 1], CF[q + C.C_PX + 2]),
+      P = by[part] || (by[part] = { N: 0, kg: new Set() });
+    P.N -= fy;
+    P.kg.add(other);
+  }
+  const H = o.pin || (o.pin = {});
+  for (const part of ['head', 'torso', 'Larm', 'Rarm', 'Lleg', 'Rleg']) {
+    const P = by[part],
+      h = H[part] || (H[part] = []);
+    if (!P) {
+      h.length = 0;
+      continue;
+    }
+    let kg = 0;
+    for (const b of P.kg) kg += F[b * S + O.MASS];
+    h.push(Math.min(P.N, C.GRAV * kg));
+    if (h.length > RIGC.crush.steps) h.shift();
+    if (h.length < RIGC.crush.steps) continue;
+    const tol = RIGC.crush.N[part === 'head' ? 'head' : part === 'torso' ? 'chest' : part[1] === 'a' ? 'uarm' : 'thigh'],
+      Fs = Math.min.apply(null, h);
+    if (Fs <= tol) continue;
+    const k = part + 'T';
+    if (H[k] != null && s.steps - H[k] < 60) continue;
+    H[k] = s.steps;
+    opWound(g, opBody(o), part, Math.round((50 * Fs) / tol), 0, 'crush');
+    if (!alive(o)) return;
   }
 }
 // what the wall did to each it fell on, said once when the pieces have stopped arriving

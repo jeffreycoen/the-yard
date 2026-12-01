@@ -92,7 +92,7 @@ function zTick(g) {
     } /* still settling: held where it is while the others take their steps */
   for (let k = 0; k < MSUB; k++) {
     Mx.stepWorld(zw, (cw) => mechContacts(g, cw, all));
-    if (!zw.mechs[0].frozen) mechAfter(g, zw, zw.mechs[0]);
+    mechAfter(g, zw, zw.mechs[0]); /* (version 130) always: it hands every body the dead touched its new speed. Before, it ran only while the first of them was not held still, so once that one lay dead and frozen, walls, crates and loads went through the rest in the yard's world while the dead's world stopped them again at every one of its steps */
     for (let i = 1; i < zw.mechs.length; i++)
       if (zw.mechs[i].zd && s.yard && !zw.mechs[i].frozen) zHold(g, zw, zw.mechs[i]);
     zTouch(g, zw);
