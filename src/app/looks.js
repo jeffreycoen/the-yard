@@ -44,6 +44,9 @@ function lookApply() {
     document.body.appendChild(d);
   }
   $('tswp').textContent = 'SWAP';
+  // (version 140) Quiet moves USE and the treat button beside him by an inline shift; a look picked after it must drop that shift, or USE sits off the screen
+  $('tuse').style.transform = '';
+  $('theal').style.transform = '';
   A.lookK = '';
 }
 // each frame while time runs: the arc and the labels follow him, the words follow the game
@@ -322,7 +325,7 @@ const LOOKCSS =
   'body[data-look=mid].lkon #tfoc{width:96px;height:28px;bottom:218px;opacity:.6;font-size:10px}' +
   'body[data-look=mid].lkon #twin .tsm{width:72px;gap:4px}' +
   'body[data-look=mid].lkon #twin .tsm button{height:28px;font-size:9px;opacity:.7}' +
-  'body[data-look=mid].lkon #twin .tsm button:disabled{opacity:.2}' +
+  'body[data-look=mid].lkon #twin .tsm button:disabled{opacity:.4}' +
   'body[data-look=mid].lkon #twin .tsm button.hot{opacity:1}' +
   'body.tw[data-look=mid].lkon:not(.foc) #aimtag{left:70px;top:calc(env(safe-area-inset-top) + 62px);font-size:11px;opacity:.8}' +
   'body[data-look=mid] .card.invc{background:#14171b;border:1px solid #2a2f36;border-radius:10px}' +
