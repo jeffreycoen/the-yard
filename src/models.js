@@ -247,6 +247,7 @@
               const r = Math.sin(P[1] * 150) > 0.35;
               return r ? C(mix(BONE, SK, 0.4), M.BONE) : C(mix(BLOODD, [0.18, 0.06, 0.06], 0.4), M.BLOOD);
             }
+            if (cl !== 3 && v > 0.72 && Math.abs(P[0]) > 0.085) return C(grime(CT, P, seed + 5, 1.2), M.WCLOTH); // the shoulders, under the coat's yoke
             const sh = Math.hypot(P[0] - 0.13, P[1] - hy * 0.85, P[2] - 0.04) < 0.055;
             if (sh) return C(mix(BLOOD, [0.3, 0.06, 0.05], 0.5 * noise3(P[0] * 80, P[1] * 80, 1)), M.BLOOD);
             let c = grime(LK.SH, P, seed + 2);
@@ -273,9 +274,9 @@
             [0.3, 0.172, 0.128, 0, 0.0],
             [0.55, 0.188, 0.138, 0, 0.004],
             [0.75, 0.214, 0.135, 0, 0.0],
-            [0.87, 0.212, 0.118, 0, -0.006],
-            [0.95, 0.15, 0.098, 0, -0.012],
-            [1, 0.082, 0.07, 0, -0.014],
+            [0.87, 0.205, 0.118, 0, -0.006],
+            [0.95, 0.165, 0.105, 0, -0.012],
+            [1, 0.1, 0.075, 0, -0.014],
           ]);
           const yc0 = -0.33,
             yc1 = y1 + 0.012,
@@ -287,7 +288,7 @@
               const gp = gapAt(v),
                 a = PI / 2 + gp / 2 + u * (2 * PI - gp),
                 q = cf(v),
-                y = yc0 + (yc1 - yc0) * v + (v < 0.05 ? 0.012 * (noise3(u * 40, 1, seed) - 0.5) : 0),
+                y = yc0 + (yc1 - yc0) * v + (v < 0.05 ? 0.012 * (noise3(u * 40, 1, seed) - 0.5) : 0) - 0.025 * Math.cos(a) ** 2 * sm(0.8, 1, v), // the shoulders slope a little from the collar
                 edge = Math.min(u, 1 - u),
                 lap = v > 0.5 && v < 0.97 && edge < 0.05 ? 0.008 : 0,
                 fl = folds(Math.cos(a), y, Math.sin(a), a, v, 0.005 * (1.4 - v), 30) + lap;
@@ -341,7 +342,7 @@
           nu: 16,
           nv: 14,
           prof: pf,
-          col: (u, v, P) => C(dskin(SK, P, seed + i), M.DSKIN),
+          col: (u, v, P) => (v > 0.88 ? C(grime(SL, P, seed + i, 1.1), M.WCLOTH) : C(dskin(SK, P, seed + i), M.DSKIN)), // the top, where it meets the shoulder, is under the sleeve
         });
         const hem = (u) => (LK.ls ? 0.0 : 0.32 + 0.08 * noise3(u * 9, 3, i));
         g.surf(
@@ -359,6 +360,12 @@
           true,
           false,
         );
+        // the shoulder cap: a rounded deltoid under the sleeve, so the arm meets the coat without a flat cut top
+        g.ell([0, hy * 0.92, -0.004], [0.052, hy * 0.3, 0.055], (u, v, P) => C(grime(SL, P, seed + i, 1.1), M.WCLOTH), {
+          nu: 14,
+          nv: 10,
+          deform: (P) => [P[0], P[1], P[2] + folds(P[0], P[1], P[2], 0, 0, 0.003, 60)],
+        });
       } else if (i === 19 || i === 20) {
         // FOREARM AND HAND: bony forearm, dark veins, broken nails; the hand hangs open with the fingers curled. Long sleeves come down to a frayed cuff on one arm
         const fa = -hy + 0.1; // the wrist
@@ -435,7 +442,8 @@
           [1, 0.02, 0.03, 0, -0.018],
         ]);
         const y0 = -hy * 1.0,
-          y1 = hy * 0.98;
+          y1 = hy * 0.98,
+          mH = g.mark();
         const face = (a, v) => {
           const fr = Math.max(0, Math.sin(a)), // 1 at the front
             ca = Math.cos(a);
@@ -533,6 +541,7 @@
             false,
           );
         }
+        g.xform(mH, rotFn('x', 0.3, [0, y0, -0.02])); // the head hangs forward off the neck instead of sitting upright like a dummy's
       } else if (i === 17 || i === 18) {
         // the hunched back: the coat stretched over a bent spine and a shoulder blade
         g.ell([0, -hy * 0.1, -0.01], [hx * 0.8, hy * 0.75, hz * 0.7], (u, v, P) => C(grime(cl === 3 ? LK.SH : CT, P, seed + i), M.WCLOTH), {
@@ -967,37 +976,25 @@
       false,
     );
     for (const s of [-1, 1]) {
+      // one surface from the tread's edge to the axle: the tyre's sidewall, the steel rim, the dished wheel and the hub, so nothing overlaps
       g.surf(
-        40,
-        4,
+        48,
+        12,
         (u, v) => {
           const a = u * 2 * PI,
-            rr = r * (0.6 + 0.37 * (1 - v)),
-            x = s * (w * 0.92 - 0.02 * v * v);
+            rr = (r - 0.03) * (1 - v),
+            dish = v < 0.4 ? w * 0.08 * (v / 0.4) + 0.02 * (v / 0.4) ** 2 : w * 0.08 + 0.02 + 0.03 * Math.sin(((v - 0.4) / 0.6) * PI),
+            x = s * (w - dish);
           return [x, Math.cos(a) * rr, Math.sin(a) * rr];
         },
-        (u, v) => (v > 0.75 ? C([0.3, 0.3, 0.28], M.METAL) : C([0.07, 0.07, 0.07], M.TYRE)),
-        true,
-        false,
-        s < 0,
-      );
-      g.surf(
-        40,
-        4,
-        (u, v) => {
-          const a = u * 2 * PI,
-            rr = r * 0.6 * (1 - v * 0.9),
-            x = s * (w * 0.9 - 0.04 * Math.sin(v * PI * 0.8));
-          return [x, Math.cos(a) * rr, Math.sin(a) * rr];
-        },
-        (u, v) => (v > 0.7 ? C([0.18, 0.18, 0.18], M.METAL) : C([0.34, 0.36, 0.3], M.PAINT)),
+        (u, v) => (v < 0.4 ? C([0.07, 0.07, 0.07], M.TYRE) : v < 0.47 ? C([0.3, 0.3, 0.28], M.METAL) : v < 0.85 ? C([0.34, 0.36, 0.3], M.METAL) : C([0.18, 0.18, 0.18], M.METAL)),
         true,
         false,
         s < 0,
       );
       for (let k = 0; k < 5; k++) {
         const a = (k / 5) * 2 * PI;
-        g.ell([s * (w * 0.86), Math.cos(a) * r * 0.2, Math.sin(a) * r * 0.2], [0.012, 0.012, 0.012], () => C([0.25, 0.25, 0.25], M.METAL), { nu: 6, nv: 4 });
+        g.ell([s * (w - w * 0.08 - 0.02 - 0.03 * Math.sin((PI * 2) / 3) + 0.004), Math.cos(a) * r * 0.2, Math.sin(a) * r * 0.2], [0.012, 0.012, 0.012], () => C([0.25, 0.25, 0.25], M.METAL), { nu: 6, nv: 4 });
       }
     }
   }
@@ -1215,7 +1212,7 @@
         deform: (P) => {
           const edge = Math.max(Math.abs(P[0]), Math.abs(P[1]), Math.abs(P[2])),
             e2 = Math.abs(P[0]) + Math.abs(P[1]) + Math.abs(P[2]),
-            chip = (st ? 0.12 : 0.05) * Math.pow(sm(1.6, 2.6, e2 - edge), 1) * (noise3(P[0] * 3 + sd, P[1] * 3, P[2] * 3 - sd) > 0.45 ? 1 : 0.2),
+            chip = (st ? 0.17 : 0.05) * Math.pow(sm(1.6, 2.6, e2 - edge), 1) * (noise3(P[0] * 3 + sd, P[1] * 3, P[2] * 3 - sd) > 0.45 ? 1 : 0.2),
             pit = (st ? 0.04 : 0.015) * (fbm(P[0] * 6 + sd, P[1] * 6, P[2] * 6, 3) - 0.5),
             k = 1 - chip + pit;
           return [P[0] * k, P[1] * k, P[2] * k];

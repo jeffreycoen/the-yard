@@ -210,6 +210,7 @@
       y = (yz + zy) / S2;
       z = 0.25 * S2;
     }
+    w = -w; // the formulas above give the inverse turn (the matrix read across instead of down); flipping w gives the turn itself, so a crouching thigh points forward, not back
     const q = quatMul(bqw, bqx, bqy, bqz, w, x, y, z);
     rot(a[0], a[1], a[2]);
     RR.pushMesh(id, bx + T[0], by + T[1], bz + T[2], q[1], q[2], q[3], q[0], 1, 1, 1, tint * tr, tint * tg, tint * tb, MAT.CLOTH, 1);
@@ -2117,8 +2118,14 @@
     if (kind === K.CRATE && e && e.t === 'stone') {
       // (version 110) a block of the stone field wall: pale weathered limestone, each a little different, with the mortar that clings to it set back from its faces
       const v = ((b * 2654435761) >>> 0) / 4294967296;
-      if (REAL()) meshC(G.models.brick(RR, 'stone', (v * 4) | 0), 0, 0, 0, hx - 0.004, hy - 0.004, hz, [0.6 + v * 0.1, 0.57 + v * 0.08, 0.5 + v * 0.06]);
-      else part(0, 0, 0, hx - 0.006, hy - 0.006, hz, SOFT, [0.6 + v * 0.1, 0.57 + v * 0.08, 0.5 + v * 0.06], MAT.GEAR);
+      if (REAL()) {
+        // each block its own weathered shade, chipped at the arrises; the mortar sits back in the joints, darker, so the courses read from the game camera
+        const w2 = ((b * 40503) % 997) / 997;
+        meshC(G.models.brick(RR, 'stone', (v * 4) | 0), 0, 0, 0, hx, hy, hz, [0.5 + v * 0.2 - w2 * 0.06, 0.48 + v * 0.17 - w2 * 0.04, 0.42 + v * 0.13]);
+        part(0, 0, 0, hx * 0.93, hy * 0.93, hz * 0.93, BOXS, [0.3, 0.29, 0.27], MAT.GEAR, 0);
+        return;
+      }
+      part(0, 0, 0, hx - 0.006, hy - 0.006, hz, SOFT, [0.6 + v * 0.1, 0.57 + v * 0.08, 0.5 + v * 0.06], MAT.GEAR);
       part(0, 0, 0, hx + 0.004, hy + 0.004, hz * 0.9, BOXS, [0.66, 0.63, 0.57], MAT.GEAR, 0);
       return;
     }

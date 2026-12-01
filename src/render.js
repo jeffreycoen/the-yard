@@ -655,7 +655,13 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     gl.vertexAttrib4f(6, 1, 1, 1, -1); // the cube's parts take the instance's colour and material whole
     gl.drawElementsInstanced(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_SHORT, 0, nSolid);
     this.draws++;
-    if (this.mn > 0) this.drawMeshes(0, this.mn);
+    if (this.mn > 0) {
+      // sculpted shapes are drawn two-sided, so their shadow is pushed back a touch: without it fine rings of self-shadow show on gently curved faces such as a wheel's hub
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(2.5, 6);
+      this.drawMeshes(0, this.mn);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+    }
     gl.colorMask(true, true, true, true);
     // LOOKS (trial): with ?look=N the scene is drawn into a picture of its own and finished by looks.js; without it, straight to the screen as before
     const tgt = this.look && this.lookTarget ? this.lookTarget(W, H) : null;
