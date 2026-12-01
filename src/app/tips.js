@@ -30,7 +30,7 @@ function tourStops(g) {
   const F = g.w.F,
     e = Gm.jeepOf ? Gm.jeepOf(g) : null,
     L = [];
-  if (e) L.push({ p: [F[e.b * S], F[e.b * S + 2]], dur: 2600, zoom: 0.7, txt: 'The jeep coughs and dies. Its tank is all but empty.' });
+  if (e && !g.s.arrived) L.push({ p: [F[e.b * S], F[e.b * S + 2]], dur: 2600, zoom: 0.7, txt: 'The jeep coughs and dies. Its tank is all but empty.' }); // (version 126) not after the drive in, which showed it
   const P = petrolSpots(g);
   P.forEach((c, i) =>
     L.push({
@@ -54,4 +54,45 @@ function tourCap(txt) {
     el.innerHTML = '<p>' + txt + '</p><p class="sk">Tap to skip</p>';
   }
   el.style.display = 'block';
+}
+// (version 126) THE DRIVE IN, the page's part: after the opening card the page sends ['A'] (jeep.js applyArrive) and lets time run with the view on Rook
+// at the wheel, a caption saying what is happening, until the jeep has stopped. Then the petrol tour. A tap or key skips: the rest of the drive in is run at
+// once (the same steps, as fast as the page can go, so the game is the one it would have been) and the tour is left out.
+function startArrive() {
+  if (!doCmd(['A'])) return false;
+  arriveHook();
+  return true;
+}
+function arriveHook() {
+  const R = (A.arr = { ff: 0 }),
+    skip = () => {
+      R.ff = 1;
+    };
+  R.skip = skip;
+  window.addEventListener('pointerdown', skip, true);
+  window.addEventListener('keydown', skip, true);
+}
+function arriveFrame(g) {
+  const s = g.s;
+  if (!A.arr) arriveHook(); // the page was opened again part way through it
+  const R = A.arr;
+  if (s.arrive && R.ff) {
+    const t0 = performance.now();
+    while (s.arrive && performance.now() - t0 < 40) {
+      if (!s.res && !Gm.cmd(g, ['w', Gm.LIVE.slice])) break;
+      Gm.runToRest(g);
+    }
+    A.prevF.set(g.w.F);
+  }
+  if (s.arrive) {
+    tourCap(s.arrive.die ? 'The engine coughs and dies. The tank is dry.' : 'The jeep is running on the last of its petrol.');
+    return;
+  }
+  window.removeEventListener('pointerdown', R.skip, true);
+  window.removeEventListener('keydown', R.skip, true);
+  A.arr = null;
+  tourCap(null);
+  save();
+  refreshHUD();
+  if (!R.ff) startIntro();
 }

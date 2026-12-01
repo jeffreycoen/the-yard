@@ -66,7 +66,7 @@ function showBrief() {
     if (A.g.s.log.length === 0 && !A.g.s.live) {
       doCmd(['l', 2]);
       refreshHUD();
-      if (fr) startIntro();
+      if (fr && !startArrive()) startIntro(); // (version 126) the jeep drives in, then the petrol tour (tips.js)
     }
   };
   m.querySelector('#hp').onclick = showHelp;

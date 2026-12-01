@@ -235,6 +235,71 @@ function jeepBrief(g) {
       ' litres to get home. Find petrol in the yard, pour it into the tank, and drive out through the gate in the north wall.',
   );
 }
+// (version 125) THE DRIVE IN: each game opens with the jeep coming up the road from the south end, Rook at the wheel, on the last of its petrol. The page
+// sends ['A'] once, before any time has passed. The jeep is moved, as it stands, onto the road outside the south gap, facing north, and he is put in the
+// driver's seat as GET IN puts him. Until the engine has died and the jeep stands still, the driver is not the player: he holds the road's middle at
+// part throttle (ARRIVE.mag of the stick) on ARRIVE.fuel litres, and when the engine dies he lets it roll and brakes only once it is slow. The engine, the tank and the wheels
+// are the real ones: where it stops is wherever its petrol runs out. The player's sticks and buttons do nothing meanwhile. The engine makes no noise the
+// dead hear while it drives in: heard, it set nearly every one of them hunting him before he had his hands on anything. Every number here is my choice.
+const ARRIVE = { z: 3.5, fuel: 0.003, mag: 0.5, look: 8, coast: 0.6, brake: 0.25, cap: 60 * 40 };
+function applyArrive(g) {
+  const s = g.s,
+    e = jeepOf(g),
+    o = op(g),
+    M = g.M,
+    w = g.w,
+    F = w.F;
+  if (!s.yard || !e || !o || !alive(o) || s.drive || s.arrive || s.arrived || !M.road || (s.steps | 0) > 0) return false;
+  const x = M.road.x + ROAD.jeep[0],
+    z = -HH + ARRIVE.z,
+    h = e.b * S,
+    dx = x - F[h + O.PX],
+    dz = z - F[h + O.PZ];
+  for (const b of [e.b, e.scr].concat(e.wh)) {
+    const ob = b * S;
+    w.setPos(b, F[ob + O.PX] + dx, F[ob + O.PY], F[ob + O.PZ] + dz);
+    w.setVel(b, 0, 0, 0);
+    F[ob + O.WX] = F[ob + O.WY] = F[ob + O.WZ] = 0;
+    w.wake(b);
+  }
+  // beside the driver's door, then in, as GET IN puts him
+  const q = vehWorld(w, e.b, JEEP.hull.hx + 0.45, 0, JEEP.seat[2]),
+    ob = o.b * S,
+    mx = q[0] - F[ob + O.PX],
+    mz = q[2] - F[ob + O.PZ];
+  w.setPos(o.b, q[0], F[ob + O.PY], q[2]);
+  if (o.gun) {
+    const gb = o.gun.b * S;
+    w.setPos(o.gun.b, F[gb + O.PX] + mx, F[gb + O.PY], F[gb + O.PZ] + mz);
+  }
+  if (!applyJeepSeat(g)) return false;
+  e.fuel = ARRIVE.fuel; // the last of it: enough to come up the road and in through the gap at a crawl, the engine starved and faltering
+  e.well = null;
+  s.arrive = { t0: s.steps | 0, x, die: 0, still: 0 };
+  return true;
+}
+// the driver's stick while he drives in: up the road's middle; after the engine dies, nothing (so it does not crank) and the wheels left to roll
+function arriveStick(g, e, v) {
+  const s = g.s,
+    A = s.arrive,
+    F = g.w.F,
+    h = e.b * S;
+  if (!A.die && !e.on && !(e.crank > 0) && (s.steps | 0) - A.t0 > 30) A.die = s.steps | 0;
+  if (A.die) return null;
+  const dx = A.x - F[h + O.PX],
+    l = Math.hypot(dx, ARRIVE.look);
+  return [(dx / l) * ARRIVE.mag, (ARRIVE.look / l) * ARRIVE.mag];
+}
+// after each step: it has come to rest with the engine dead (or the time has run out), and the player takes over
+function arriveAfter(g, e, v) {
+  const s = g.s,
+    A = s.arrive;
+  A.still = A.die && Math.abs(v) < 0.05 ? A.still + 1 : 0;
+  if (A.still > 20 || (s.steps | 0) - A.t0 > ARRIVE.cap) {
+    s.arrive = null;
+    s.arrived = 1;
+  }
+}
 function jeepFwd(g, e) {
   const F = g.w.F,
     r = e.b * S + O.R0;
@@ -294,9 +359,11 @@ function jeepStep(g) {
     inIt = !!s.drive;
   let thr = 0,
     stT = 0;
-  if (inIt && s.stick && e.on) {
+  const AR = inIt && s.arrive ? s.arrive : null,
+    stk = AR ? arriveStick(g, e, v) : s.stick; // (version 125) driving in, the driver is not the player
+  if (inIt && stk && e.on) {
     // the stick says where he wants to go, on the ground as he sees it: he steers toward it, or backs toward it when it lies well behind
-    const st = s.stick,
+    const st = stk,
       mag = Math.min(1, Math.hypot(st[0], st[1]));
     if (mag > 0.12) {
       const ux = st[0] / mag,
@@ -360,7 +427,7 @@ function jeepStep(g) {
         radio(g, 'YOU', 'The engine coughs and dies. The tank is all but dry.');
       }
     }
-  } else if (e.crank > 0 || (s.stick && Math.hypot(s.stick[0], s.stick[1]) > 0.12)) {
+  } else if (e.crank > 0 || (stk && Math.hypot(stk[0], stk[1]) > 0.12)) {
     // cranking: it catches if petrol reaches the pickup by the time the starter has turned it over
     e.crank = (e.crank || 0) + DT;
     if (e.crank >= JTANK.crank) {
@@ -389,6 +456,7 @@ function jeepStep(g) {
         same = vt * v >= 0 && Math.abs(vt) >= Math.abs(v) - 0.3;
       w.hingeDrive(h, vt / Wd.r, same ? Tw * Math.max(0.25, Math.abs(thr)) : Math.max(Tw, JEEP.brake)); // (version 121) the stick part way is the pedal part way down
     } else if (thr !== 0) w.hingeDrive(h, 0, JEEP.roll);
+    else if (AR && AR.die) w.hingeDrive(h, 0, (s.steps | 0) - AR.die < ARRIVE.coast * 60 ? JEEP.roll : JEEP.brake * ARRIVE.brake); // (version 125) it rolls a moment, then he brakes gently
     else w.hingeDrive(h, 0, JEEP.brake);
   }
   // how fast each wheel turns on its axle now (for the next step's fuel)
@@ -408,7 +476,8 @@ function jeepStep(g) {
     const burn = Math.min(e.well, JEEP.idle * DT + work / (JEEP.eff * JEEP.JL)); // (version 121) all of it from the well
     e.fuel = Math.max(0, e.fuel - burn);
     e.well -= burn;
-    if (s.steps % 30 === 0) {
+    if (s.steps % 30 === 0 && !s.arrive) {
+      // (version 125) not while it drives in: the dead do not hear the drive in (ARRIVE)
       const load = Math.min(1, Math.abs(thr));
       noise(g, F[e.b * S + O.PX], F[e.b * S + O.PZ], JEEP.noise[0] + (JEEP.noise[1] - JEEP.noise[0]) * load, 'engine');
     }
@@ -438,6 +507,7 @@ function jeepStep(g) {
     F[o.b * S + O.WZ] = 0;
   }
   if (inIt) s.walk = null;
+  if (s.arrive) arriveAfter(g, e, v);
 }
 // after the world's step: out through the gate with enough to get home ends the mission
 function jeepAfter(g) {
@@ -652,10 +722,12 @@ function jeepUse(g) {
     const fast = Math.abs(jeepSpeed(g, e)) > JEEP.outV;
     return {
       eid: e.id,
-      cmd: fast ? null : ['J'],
+      cmd: fast || s.arrive ? null : ['J'],
       name: JEEPN,
       act: 'GET OUT',
-      tool: e.on
+      tool: s.arrive
+        ? 'Driving in on the last of the petrol.'
+        : e.on
         ? 'The engine is running.'
         : e.crank > 0
           ? 'Cranking the engine.'
@@ -663,7 +735,7 @@ function jeepUse(g) {
       skill: '',
       note,
       noise: null,
-      why: fast ? 'Slow down first.' : '',
+      why: fast && !s.arrive ? 'Slow down first.' : '',
     };
   }
   if (jeepTrunk(g)) return null; // the trunk is searched like a place (cacheNear)
