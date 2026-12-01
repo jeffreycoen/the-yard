@@ -320,6 +320,13 @@ function grenBlast(g, x, y, z, by, big) {
      container, whose spheres reach metres past them) had every line "bound" for that thing a few centimetres out, those filled the GREN.cap places, and a zombie 2 m
      from the burst got 4 fragments of the 14 on their way to it, or none. */
   const rays = [];
+  /* (version 153) a rope that still holds a load is something a fragment can strike too. Ropes are not bodies, so no line was ever bound for one and no fragment was
+     flown at one: a grenade going off beside the log pile's rope could not cut it. A line that passes within the fragment's and the rope's half widths of a held
+     rope is flown now, ahead of those bound for things; what it does to the rope is rigRounds' (rigs.js), as for any round. */
+  const ropes = [];
+  if (s.rigs && !big)
+    for (const e of rigList(g)) if (e.st === ST.OK && Math.hypot(e.P[0] - x, e.P[2] - z) < GREN.reach) for (const sg of rigRope(g, e)) ropes.push(sg);
+  const ropeR = RND.frag.d / 2 + RIGC.rope.d / 2;
   for (let i = 0; i < (big ? 0 : GREN.n); i++) {
     const u = 2 * rng.f() - 1,
       a = 2 * Math.PI * rng.f(),
@@ -339,6 +346,16 @@ function grenBlast(g, x, y, z, by, big) {
       if (d >= 0 && d < best) {
         best = d;
         flesh = typeof wt !== 'number' || (entOfBody(g, wt) || {}).t === 'op' ? 0 : 1;
+      }
+    }
+    for (const sg of ropes) {
+      const hit = rigSegs([x, y, z, x + ux * GREN.reach, y + uy * GREN.reach, z + uz * GREN.reach], sg);
+      if (hit[0] >= ropeR) continue;
+      const t = hit[1],
+        d = (sg[0] + (sg[3] - sg[0]) * t - x) * ux + (sg[1] + (sg[4] - sg[1]) * t - y) * uy + (sg[2] + (sg[5] - sg[2]) * t - z) * uz;
+      if (d > 0 && d < best + 0.02) {
+        best = Math.min(best, d);
+        flesh = 0;
       }
     }
     if (best < 1e9) rays.push([best, i, ux, uy, uz, flesh]);

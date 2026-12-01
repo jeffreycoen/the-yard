@@ -529,11 +529,11 @@ function rigRounds(g) {
         for (const b of rigBods(e)) w.wake(b);
         if (left < rigTension(g, e)) {
           rigLoose(g, e, 'shot');
-          radio(g, 'MOTH', 'The shot cut the rope. The ' + RIGC.load[e.lk].n.toLowerCase() + ' is loose.');
+          radio(g, 'MOTH', (p.wid === 'frag' ? 'A fragment' : 'The shot') + ' cut the rope. The ' + RIGC.load[e.lk].n.toLowerCase() + ' is loose.');
         } else
           radio(
             g,
-            'MOTH', 'The shot nicked the rope' + (e.cutS > 0.5 ? ', badly' : '') + '. It is still holding.',
+            'MOTH', (p.wid === 'frag' ? 'A fragment' : 'The shot') + ' nicked the rope' + (e.cutS > 0.5 ? ', badly' : '') + '. It is still holding.',
           );
         break;
       }
