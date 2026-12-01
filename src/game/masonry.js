@@ -653,6 +653,7 @@ function wallBlast(g, x, y, z, imp, far, kpa) {
 function wallTouch(g, zw) {
   const s = g.s,
     w = g.w;
+  if (s.stones) stoneTouch(g, zw); // (version 131) coldsnap's field walls (stonewall.js)
   if (!s.walls && !s.stones) return;
   let hit = null,
     pressed = null;
@@ -664,7 +665,7 @@ function wallTouch(g, zw) {
     if (!pr || pr.ext == null || !c.rv || !(c.pn > 0) || !lk || !lk._zm) continue;
     if (c.fz) continue; // (version 130) the part was held by rule in this solve (as rigs.js rigTouch): it stopped the masonry as a fixed thing would, which it is not. The touch has woken it; they meet for real from the next step
     const be = s.ents[w.I[pr.ext * NI + IO.OW]];
-    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'stone' && be.t !== 'pump' && be.t !== 'canopy')) continue; /* (version 115) and the gas station's pumps and canopy */
+    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'pump' && be.t !== 'canopy')) continue; /* (version 115) and the gas station's pumps and canopy. (version 131) Not coldsnap's stones: stonewall.js stoneTouch gives them coldsnap's rule */
     if (c.n.y > RIGC.crush.down && be.t !== 'pump' && be.t !== 'canopy') {
       // (version 130) masonry lying on the part, pressing it down: the push this step, newtons, and the weight of what presses (crushStep, below)
       if (lk._mN !== PN) {
@@ -827,7 +828,7 @@ function wallOnHim(g) {
     if (a !== o.b && b !== o.b) continue;
     const other = a === o.b ? b : a,
       be = s.ents[w.I[other * NI + IO.OW]];
-    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'stone')) continue;
+    if (!be || (be.t !== 'wallb' && be.t !== 'wslab')) continue; // (version 131) coldsnap's stones harm him by coldsnap's rule (stonewall.js stoneStep)
     const q = c * C.CS,
       sg = b === o.b ? 1 : -1,
       fy = (sg * (CF[q + C.C_NX + 1] * CF[q + C.C_JN])) / DT; // up on him; pressed down is negative

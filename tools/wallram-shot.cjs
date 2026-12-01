@@ -31,7 +31,8 @@ const path = require('path');
     const s0 = await p.evaluate(() => G.app.A.g.s.steps | 0);
     await p.waitForFunction((t) => (G.app.A.g.s.steps | 0) >= t, s0 + n, { timeout: 900000 });
   };
-  await p.evaluate((v) => {
+  const ZAT = process.env.ZAT ? process.env.ZAT.split(';').map((q) => q.split(',').map(Number)) : []; // x,z,yaw of the dead to stand behind the wall
+  await p.evaluate(([v, zat]) => {
     const g = G.app.A.g,
       Gm = G.game,
       w = g.w,
@@ -42,13 +43,14 @@ const path = require('path');
       h = e.b * S,
       r = h + 39;
     for (const z of Gm.zEnts(g)) z.st = 5; // the dead are out of play for the pictures
+    for (const q of zat) Gm.spawnZ(g, q[0], q[1], q[2]); // but for these, when asked for
     const x = F[h] + F[r] * 1.4 - F[r + 2] * 0.4,
       z = F[h + 2] + F[r + 6] * 1.4 - F[r + 8] * 0.4;
     w.setPos(o.b, x, F[o.b * S + 1], z);
     if (o.gun) w.setPos(o.gun.b, x, F[o.gun.b * S + 1], z);
     e.fuel = 3;
     Gm.JEEP.vmax = v;
-  }, vmax);
+  }, [vmax, ZAT]);
   await wait(60);
   console.log('[' + nm + '] in', await p.evaluate(() => G.game.cmd(G.app.A.g, ['J'])));
   await wait(30);
@@ -65,6 +67,12 @@ const path = require('path');
   console.log('[' + nm + '] keys', JSON.stringify(best));
   await p.screenshot({ path: out + '/' + nm + '-' + tag + '-1-seated.png' });
   for (const k of best[0]) await p.keyboard.down(k);
+  if (process.env.FULL) // drive at full stick straight along DIR: the move command the page sends is rewritten to it
+    await p.evaluate((d) => {
+      const Gm = G.game,
+        c0 = Gm.cmd;
+      Gm.cmd = (g, c) => c0(g, c && c[0] === 'w' && c.length >= 4 ? ['w', c[1], Math.round(d[0] * 100), Math.round(d[1] * 100)] : c);
+    }, DIR);
   const shots = [70, 25, 25, 30, 60];
   for (let i = 0; i < shots.length; i++) {
     await wait(shots[i]);

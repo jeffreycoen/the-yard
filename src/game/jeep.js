@@ -262,7 +262,7 @@ function applyArrive(g) {
     M = g.M,
     w = g.w,
     F = w.F;
-  if (!s.yard || !e || !o || !alive(o) || s.drive || s.arrive || s.arrived || !M.road || (s.steps | 0) > 0) return false;
+  if (!s.yard || !e || !o || !alive(o) || s.drive || s.arrive || s.arrived || !M.road || (s.steps | 0) > 0 || G._jeepAt) return false; // a test that puts the jeep (G._jeepAt) has no drive-in
   const x = M.road.x + ROAD.jeep[0],
     z = -HH + ARRIVE.z,
     h = e.b * S,
