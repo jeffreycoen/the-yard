@@ -133,6 +133,83 @@
         1,
       );
   }
+  // (trial models) a sculpted mesh at a point of the current body, turned ax about its x axis, scaled s (models.js; only with ?models=real)
+  function meshPart(id, lx, ly, lz, ax, sx, sy, sz) {
+    rot(lx, ly, lz);
+    let qx = bqx,
+      qy = bqy,
+      qz = bqz,
+      qw = bqw;
+    if (ax) {
+      const h = ax * 0.5,
+        sn = Math.sin(h),
+        c = Math.cos(h);
+      qw = bqw * c - bqx * sn;
+      qx = bqw * sn + bqx * c;
+      qy = bqy * c + bqz * sn;
+      qz = bqz * c - bqy * sn;
+    }
+    RR.pushMesh(id, bx + T[0], by + T[1], bz + T[2], qx, qy, qz, qw, sx || 1, sy || 1, sz || 1, tint * tr, tint * tg, tint * tb, MAT.CLOTH, 1);
+  }
+  function pm(id, lx, ly, lz, ax) {
+    meshPart(id, fx + (lx || 0), fy + (ly || 0) * fcs - (lz || 0) * fsn, fz + (ly || 0) * fsn + (lz || 0) * fcs, fa + (ax || 0));
+  }
+  // a mesh whose -y runs from point a toward point b (body coordinates), its z kept as near the pole p as it can be
+  function pmSeg(id, a, b2, p) {
+    let dx = b2[0] - a[0],
+      dy = b2[1] - a[1],
+      dz = b2[2] - a[2];
+    const l = Math.hypot(dx, dy, dz) || 1e-6;
+    const yx = -dx / l,
+      yy = -dy / l,
+      yz = -dz / l; // local +y points back up the limb
+    let zx = p[0],
+      zy = p[1],
+      zz = p[2];
+    const d = zx * yx + zy * yy + zz * yz;
+    zx -= d * yx;
+    zy -= d * yy;
+    zz -= d * yz;
+    const zl = Math.hypot(zx, zy, zz) || 1;
+    zx /= zl;
+    zy /= zl;
+    zz /= zl;
+    const xx = yy * zz - yz * zy,
+      xy = yz * zx - yx * zz,
+      xz = yx * zy - yy * zx;
+    // rotation matrix columns x, y, z -> quaternion
+    const tr0 = xx + yy + zz;
+    let w, x, y, z;
+    if (tr0 > 0) {
+      const S2 = Math.sqrt(tr0 + 1) * 2;
+      w = 0.25 * S2;
+      x = (zy - yz) / S2;
+      y = (xz - zx) / S2;
+      z = (yx - xy) / S2;
+    } else if (xx > yy && xx > zz) {
+      const S2 = Math.sqrt(1 + xx - yy - zz) * 2;
+      w = (zy - yz) / S2;
+      x = 0.25 * S2;
+      y = (xy + yx) / S2;
+      z = (xz + zx) / S2;
+    } else if (yy > zz) {
+      const S2 = Math.sqrt(1 + yy - xx - zz) * 2;
+      w = (xz - zx) / S2;
+      x = (xy + yx) / S2;
+      y = 0.25 * S2;
+      z = (yz + zy) / S2;
+    } else {
+      const S2 = Math.sqrt(1 + zz - xx - yy) * 2;
+      w = (yx - xy) / S2;
+      x = (xz + zx) / S2;
+      y = (yz + zy) / S2;
+      z = 0.25 * S2;
+    }
+    const q = quatMul(bqw, bqx, bqy, bqz, w, x, y, z);
+    rot(a[0], a[1], a[2]);
+    RR.pushMesh(id, bx + T[0], by + T[1], bz + T[2], q[1], q[2], q[3], q[0], 1, 1, 1, tint * tr, tint * tg, tint * tb, MAT.CLOTH, 1);
+  }
+  const REAL = () => RR && RR.models === 'real' && !ghost && G.models;
   // ---- figures: built from rounded boxes, balls and tapering round limbs, in sub-frames that turn about the body's x axis ----
   const BOXS = 0,
     ELL = 1,
@@ -271,6 +348,16 @@
       b = 0.27 * k,
       eR = elbow(R0, gR, a, b, pR),
       eL = elbow(L0, gL, a, b, pL);
+    if (REAL() && L === LOOK.rook) {
+      for (const [S0, E, Hd, P, sd] of [
+        [R0, eR, gR, pR, 1],
+        [L0, eL, gL, pL, -1],
+      ]) {
+        pmSeg(G.models.rook(RR, 'upper', L, sd), S0, E, [0, 0, 1]);
+        pmSeg(G.models.rook(RR, 'fore', L, sd), E, Hd, [0, 0, 1]);
+      }
+      return;
+    }
     for (const [S0, E, Hd] of [
       [R0, eR, gR],
       [L0, eL, gL],
@@ -533,6 +620,13 @@
       th = len * 0.24,
       sh = len * 0.215;
     sub(0, 0, 0, a);
+    if (st === 'rook' && REAL()) {
+      pm(G.models.rook(RR, 'thigh', L, side));
+      sub(0, -2 * th, 0, bend);
+      pm(G.models.rook(RR, 'shin', L, side));
+      fr(ox, oy, oz, oa);
+      return;
+    }
     p2(0, -th, 0, 0.098 * k, th + 0.03, 0.106 * k, CYL + 0.24, L.suit2, L.m2);
     if (st === 'moth' && side > 0) {
       p2(0.085, -th * 0.9, 0.01, 0.022, 0.075, 0.05, SOFT, L.gear, MAT.GEAR);
@@ -566,6 +660,12 @@
   // an arm from the shoulder (the current frame). The frame is left at the forearm, so a caller can put something in the hand
   function arm(L, k, a, bend, side, st) {
     sub(0, 0, 0, a);
+    if (st === 'rook' && REAL()) {
+      pm(G.models.rook(RR, 'upper', L, side));
+      sub(0, -0.26, 0, bend);
+      pm(G.models.rook(RR, 'fore', L, side));
+      return;
+    }
     p2(0, 0, 0, 0.074 * k, 0.076 * k, 0.08 * k, ELL, L.suit, L.m);
     if (st === 'heavy') p2(side * 0.012, 0.03, 0, 0.1 * k, 0.07, 0.105 * k, SOFT, L.rig, MAT.METAL); // pauldron
     if (st === 'moth') p2(side * 0.03, -0.02, 0, 0.062, 0.05, 0.075, SOFT, L.rig, MAT.GEAR); // shoulder pad
@@ -608,6 +708,10 @@
   }
   // the trunk from the hip line (the current frame) up to the neck; u stretches it for taller figures
   function torso(L, k, u, st, pose) {
+    if (st === 'rook' && REAL()) {
+      pm(G.models.rook(RR, 'torso', L, 1));
+      return;
+    }
     p2(0, 0.035, 0, 0.176 * k, 0.1, 0.118 * k, SOFT, L.suit2, L.m2);
     p2(0, 0.215 * u, 0.0, 0.166 * k, 0.13 * u, 0.108 * k, SOFT, L.suit, L.m);
     p2(0, 0.375 * u, 0.004, 0.205 * k, 0.15 * u, 0.126 * k, SOFT, L.suit, L.m);
@@ -744,6 +848,10 @@
   // the head, about its own centre (the current frame)
   function head(L, st, pose) {
     const lit = !pose.off;
+    if (st === 'rook' && REAL()) {
+      pm(G.models.rook(RR, 'head', L, 1));
+      return;
+    }
     if (st === 'moth') {
       p2(0, 0, 0, 0.112, 0.13, 0.118, ELL, L.hood, MAT.CLOTH);
       p2(0, 0.012, 0.062, 0.1, 0.034, 0.062, SOFT, L.gear, MAT.GEAR); // goggle band
@@ -1522,7 +1630,8 @@
       tint = dead ? 0.45 : 1;
       if (e && e.t === 'zdead') {
         // the yard's dead, drawn as a dead person on the real links of coldsnap's machine; every piece sits inside its own link's box, so what is seen is what is struck
-        const LK = zLook(((g.s.seed | 0) + Math.imul(e.id + 1, 0x9e3779b1)) | 0),
+        const LKS = ((g.s.seed | 0) + Math.imul(e.id + 1, 0x9e3779b1)) | 0,
+          LK = zLook(LKS),
           /* each zombie its own look */ li2 = i > 6 && i < 13 ? i - 6 : i,
           left = i >= 1 && i <= 6,
           SK = LK.SK,
@@ -1606,6 +1715,10 @@
             blob(bx, bz, by - hy * 0.5, i === 0 ? 0.3 : 0.34);
             if (i === 13 && by < 0.42) track(b, bx, bz, 0.3, 0.3, 0.2);
           }
+        }
+        if (REAL()) {
+          if (i !== 23) meshPart(G.models.zombie(RR, i, LK, LKS >>> 0, hx, hy, hz), 0, 0, 0, 0);
+          return;
         }
         if (i === 0) {
           // hips: trousers, a belt with its buckle, the shirt tail hanging out behind, a dark stain
@@ -2053,6 +2166,18 @@
         ODK = [0.2, 0.25, 0.16],
         TYRE = [0.07, 0.07, 0.08],
         SEAT = [0.165, 0.184, 0.153];
+      if (REAL()) {
+        if (b === e.b) {
+          const id = G.models.jeepBody(RR, hx, hy, hz);
+          rot(0, 0, 0);
+          RR.pushMesh(id, bx + T[0], by + T[1], bz + T[2], bqx, bqy, bqz, bqw, 1, 1, 1, OD[0] * 1.1, OD[1] * 1.1, OD[2] * 1.1, MAT.PAINT, 1);
+          return;
+        }
+        if (b !== e.scr) {
+          meshPart(G.models.wheel(RR, hx, 0.11), 0, 0, 0, 0);
+          return;
+        }
+      }
       if (b === e.b) {
         part(0, 0, 0, hx, hy, hz, 2, OD, MAT.PAINT); // the hull
         part(0, hy - 0.02, 0.15, hx * 0.92, 0.03, hz * 0.55, 0, ODK, MAT.PAINT); // the well he sits in
@@ -2225,6 +2350,10 @@
       if (b !== e.beam) part(0, -hy + 0.015, 0, hx * 2.6, 0.015, hz * 2.6, 0, CHAIN, MAT.METAL); // a post's foot plate
       return;
     }
+    if (kind === K.CRATE && e && e.t === 'pump' && REAL()) {
+      meshPart(G.models.pump(RR, hx, hy, hz), 0, 0, 0, 0);
+      return;
+    }
     if (kind === K.CRATE && e && e.t === 'pump') {
       // a fuel pump (version 104): a white cabinet with a red band, a dead display and a hose on its hook either side
       part(0, 0, 0, hx, hy, hz, 2, [0.78, 0.78, 0.74], MAT.PAINT);
@@ -2306,6 +2435,10 @@
         } else if (ce.look === 'jerry') {
           // (version 103) a 20 litre jerry can, red, its three handles on top and the cross pressed into its sides
           const RED = [0.55, 0.12, 0.08];
+          if (REAL()) {
+            meshPart(G.models.jerry(RR, hx, hy, hz, RED), 0, 0, 0, 0);
+            return;
+          }
           part(0, 0, 0, hx, hy, hz, 2, RED, MAT.METAL);
           for (const sx of [-0.55, 0, 0.55]) part(hx * sx, hy + 0.03, 0, 0.025, 0.03, hz * 0.5, 2, RED, MAT.METAL);
           part(hx * 0.7, hy + 0.035, 0, 0.03, 0.035, 0.03, 3, [0.2, 0.2, 0.2], MAT.METAL); // the spout
@@ -2377,6 +2510,10 @@
     let mat = km[0],
       col = km[1];
     const sph = I[b * NI + IO.SH] === 0;
+    if (kind === K.CRATE && !sph && REAL() && !(e && e.t)) {
+      meshPart(G.models.crate(RR, hx, hy, hz, [0.62, 0.46, 0.28]), 0, 0, 0, 0);
+      return;
+    }
     if (ghost) {
       RR.push(
         bx,
@@ -3237,6 +3374,7 @@
       }
       if (pass === 0) {
         R.nOps = R.n;
+        R.mOps = R.mn | 0;
         R.silA = g.s.hide ? 0.14 : 0.5; // (version 120) under the box or shut in, his see-through shape is faint, so the box or the place shows
       }
     }

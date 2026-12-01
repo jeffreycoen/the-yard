@@ -40,6 +40,7 @@ function boot1() {
     /* no storage */
   }
   const q = new URLSearchParams(location.search);
+  if (q.get('models') === 'real') A.r.models = 'real'; // TRIAL sculpted models (models.js): the dead, the survivor and the jeep rebuilt as smooth meshes
   if (q.get('look') && A.r.setLook) A.r.setLook(parseInt(q.get('look'), 10) || 0); // TRIAL art styles (looks.js): 1 grey day, 2 ink, 3 pixel, 4 toy; none without it
   A.perf = q.get('perf') === '1'; // (version 129) the frame's costs shown on the screen (frame.js)
   if (A.perf) {

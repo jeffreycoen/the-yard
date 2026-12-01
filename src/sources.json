@@ -61,6 +61,8 @@
   "tests.js",
   "render.js",
   "looks.js",
+  "sculpt.js",
+  "models.js",
   "scene.js",
   {
     "name": "app.js",

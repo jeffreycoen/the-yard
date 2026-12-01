@@ -29,7 +29,7 @@
   };
   const VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 nrm;
-layout(location=2) in vec4 i0; layout(location=3) in vec4 i1; layout(location=4) in vec4 i2; layout(location=5) in vec4 i3;
+layout(location=2) in vec4 i0; layout(location=3) in vec4 i1; layout(location=4) in vec4 i2; layout(location=5) in vec4 i3; layout(location=6) in vec4 vcol;
 uniform mat4 uVP; uniform mat4 uLVP; uniform float uShadow;
 out vec3 vN; out vec3 vW; out vec4 vL; out vec4 vC; out float vF; out vec3 vLoc; out vec3 vLN; out vec3 vS;
 vec3 qrot(vec4 q, vec3 v){ return v + 2.0*cross(q.xyz, cross(q.xyz, v) + q.w*v); }
@@ -37,6 +37,7 @@ void main(){
   vec3 lp; vec3 ln;
   float shp = floor(i0.w + 0.01), tp = i0.w - shp;
   if (shp < 0.5) { lp = p * i2.xyz; ln = nrm; }
+  else if (shp > 4.5) { lp = p * i2.xyz; ln = normalize(nrm / i2.xyz); } // (trial models) a sculpted mesh, in metres, scaled per instance
   else if (shp < 1.5) { vec3 d = normalize(p); lp = d * i2.xyz; ln = normalize(d / i2.xyz); }
   else if (shp < 2.5) { vec3 a = abs(p), a2 = a * a; float k = sqrt(sqrt(dot(a2, a2))); lp = p / k * i2.xyz; ln = normalize(sign(p) * a2 * a / i2.xyz); } // rounded box
   else { // round limb along y: tp is how much the lower end narrows; the ends are domed (shape 4: nearly flat ends, for a wheel)
@@ -47,9 +48,9 @@ void main(){
     ln = normalize(mix(sn, vec3(0.0, sign(p.y), 0.0), capv * dome));
   }
   vec3 w = qrot(i1, lp) + i0.xyz;
-  vN = qrot(i1, ln); vW = w; vL = uLVP * vec4(w, 1.0); vC = vec4(i3.rgb, i2.w); vF = i3.w; vLoc = p; vLN = nrm; vS = i2.xyz;
+  vN = qrot(i1, ln); vW = w; vL = uLVP * vec4(w, 1.0); vC = vec4(i3.rgb * vcol.rgb, i2.w); vF = vcol.a > -0.5 ? vcol.a : i3.w; vLoc = p; vLN = nrm; vS = i2.xyz;
   gl_Position = uVP * vec4(w, 1.0);
-  if (uShadow > 0.5 && (abs(i3.w - 7.0) < 0.5 || abs(i3.w - 11.0) < 0.5 || abs(i3.w - 13.0) < 0.5 || abs(i3.w - 14.0) < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (uShadow > 0.5 && (abs(vF - 7.0) < 0.5 || abs(vF - 11.0) < 0.5 || abs(vF - 13.0) < 0.5 || abs(vF - 14.0) < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
   const FS = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
@@ -65,6 +66,7 @@ void main(){
   if (uFlat > 0.5) { o = uFlatC; return; }
   int m = int(vF + 0.5);
   vec3 n = normalize(vN);
+  if (!gl_FrontFacing) n = -n; // (trial models) a one-sided sheet seen from behind is lit from its own side
   vec3 base = vC.rgb;
   vec3 lm = vLoc * vS;
   vec2 fc = abs(vLN.x) > 0.5 ? vLoc.zy : (abs(vLN.y) > 0.5 ? vLoc.xz : vLoc.xy);
@@ -207,6 +209,17 @@ void main(){
       spec = 0.35;
     }
     edgeK = 0.6;
+  } else if (m >= 21 && m <= 29) { // (trial models) the sculpted meshes' surfaces, worked out in the world so they keep their size on any mesh
+    vec3 wq = vW * 260.0; float fine = vnoise(wq.xy + wq.z * 0.7) * 0.5 + vnoise(wq.zy * 1.3 + 7.0) * 0.5;
+    if (m == 21) { base *= 0.9 + 0.16 * fine; spec = 0.1 + 0.1 * fine; } // dead skin: pores, a waxy sheen
+    else if (m == 22) { float wv = vnoise(vW.xy * 900.0 + vW.z * 600.0) * 0.5 + vnoise(vW.zy * 900.0) * 0.5; base *= 0.86 + 0.2 * wv; base *= 0.9 + 0.12 * fine; } // worn cloth: weave and wear
+    else if (m == 23) { base *= 0.85 + 0.25 * fine; spec = 0.35; } // leather, rubber
+    else if (m == 24) { base *= 0.8 + 0.3 * fine; spec = 0.9; } // wet blood
+    else if (m == 25) { base *= 0.9 + 0.12 * fine; spec = 0.25; } // bone, teeth
+    else if (m == 26) { spec = 1.2; } // an eye's wet gloss
+    else if (m == 27) { float st = vnoise(vec2(vW.x * 1600.0 + vW.z * 1600.0, vW.y * 90.0)); base *= 0.75 + 0.45 * st; spec = 0.3 * st; } // hair in strands
+    else if (m == 28) { base = mix(base * 0.4, vec3(0.55, 0.62, 0.72), 0.35); spec = 1.4; } // glass
+    else if (m == 29) { base *= 0.85 + 0.25 * fine; spec = 0.05; } // tyre rubber
   } else if (m == 15) {
     base = mix(vec3(0.82, 0.16, 0.12), vec3(0.9, 0.9, 0.92), step(0.0, lm.y)); spec = 0.2;
   }
@@ -217,7 +230,7 @@ void main(){
     sh = 0.25 * (texture(uSh, vec3(sc.xy + vec2(-ts, -ts), zb)) + texture(uSh, vec3(sc.xy + vec2(ts, -ts), zb)) + texture(uSh, vec3(sc.xy + vec2(-ts, ts), zb)) + texture(uSh, vec3(sc.xy + vec2(ts, ts), zb)));
   }
   float nl = dot(n, -uLD);
-  float wrap = (m == 10 || m == 18 || m == 19) ? 0.35 : (m == 17 ? 0.15 : 0.0);
+  float wrap = (m == 10 || m == 18 || m == 19 || m == 21 || m == 22 || m == 27) ? 0.35 : ((m == 17 || m == 23) ? 0.15 : 0.0);
   float dif = clamp((nl + wrap) / (1.0 + wrap), 0.0, 1.0) * sh;
   vec3 lit = mix(vec3(0.115, 0.135, 0.20), vec3(0.24, 0.30, 0.44), n.y * 0.5 + 0.5) + vec3(0.60, 0.70, 0.95) * dif * 0.92;
   float glowK = 1.0;
@@ -237,7 +250,7 @@ void main(){
   glow *= glowK;
   lit += glow;
   vec3 col = base * lit + spec * (dif * vec3(0.6, 0.7, 0.9) + glow * 0.5);
-  if (m == 10 || m == 17 || m == 18 || m == 19) { // figures: a cool edge light from the sky, so a body reads round and stands off the snow
+  if (m == 10 || m == 17 || m == 18 || m == 19 || (m >= 21 && m <= 27)) { // figures: a cool edge light from the sky, so a body reads round and stands off the snow
     float rim = 1.0 - max(dot(n, uEye), 0.0); col += base * vec3(0.21, 0.25, 0.34) * (1.0 - rim) * (1.0 - 0.6 * dif); rim *= rim * rim; // and a faint light from where he is watched from, so the side turned from the moon keeps its shape
     col += base * vec3(0.55, 0.70, 1.0) * rim * (0.35 + 0.65 * clamp(n.y + 0.6, 0.0, 1.0)) * 0.9;
   }
@@ -549,6 +562,8 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
   }
   // ---- instance list ----
   Renderer.prototype.begin = function () {
+    this.mn = 0;
+    this.mOps = 0;
     this.n = 0;
     this.nOps = 0;
     this.nGhost = 0;
@@ -594,6 +609,8 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     const gl = this.gl,
       U = this.U;
     this.draws = 0;
+    this.frameNo = (this.frameNo | 0) + 1;
+    this.mTris = 0;
     const W = this.canvas.width,
       H = this.canvas.height;
     cam.viewProj(this.vp);
@@ -617,8 +634,10 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     gl.bindVertexArray(this.vao);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
+    gl.vertexAttrib4f(6, 1, 1, 1, -1); // the cube's parts take the instance's colour and material whole
     gl.drawElementsInstanced(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_SHORT, 0, nSolid);
     this.draws++;
+    if (this.mn > 0) this.drawMeshes(0, this.mn);
     gl.colorMask(true, true, true, true);
     // LOOKS (trial): with ?look=N the scene is drawn into a picture of its own and finished by looks.js; without it, straight to the screen as before
     const tgt = this.look && this.lookTarget ? this.lookTarget(W, H) : null;
@@ -655,11 +674,13 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     gl.uniform1i(U.uSh, 0);
     // everything but the operative first, then the operative marking the stencil where it is visible
     this.range(this.nOps, nSolid - this.nOps);
-    if (this.nOps > 0) {
+    if (this.mn > (this.mOps | 0)) this.drawMeshes(this.mOps | 0, this.mn);
+    if (this.nOps > 0 || this.mOps > 0) {
       gl.enable(gl.STENCIL_TEST);
       gl.stencilFunc(gl.ALWAYS, 1, 255);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
       this.range(0, this.nOps);
+      if (this.mOps > 0) this.drawMeshes(0, this.mOps);
       gl.disable(gl.STENCIL_TEST);
     }
     // ground overlays (cones, rings)
@@ -678,6 +699,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
       gl.bindVertexArray(this.vao);
       this.range(0, this.nOps);
+      if (this.mOps > 0) this.drawMeshes(0, this.mOps);
       gl.disable(gl.STENCIL_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(true);
@@ -703,6 +725,108 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     if (ov && ov.top) this.drawOverlay(ov.top, true);
     gl.bindVertexArray(null);
     if (tgt) this.lookPost(tgt, W, H);
+  };
+  // ---- (trial models) SCULPTED MESHES: each is its own vertex buffer (position, normal, colour with material); its instances use the same 16-float record,
+  // shape 5, scale in i2. Instances are kept in their own list in the order they are pushed and drawn in runs of one mesh. ----
+  const MCAP = 6000;
+  Renderer.prototype.addMesh = function (pos, nrm, col, idx) {
+    const gl = this.gl;
+    if (!this.meshes) {
+      this.meshes = [];
+      this.minst = new Float32Array(MCAP * 16);
+      this.mids = new Int32Array(MCAP);
+      this.mbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.mbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, this.minst.byteLength, gl.DYNAMIC_DRAW);
+      this.msort = new Float32Array(MCAP * 16);
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const mk = (data, loc, n) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0);
+    };
+    mk(pos, 0, 3);
+    mk(nrm, 1, 3);
+    mk(col, 6, 4);
+    const ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.mbuf);
+    for (let k = 0; k < 4; k++) {
+      gl.enableVertexAttribArray(2 + k);
+      gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 64, k * 16);
+      gl.vertexAttribDivisor(2 + k, 1);
+    }
+    gl.bindVertexArray(null);
+    this.meshes.push({ vao, n: idx.length, tris: idx.length / 3 });
+    return this.meshes.length - 1;
+  };
+  Renderer.prototype.pushMesh = function (id, x, y, z, qx, qy, qz, qw, sx, sy, sz, r, g, b, mat, alpha) {
+    if (!this.meshes || this.mn >= MCAP) return;
+    const k = this.mn * 16,
+      a = this.minst;
+    a[k] = x;
+    a[k + 1] = y;
+    a[k + 2] = z;
+    a[k + 3] = 5;
+    a[k + 4] = qx;
+    a[k + 5] = qy;
+    a[k + 6] = qz;
+    a[k + 7] = qw;
+    a[k + 8] = sx;
+    a[k + 9] = sy;
+    a[k + 10] = sz;
+    a[k + 11] = alpha === undefined ? 1 : alpha;
+    a[k + 12] = r;
+    a[k + 13] = g;
+    a[k + 14] = b;
+    a[k + 15] = mat;
+    this.mids[this.mn] = id;
+    this.mn++;
+  };
+  // draws mesh instances [a, b): grouped by mesh into a sorted copy (uploaded once per frame, at the first call), one instanced draw per mesh
+  Renderer.prototype.drawMeshes = function (a, b) {
+    const gl = this.gl;
+    if (this.mUp !== this.frameNo) {
+      this.mUp = this.frameNo;
+      const nm = this.meshes.length,
+        cnt = (this.mCnt = new Int32Array(nm * 2 + 2));
+      // runs: [ops part, rest] each sorted by mesh
+      const order = [];
+      for (let i = 0; i < this.mn; i++) order.push(i);
+      const ops = this.mOps | 0;
+      order.sort((p, q) => (p < ops) - (q < ops) || this.mids[p] - this.mids[q] || p - q);
+      this.mOrder = order;
+      for (let j = 0; j < order.length; j++) this.msort.set(this.minst.subarray(order[j] * 16, order[j] * 16 + 16), j * 16);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.mbuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.msort, 0, this.mn * 16);
+    }
+    // the sorted list puts the rest first, then the ops; [a, b) is either [0, mOps) (ops) or [mOps, mn) (rest)
+    const ops = this.mOps | 0,
+      all = b - a === this.mn,
+      lo = all ? 0 : a === 0 ? this.mn - ops : 0,
+      hi = all ? this.mn : a === 0 ? this.mn : this.mn - ops;
+    let j = lo;
+    gl.disable(gl.CULL_FACE); // sheets (a coat's skirt, a hat's brim) are seen from both sides
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.mbuf);
+    while (j < hi) {
+      const id = this.mids[this.mOrder[j]];
+      let e = j;
+      while (e < hi && this.mids[this.mOrder[e]] === id) e++;
+      const M = this.meshes[id];
+      gl.bindVertexArray(M.vao);
+      for (let k = 0; k < 4; k++) gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 64, j * 64 + k * 16);
+      gl.drawElementsInstanced(gl.TRIANGLES, M.n, gl.UNSIGNED_INT, 0, e - j);
+      this.draws++;
+      this.mTris = (this.mTris || 0) + M.tris * (e - j);
+      j = e;
+    }
+    gl.enable(gl.CULL_FACE);
+    gl.bindVertexArray(this.vao);
   };
   Renderer.prototype.range = function (start, count) {
     const gl = this.gl;
