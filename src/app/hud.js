@@ -460,6 +460,14 @@ function refreshAct() {
     const ui = Gm.useInfo(g),
       hi = Gm.healInfo(g);
     $('tuse').disabled = !ui || ui.busy || (ui.verb == null && !ui.cmd);
+    // (version 137) while he is busy the button itself says so, with the seconds left and a bar filling across it: the looks that hide the card (Quiet,
+    // Between) showed nothing at all, so pouring the petrol looked like the button had done nothing, and walking off then stopped it
+    const tu = $('tuse');
+    tu.classList.toggle('busyb', !!(ui && ui.busy));
+    tu.style.background = ui && ui.busy ? 'linear-gradient(90deg,rgba(120,190,110,.75) ' + Math.round(ui.frac * 100) + '%,rgba(40,48,40,.85) ' + Math.round(ui.frac * 100) + '%)' : '';
+    if (ui && ui.busy) {
+      tu.innerHTML = ui.name.split(' ')[0].toUpperCase() + ' ' + ui.left + 's';
+    } else
     $('tuse').innerHTML =
       ui && !ui.busy && ui.act
         ? (ui.cmd && ui.cmd[0] === 'X' ? 'CUT' : ui.act.replace(' AGAIN', '').replace(' IT', '')) +

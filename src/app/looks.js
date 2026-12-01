@@ -235,6 +235,8 @@ const LOOKCSS =
   'body[data-look=quiet].lkon #twin .tsm{position:static;transform:none}' +
   'body[data-look=quiet].lkon #tuse{position:fixed;left:0;top:0;height:auto!important;padding:9px 16px;border-radius:22px;background:rgba(0,0,0,.66);border:1.5px solid rgba(255,255,255,.55);font-size:14px;color:#fff;white-space:nowrap;z-index:9}' +
   'body[data-look=quiet].lkon #tuse:disabled{display:none}' +
+  // (version 137) busy, the USE button shows the job and the seconds left in every look, never hidden or greyed (hud.js)
+  'body #tuse.busyb,body #tuse.busyb:disabled{display:block!important;opacity:1!important;color:#fff!important}' +
   'body[data-look=quiet].lkon #theal{position:fixed;left:0;top:0;right:auto;bottom:auto;width:auto;height:auto;padding:8px 16px;border-radius:22px;background:rgba(0,0,0,.66);border:1.5px solid #ff6b57;color:#ffb3a8;animation:none;box-shadow:none;z-index:9;white-space:nowrap}' +
   'body[data-look=quiet].lkon #theal small{display:inline;margin-left:6px}' +
   'body[data-look=quiet].lkon #tswp{position:fixed;right:10px;bottom:150px;width:120px;height:30px!important;background:none!important;border:0!important;color:#fff;text-shadow:0 1px 3px #000;font-weight:600;letter-spacing:0;font-size:12px;white-space:nowrap}' +

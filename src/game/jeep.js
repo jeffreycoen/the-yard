@@ -787,14 +787,26 @@ function applyJeepFill(g) {
   busyStart(g, { k: 'fill', c: e.id, L, n: Math.round(L * JEEP.pour * 60), txt: 'Pouring petrol into the jeep' });
   return true;
 }
+// (version 137) the petrol goes in a litre at a time as he pours, so the needle climbs while he works and what went in stays in if he stops
+function jeepFillTick(g, j) {
+  const s = g.s,
+    e = s.ents[j.c];
+  if (!e) return;
+  const want = Math.min(j.L, Math.floor((j.n0 - j.n + 1) / (JEEP.pour * 60))),
+    L = Math.min(want - (j.done | 0), s.kit.mats.petrol | 0);
+  if (L <= 0) return;
+  s.kit.mats.petrol -= L;
+  if (s.kit.mats.petrol <= 0) delete s.kit.mats.petrol;
+  e.fuel = Math.min(JEEP.tankL, e.fuel + L);
+  j.done = (j.done | 0) + L;
+}
 function jeepFillDone(g, j) {
   const s = g.s,
     e = s.ents[j.c];
   if (!e) return;
-  const L = Math.min(j.L, s.kit.mats.petrol | 0);
-  s.kit.mats.petrol -= L;
-  if (s.kit.mats.petrol <= 0) delete s.kit.mats.petrol;
-  e.fuel = Math.min(JEEP.tankL, e.fuel + L);
+  j.n = 0;
+  jeepFillTick(g, j);
+  const L = j.done | 0;
   radio(
     g,
     'YOU',
