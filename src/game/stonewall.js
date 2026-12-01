@@ -4,7 +4,7 @@
 // asleep until something disturbs it. Coldsnap's stones are 0.8 m cubes it calls 100 kg (that weight is a game's number, not stone's); these are smaller and
 // carry stone's real weight: a block of limestone 500 x 300 x 250 mm, 2300 kg a cubic metre, 86 kg, laid in running bond
 // one block thick, the ends of every other course a half block. Their joints are the brick walls' mortar locks (core.js MORTAR JOINTS, masonry.js), at the
-// same weathered lime's strength: under each block, wherever it lies over a block of the course below (or the ground), two locks, one at each face, each
+// same mortar's strength (sound mortar since version 127): under each block, wherever it lies over a block of the course below (or the ground), two locks, one at each face, each
 // holding a sixth of what that much bed holds; between neighbours in a course, one lock for the upright joint. A standing lattice of bricks could not stand
 // in this solver (276 bodies bend like rubber); two dozen blocks of five courses do, each lock starting out carrying the weight above it. One block
 // thick and 1.55 m high, a wall of them tips over its foot when pushed at the jeep's bumper with less than the jeep's whole engine (2.2 t on a 0.25 m

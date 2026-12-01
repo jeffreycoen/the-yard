@@ -77,7 +77,7 @@ function liveDist(g) {
 function applyWait(g, n, sx, sz, ax, az, fv, fq0, fq1, fp, fy, fr, hx, hz) {
   const s = g.s;
   if (s.arrive) {
-    sx = sz = null; /* (version 125) driving in: the sticks and buttons do nothing (jeep.js) */
+    sx = sz = null; /* (version 128) driving in: the sticks and buttons do nothing (jeep.js) */
     ax = az = fv = hx = hz = 0;
   }
   s.faceH = hx || hz ? [hx, hz] : null;

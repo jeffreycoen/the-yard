@@ -191,7 +191,7 @@ function frame(t) {
     hurtShow(g);
     sickShow(g);
   }
-  if (!A.replay && (A.arr || s.arrive)) arriveFrame(g); // (version 126) the jeep driving in (tips.js)
+  if (!A.replay && (A.arr || s.arrive)) arriveFrame(g); // (version 128) the jeep driving in (tips.js)
   if (A.intro) introCam();
   else if (s.live === 2 && !A.replay && Gm.alive(Gm.op(g))) {
     if (!A.focus && !A.mg) retStep(g, dt);

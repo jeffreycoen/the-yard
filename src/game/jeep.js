@@ -40,6 +40,19 @@ const JEEP = {
   seat: [0.36, 0.62, -0.42], // where he sits, the hull's own frame (x to its left)
   hold: 6000, // N: what he can hold on against in his seat (feet, hands on the wheel), on average over holdN steps, before a crash throws him out
   holdN: 6,
+  // (version 126) THE SEATBELT: a lap and shoulder belt, buckled when he sits down and undone when he gets out. It holds him to the seat as a spring holds:
+  // the webbing stretches, so a crash stops him over a hand's breadth instead of all at once, and what it pulls with is what it pulls on the jeep, back the
+  // other way. Its strength is the US seat belt standard's (FMVSS 209) for a belt's loop, 22,240 N, for each of its two parts, the lap and the shoulder, which
+  // share the pull, so it tears past 44,480 N (the figure from memory, not from a source checked here; it is the least a belt must hold). Its stiffness is my number from the same standard's stretch limits (the lap webbing may stretch a fifth
+  // and the shoulder webbing three tenths of its length at 11,120 N; with 1.2 m and 1.5 m of webbing, the two together come to about 60,000 N a metre).
+  // How fast it buckles and undoes, how much the webbing damps (a fifth of critical), and what the load does to his chest are my numbers: under 20 g it
+  // does nothing; past that each crash bruises his chest, 50 at 60 g (the 3 ms chest limit of the US crash standard FMVSS 208, from memory) and 100 at 100 g.
+  belt: 44480,
+  beltK: 60000,
+  beltZ: 0.2,
+  buckle: 1.5, // s to buckle up once he sits down
+  unbuckle: 1.0, // s to undo it before he can get out
+  chestG: [20, 60, 50], // g where it starts to hurt; g that does chestG[2] to his chest
   getIn: 1.0, // m from its side he must be
   outV: 2.0, // m/s: he gets out only when it is going slower than this
   pour: 2, // s to pour a litre
@@ -235,7 +248,7 @@ function jeepBrief(g) {
       ' litres to get home. Find petrol in the yard, pour it into the tank, and drive out through the gate in the north wall.',
   );
 }
-// (version 125) THE DRIVE IN: each game opens with the jeep coming up the road from the south end, Rook at the wheel, on the last of its petrol. The page
+// (version 128) THE DRIVE IN: each game opens with the jeep coming up the road from the south end, Rook at the wheel, on the last of its petrol. The page
 // sends ['A'] once, before any time has passed. The jeep is moved, as it stands, onto the road outside the south gap, facing north, and he is put in the
 // driver's seat as GET IN puts him. Until the engine has died and the jeep stands still, the driver is not the player: he holds the road's middle at
 // part throttle (ARRIVE.mag of the stick) on ARRIVE.fuel litres, and when the engine dies he lets it roll and brakes only once it is slow. The engine, the tank and the wheels
@@ -339,9 +352,43 @@ function jeepStep(g) {
     o = op(g),
     D = s.drive,
     Wd = JEEP.wheel;
-  // thrown out: what held him in the seat, averaged over the last JEEP.holdN steps, was more than he can hold on against
-  let thrown = false;
-  if (D && w.JI[D.j * C.JNI + C.JALIVE]) {
+  // thrown out: what held him in the seat, averaged over the last JEEP.holdN steps, was more than he can hold on against (no belt on: he holds on himself)
+  let thrown = false,
+    torn = false;
+  if (D && D.belt && o && alive(o)) {
+    // (version 126) belted: the belt and seat pull him toward the seat with the webbing's spring and damping, and pull the jeep back the other way
+    const p = jeepSeatW(g, e),
+      h = e.b * S,
+      ob = o.b * S,
+      rx = p[0] - F[h + O.PX],
+      ry = p[1] - F[h + O.PY],
+      rz = p[2] - F[h + O.PZ],
+      svx = F[h + O.VX] + F[h + O.WY] * rz - F[h + O.WZ] * ry,
+      svy = F[h + O.VY] + F[h + O.WZ] * rx - F[h + O.WX] * rz,
+      svz = F[h + O.VZ] + F[h + O.WX] * ry - F[h + O.WY] * rx,
+      m = F[ob + O.MASS],
+      c = 2 * JEEP.beltZ * Math.sqrt(JEEP.beltK * m),
+      fx = JEEP.beltK * (p[0] - F[ob + O.PX]) + c * (svx - F[ob + O.VX]),
+      fy = JEEP.beltK * (p[1] - F[ob + O.PY]) + c * (svy - F[ob + O.VY]),
+      fz = JEEP.beltK * (p[2] - F[ob + O.PZ]) + c * (svz - F[ob + O.VZ]),
+      fN = Math.hypot(fx, fy, fz),
+      gL = fN / (m * C.GRAV);
+    D.bf = fN;
+    if (fN > JEEP.belt) torn = true;
+    else {
+      w.applyImpulse(o.b, fx * DT, fy * DT, fz * DT);
+      impAt(w, e.b, p[0], p[1], p[2], -fx * DT, -fy * DT, -fz * DT);
+    }
+    // a crash: the hardest the belt pulled while it pulled past JEEP.chestG[0] g; when it eases off, that is what his chest took
+    if (gL > JEEP.chestG[0]) D.pk = Math.max(D.pk || 0, gL);
+    if (D.pk && (gL <= JEEP.chestG[0] || torn)) {
+      const G0 = JEEP.chestG,
+        dmg = Math.round((G0[2] * (D.pk - G0[0])) / (G0[1] - G0[0]));
+      D.pk = 0;
+      if (dmg > 0) opWound(g, opBody(o), 'torso', dmg, 0, 'belt');
+    }
+    if (torn) e.beltTorn = 1;
+  } else if (D && w.JI[D.j * C.JNI + C.JALIVE]) {
     const oj = D.j * C.JS,
       fN = Math.hypot(w.JF[oj + 7], w.JF[oj + 8], w.JF[oj + 9]) / DT,
       H = D.f || (D.f = []);
@@ -349,10 +396,36 @@ function jeepStep(g) {
     if (H.length > JEEP.holdN) H.shift();
     thrown = H.length === JEEP.holdN && s.steps - D.t0 > 20 && H.reduce((a, b) => a + b, 0) / JEEP.holdN > JEEP.hold;
   }
-  if (D && (thrown || !o || !alive(o) || !w.JI[D.j * C.JNI + C.JALIVE])) {
+  if (D && (thrown || torn || !o || !alive(o) || (!D.belt && !w.JI[D.j * C.JNI + C.JALIVE]))) {
     jeepLeave(g, e, 1);
     if (o && alive(o))
-      radio(g, 'YOU', Math.abs(jeepSpeed(g, e)) > 3 ? 'Thrown out of the seat.' : 'Dragged out of the seat.');
+      radio(
+        g,
+        'YOU',
+        torn
+          ? 'The belt tore. Thrown out of the seat.'
+          : Math.abs(jeepSpeed(g, e)) > 3
+            ? 'Thrown out of the seat.'
+            : 'Dragged out of the seat.',
+      );
+  }
+  // (version 126) the belt goes on JEEP.buckle seconds after he sits down, and comes off JEEP.unbuckle seconds after he asks to get out
+  if (s.drive && o && alive(o)) {
+    const D2 = s.drive;
+    if (!D2.belt && D2.bk != null && s.steps >= D2.bk && !e.beltTorn) {
+      D2.bk = null;
+      D2.belt = 1;
+      D2.pk = 0;
+      D2.f = [];
+      if (w.JI[D2.j * C.JNI + C.JALIVE]) w.cutJoint(D2.j);
+    }
+    if (D2.ub != null && s.steps >= D2.ub) {
+      D2.ub = null;
+      if (Math.abs(jeepSpeed(g, e)) <= JEEP.outV) {
+        jeepLeave(g, e, 0);
+        radio(g, 'YOU', 'Out of the jeep.');
+      } else if (!e.beltTorn) D2.bk = s.steps + Math.round(JEEP.buckle / DT); // too fast to get out: he buckles up again
+    }
   }
   const f = jeepFwd(g, e),
     v = jeepSpeed(g, e),
@@ -360,7 +433,7 @@ function jeepStep(g) {
   let thr = 0,
     stT = 0;
   const AR = inIt && s.arrive ? s.arrive : null,
-    stk = AR ? arriveStick(g, e, v) : s.stick; // (version 125) driving in, the driver is not the player
+    stk = AR ? arriveStick(g, e, v) : s.stick; // (version 128) driving in, the driver is not the player
   if (inIt && stk && e.on) {
     // the stick says where he wants to go, on the ground as he sees it: he steers toward it, or backs toward it when it lies well behind
     const st = stk,
@@ -456,7 +529,7 @@ function jeepStep(g) {
         same = vt * v >= 0 && Math.abs(vt) >= Math.abs(v) - 0.3;
       w.hingeDrive(h, vt / Wd.r, same ? Tw * Math.max(0.25, Math.abs(thr)) : Math.max(Tw, JEEP.brake)); // (version 121) the stick part way is the pedal part way down
     } else if (thr !== 0) w.hingeDrive(h, 0, JEEP.roll);
-    else if (AR && AR.die) w.hingeDrive(h, 0, (s.steps | 0) - AR.die < ARRIVE.coast * 60 ? JEEP.roll : JEEP.brake * ARRIVE.brake); // (version 125) it rolls a moment, then he brakes gently
+    else if (AR && AR.die) w.hingeDrive(h, 0, (s.steps | 0) - AR.die < ARRIVE.coast * 60 ? JEEP.roll : JEEP.brake * ARRIVE.brake); // (version 128) it rolls a moment, then he brakes gently
     else w.hingeDrive(h, 0, JEEP.brake);
   }
   // how fast each wheel turns on its axle now (for the next step's fuel)
@@ -477,7 +550,7 @@ function jeepStep(g) {
     e.fuel = Math.max(0, e.fuel - burn);
     e.well -= burn;
     if (s.steps % 30 === 0 && !s.arrive) {
-      // (version 125) not while it drives in: the dead do not hear the drive in (ARRIVE)
+      // (version 128) not while it drives in: the dead do not hear the drive in (ARRIVE)
       const load = Math.min(1, Math.abs(thr));
       noise(g, F[e.b * S + O.PX], F[e.b * S + O.PZ], JEEP.noise[0] + (JEEP.noise[1] - JEEP.noise[0]) * load, 'engine');
     }
@@ -562,7 +635,7 @@ function jeepSeatW(g, e) {
   const P = JEEP.seat;
   return vehWorld(g.w, e.b, P[0], P[1], P[2]);
 }
-// GET IN: he climbs into the driver's seat. He is held there by one point lock with the seat; it gives way past JEEP.hold.
+// GET IN: he climbs into the driver's seat. Until his belt is on he is held there by one point lock with the seat, which gives way past JEEP.hold; belted, the belt holds him (jeepStep).
 function applyJeepSeat(g) {
   const s = g.s,
     e = jeepOf(g),
@@ -570,7 +643,21 @@ function applyJeepSeat(g) {
   if (!s.yard || !e || !o || !alive(o) || s.over || s.busy || s.hide || s.phase !== 'player' || o.st === ST.DOWN)
     return false;
   if (s.drive) {
-    if (Math.abs(jeepSpeed(g, e)) > JEEP.outV) return false;
+    const D = s.drive;
+    if (Math.abs(jeepSpeed(g, e)) > JEEP.outV || D.ub != null) return false;
+    if (D.belt) {
+      // (version 126) he undoes the belt first: the seat holds him as it does unbelted while he does, and he gets out when it is undone (jeepStep)
+      const w = g.w,
+        F = w.F,
+        b = o.b * S;
+      D.belt = 0;
+      D.f = [];
+      D.t0 = s.steps | 0;
+      D.j = w.joint(e.b, o.b, F[b + O.PX], F[b + O.PY], F[b + O.PZ], 1e9, undefined, false);
+      D.ub = s.steps + Math.round(JEEP.unbuckle / DT);
+      radio(g, 'YOU', 'Undoing the belt.');
+      return true;
+    }
     jeepLeave(g, e, 0);
     radio(g, 'YOU', 'Out of the jeep.');
     return true;
@@ -617,10 +704,21 @@ function applyJeepSeat(g) {
     I[o.gun.b * NI + IO.GR] = JEEP.grp;
     w.wake(o.gun.b);
   }
-  s.drive = { j: w.joint(e.b, o.b, p[0], p[1], p[2], 1e9, undefined, false), id: e.id, t0: s.steps | 0 };
+  s.drive = {
+    j: w.joint(e.b, o.b, p[0], p[1], p[2], 1e9, undefined, false),
+    id: e.id,
+    t0: s.steps | 0,
+    bk: e.beltTorn ? null : (s.steps | 0) + Math.round(JEEP.buckle / DT), // (version 126) he buckles up
+  };
   w.wake(o.b);
   w.wake(e.b);
-  radio(g, 'YOU', 'In.' + (e.fuel < JEEP.need ? ' The needle sits on empty.' : ' Enough petrol to get home.'));
+  radio(
+    g,
+    'YOU',
+    'In.' +
+      (e.beltTorn ? ' The belt is torn.' : ' Buckling up.') +
+      (e.fuel < JEEP.need ? ' The needle sits on empty.' : ' Enough petrol to get home.'),
+  );
   e.on = 0;
   e.crank = DT; // (version 121) he turns the key: it cranks, and catches if petrol reaches the pickup (jeepStep)
   return true;
@@ -633,7 +731,7 @@ function jeepLeave(g, e, thrown) {
     o = op(g),
     D = s.drive;
   s.drive = null;
-  if (D && w.JI[D.j * C.JNI + C.JALIVE]) w.cutJoint(D.j);
+  if (D && !D.belt && w.JI[D.j * C.JNI + C.JALIVE]) w.cutJoint(D.j);
   e.on = 0;
   if (!o) return;
   I[o.b * NI + IO.GR] = 1;
@@ -719,23 +817,22 @@ function jeepUse(g) {
       (e.fuel < 0.6 ? 'The needle is on empty.' : 'About ' + fl + (fl > 1 ? ' litres' : ' litre') + ' in the tank.') +
       (e.fuel >= JEEP.need ? ' Enough to get home.' : ' He needs ' + JEEP.need + ' to get home.');
   if (s.drive) {
-    const fast = Math.abs(jeepSpeed(g, e)) > JEEP.outV;
+    const fast = Math.abs(jeepSpeed(g, e)) > JEEP.outV,
+      D = s.drive;
     return {
       eid: e.id,
-      cmd: fast || s.arrive ? null : ['J'],
+      cmd: fast || s.arrive || D.ub != null ? null : ['J'],
       name: JEEPN,
       act: 'GET OUT',
-      tool: s.arrive
-        ? 'Driving in on the last of the petrol.'
-        : e.on
+      tool: s.arrive ? 'Driving in on the last of the petrol.' : (D.ub != null ? 'Undoing the belt. ' : D.belt ? 'Belted in. Undoing it takes ' + JEEP.unbuckle + ' s. ' : e.beltTorn ? 'The belt is torn. ' : 'Buckling up. ') + (e.on
         ? 'The engine is running.'
         : e.crank > 0
           ? 'Cranking the engine.'
-          : 'The engine has stopped. Hold the move stick to start it.',
+          : 'The engine has stopped. Hold the move stick to start it.'),
       skill: '',
       note,
       noise: null,
-      why: fast && !s.arrive ? 'Slow down first.' : '',
+      why: s.arrive ? '' : fast ? 'Slow down first.' : D.ub != null ? 'Undoing the belt.' : '',
     };
   }
   if (jeepTrunk(g)) return null; // the trunk is searched like a place (cacheNear)

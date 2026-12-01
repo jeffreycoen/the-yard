@@ -4,7 +4,7 @@ const QUICK = { steps: 30 }, // half a second: my number
 function cmd(g, c) {
   // apply one logged command; start resolution (caller runs ticks)
   const s = g.s;
-  if (s.arrive && c[0] !== 'w' && c[0] !== 'l' && c[0] !== 'm') return false; // (version 125) driving in: nothing he does counts until the jeep has stopped (jeep.js)
+  if (s.arrive && c[0] !== 'w' && c[0] !== 'l' && c[0] !== 'm') return false; // (version 128) driving in: nothing he does counts until the jeep has stopped (jeep.js)
   if (c[0] !== 'T' && c[0] !== 'P' && c[0] !== 'k' && c[0] !== 'x') s.open = null; // anything else Rook does closes the container he had open
   if (c[0] === 'a') {
     const ap0 = s.ap;
@@ -458,6 +458,8 @@ G.game = {
   tick,
   runToRest,
   hashGame,
+  snapTake,
+  snapRestore,
   replay,
   preview,
   availableVerbs,

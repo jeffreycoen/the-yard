@@ -30,7 +30,7 @@ function tourStops(g) {
   const F = g.w.F,
     e = Gm.jeepOf ? Gm.jeepOf(g) : null,
     L = [];
-  if (e && !g.s.arrived) L.push({ p: [F[e.b * S], F[e.b * S + 2]], dur: 2600, zoom: 0.7, txt: 'The jeep coughs and dies. Its tank is all but empty.' }); // (version 126) not after the drive in, which showed it
+  if (e && !g.s.arrived) L.push({ p: [F[e.b * S], F[e.b * S + 2]], dur: 2600, zoom: 0.7, txt: 'The jeep coughs and dies. Its tank is all but empty.' }); // (version 128) not after the drive in, which showed it
   const P = petrolSpots(g);
   P.forEach((c, i) =>
     L.push({
@@ -55,7 +55,7 @@ function tourCap(txt) {
   }
   el.style.display = 'block';
 }
-// (version 126) THE DRIVE IN, the page's part: after the opening card the page sends ['A'] (jeep.js applyArrive) and lets time run with the view on Rook
+// (version 128) THE DRIVE IN, the page's part: after the opening card the page sends ['A'] (jeep.js applyArrive) and lets time run with the view on Rook
 // at the wheel, a caption saying what is happening, until the jeep has stopped. Then the petrol tour. A tap or key skips: the rest of the drive in is run at
 // once (the same steps, as fast as the page can go, so the game is the one it would have been) and the tour is left out.
 function startArrive() {

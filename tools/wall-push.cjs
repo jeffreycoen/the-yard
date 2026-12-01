@@ -15,6 +15,7 @@ const g = Gm.newGame(seed, { yard: 1 }),
 const e = Gm.jeepOf(g),
   o = Gm.op(g),
   hb = e.b * S;
+e.fuel = 5; // (version 126) enough in the tank to drive at the wall (it starts near dry)
 Gm.cmd(g, ['l', 2]);
 Gm.runToRest(g);
 for (const z of Gm.zEnts(g)) z.st = 5;
