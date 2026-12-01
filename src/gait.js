@@ -190,7 +190,13 @@
           o = S.f[1 - i];
         if (F.sw) continue;
         let go = false;
-        if (!o.sw) {
+        if (Tm.run >= 0.5) {
+          // (version 152) RUNNING, one rule: a foot comes up when its own time on the ground is done (the older of two planted feet first), or when it
+          // is stretched as far as the leg goes; and it comes down one step's time after the other foot does. So the feet keep turns, left, right, left,
+          // with a moment off the ground between. Before, the walking rules ran here too, and a stretched leg cut the other foot's swing short, so both
+          // feet came down together: the gallop.
+          go = (t - F.land >= Tm.stance && (o.sw || o.land >= F.land)) || (t - F.land > 0.05 && S.out && S.out.pull[i] > 0.004);
+        } else if (!o.sw) {
           if (S.last === 1 - i || o.land > F.land) go = t - F.land >= Tm.stance - (S.last < 0 ? 9 : 0) || (Tm.run < 0.5 && t - o.land >= Tm.Ts - Tm.swing); // running, a foot keeps its own time on the ground
           else if (S.last < 0 || t - Math.max(F.land, o.land) > Tm.stance + 0.05) {
             // setting off: the foot on the side he goes leads a sidestep; otherwise the foot further behind
@@ -242,9 +248,10 @@
         const s = t - F.land,
           q = S.mv ? s / Tm.stance : 0;
         let pit = F.pitch * Math.max(0, 1 - s / 0.1);
-        if (S.mv && q > 0.5) {
-          const r = Math.min(1, (q - 0.5) / 0.5);
-          pit = F.kind < 0 ? 0.18 * r * r : -mix(mix(0.45, 0.65, I.c), 0.7, Tm.run) * r * r;
+        const q0 = mix(0.5, 0.25, Tm.run); // (version 152) the heel comes up from half the time on the ground walking, from a quarter running (was half)
+        if (S.mv && q > q0) {
+          const r = Math.min(1, (q - q0) / (1 - q0));
+          pit = F.kind < 0 ? 0.18 * r * r : -mix(mix(0.45, 0.65, I.c), 1.0, Tm.run) * r * r; // running, the foot leaves the ground steep, on its toes
         }
         F.pitch = pit;
         const A = ankleAt(P, F.x, F.y, F.z, F.yaw, pit);
@@ -300,7 +307,27 @@
     hipTop = Math.max(hipTop, mix(P.hipStand - 0.2, P.hipCrouch - 0.1, I.c) + I.y);
     if (S.hip == null) S.hip = hipTop;
     S.hip = Math.min(hipTop, S.hip + (hipTop - S.hip) * (1 - Math.exp(-dt / 0.035)));
-    out.hipY = S.hip;
+    // (version 152) RUNNING HIPS: through each time on the ground they sink 5 cm and come back as the leg gives and pushes, then they rise and fall in
+    // the air as anything thrown does, landing as fast as they left: about 9 cm from the top to the bottom at a run (a runner's is 6 to 10 cm). The
+    // sink is matched to the fall, so there is no jolt at either end. Before, the hips stayed at one height running.
+    if (nd > 0 || !S.mv) S.toff = t;
+    let hip = S.hip;
+    if (Tm.run > 0 && S.mv) {
+      const Hl = mix(P.hipStand - 0.07, P.hipCrouch, I.c) + I.y,
+        Tf = Math.max(0.04, Tm.Ts - Tm.stance),
+        dip = (9.81 * Tf * Tm.stance) / (2 * Math.PI);
+      let hr;
+      if (nd > 0) {
+        let q = 1;
+        for (let i = 0; i < 2; i++) if (out.down[i]) q = Math.min(q, (t - S.f[i].land) / Tm.stance);
+        hr = Hl - dip * Math.sin(Math.PI * cl(q, 0, 1));
+      } else {
+        const a = t - S.toff;
+        hr = Hl + 4.905 * Tf * a - 4.905 * a * a;
+      }
+      hip = mix(S.hip, hr, Tm.run);
+    }
+    out.hipY = hip;
     out.ev = S.ev;
     out.sway = S.sway;
     out.pyaw = pyaw;
@@ -314,10 +341,26 @@
     const bankT = S.mv ? -cl(Math.atan((Math.max(0, vf) * S.yawR) / 9.81), -0.14, 0.14) * (1 - 0.5 * I.c) : 0;
     S.bank = (S.bank || 0) + (bankT - (S.bank || 0)) * (1 - Math.exp(-dt / 0.12));
     out.bank = Math.abs(S.bank) > 0.003 ? S.bank : 0;
+    // (version 152) THE CHEST, SHOULDERS AND HEAD WITH EACH STEP. The shoulders turn against the hips: as the right leg swings forward the chest turns
+    // the other way, about 6 degrees each way walking and 12 running (with the rifle in both hands the arms cannot swing free, so the turn of the chest is
+    // what is left of the arm swing). The chest tips a little over the foot that carries him, about 2 degrees. The head turns back against the chest,
+    // so the eyes stay on the way ahead. With the rifle raised the chest is held still on it. bob: how far the hips are above or below their own
+    // average just now, so that the rifle in his hands rides up and down with the chest.
+    const free = (1 - cl(I.aim, 0, 1)) * (1 - 0.4 * I.c),
+      twT = -cl(mix(0.2, 0.35, Tm.run) * (lz(1) - lz(0)), -0.24, 0.24) * free,
+      crT = nd === 1 && S.mv ? -cl(sup * 0.4, -0.045, 0.045) * free : 0,
+      ke = 1 - Math.exp(-dt / 0.06);
+    S.tw = (S.tw || 0) + (twT - (S.tw || 0)) * ke;
+    S.cr = (S.cr || 0) + (crT - (S.cr || 0)) * ke;
+    if (S.hipAvg == null) S.hipAvg = hip;
+    S.hipAvg += (hip - S.hipAvg) * (1 - Math.exp(-dt / 0.35));
+    out.chest = [S.tw, S.cr];
+    out.head -= 0.7 * S.tw;
+    out.bob = cl(hip - S.hipAvg, -0.06, 0.06);
     // the knees between hips and ankles, bent the way each foot points
     for (let i = 0; i < 2; i++) {
       const sd = S.f[i].sd,
-        H = [cx + pc * sd * P.hipW, S.hip + sd * roll * P.hipW, cz - ps * sd * P.hipW],
+        H = [cx + pc * sd * P.hipW, hip + sd * roll * P.hipW, cz - ps * sd * P.hipW],
         A = out.ank[i];
       let dx = A[0] - H[0],
         dy = A[1] - H[1],

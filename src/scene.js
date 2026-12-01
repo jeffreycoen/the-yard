@@ -285,6 +285,49 @@
     _q[3] = aw * cz + ax * cy - ay * cx + az * cw;
     return _q;
   }
+  // (version 152) a body's turn q followed by a turn of yaw about its own up and then roll about its own forward: the chest's turn on the hips
+  function chestQ(qw, qx, qy, qz, yaw, roll) {
+    const cy = Math.cos(yaw / 2),
+      sy = Math.sin(yaw / 2),
+      cr = Math.cos(roll / 2),
+      sr = Math.sin(roll / 2),
+      l = [cy * cr, -sy * sr, sy * cr, cy * sr]; // yaw about y, then roll about the turned z
+    const a = quatMul(qw, qx, qy, qz, l[0], l[1], l[2], l[3]);
+    return [a[0], a[1], a[2], a[3]];
+  }
+  // (version 152) the rifle in Rook's hands drawn where his chest carries it: turned about his middle as his chest turns on his hips, and moved up and
+  // down as his hips rise and fall. Drawing only: the rifle the game shoots with is where it was. Acts on the body now set (bx.. bqz); e: Rook.
+  function chestMove(e) {
+    const S0 = e && GSTATE.get(e.b),
+      gp = S0 && S0.out;
+    if (!gp || !gp.chest || !(Math.abs(DRAWT - gp.at) < 150)) return; // only while the placed feet are drawing him (not seated, lying flat or in the jeep)
+    const yaw = gp.chest[0],
+      roll = gp.chest[1] + (gp.bank || 0),
+      dy = gp.bob || 0;
+    const sv = [bx, by, bz, bqw, bqx, bqy, bqz];
+    setBody(CF, CP, CA, e.b, false);
+    const R = [bqw, bqx, bqy, bqz],
+      c = [bx, by, bz];
+    [bx, by, bz, bqw, bqx, bqy, bqz] = sv;
+    // qD = R l R^-1, the same turn put in the world
+    const RL = chestQ(R[0], R[1], R[2], R[3], yaw, roll),
+      a = quatMul(RL[0], RL[1], RL[2], RL[3], R[0], -R[1], -R[2], -R[3]),
+      D = [a[0], a[1], a[2], a[3]],
+      vx = bx - c[0],
+      vy = by - c[1],
+      vz = bz - c[2],
+      tx = D[2] * vz - D[3] * vy + D[0] * vx,
+      ty = D[3] * vx - D[1] * vz + D[0] * vy,
+      tz = D[1] * vy - D[2] * vx + D[0] * vz;
+    bx = c[0] + vx + 2 * (D[2] * tz - D[3] * ty);
+    by = c[1] + vy + 2 * (D[3] * tx - D[1] * tz) + dy;
+    bz = c[2] + vz + 2 * (D[1] * ty - D[2] * tx);
+    const n = quatMul(D[0], D[1], D[2], D[3], bqw, bqx, bqy, bqz);
+    bqw = n[0];
+    bqx = n[1];
+    bqy = n[2];
+    bqz = n[3];
+  }
   function push4(lx, ly, lz, q, sx, sy, sz, shape, col, mat) {
     rot(lx, ly, lz);
     if (ghost)
@@ -1389,6 +1432,7 @@
   function gunPose(e) {
     const rb = [bx, by, bz, bqw, bqx, bqy, bqz];
     setBody(CF, CP, CA, e.gun.b, false);
+    chestMove(e); // (version 152) where it is drawn, carried by his chest
     const gb = [bx, by, bz, bqw, bqx, bqy, bqz];
     [bx, by, bz, bqw, bqx, bqy, bqz] = rb;
     const qm = (aw, ax, ay, az, v) => {
@@ -1598,7 +1642,9 @@
     STUMP.set(e, { n, by });
     return by;
   }
+  let DRAWT = 0; // (version 152) the time of the picture being drawn
   function drawBody(g, w, b, t, opt) {
+    DRAWT = t;
     const F = w.F,
       I = w.I,
       o = b * S,
@@ -1639,6 +1685,7 @@
       }
     }
     if (kind === K.GUN) {
+      if (e && e.gun && e.gun.b === b) chestMove(e); // (version 152) drawn where his chest carries it
       fr(0, 0, -(GUNPR || Gm.GUNB).cz, 0);
       if (GUNID === 'ar') assaultRifle();
       else if (GUNID === 'p45') pistol45();
@@ -1759,6 +1806,7 @@
           gp.sway0 = gp.sway;
           gp.rise = lx; // the extra forward tip of the chest while going down or coming up
           pose.gp = gp;
+          gp.at = DRAWT;
         }
       }
       if (e && e.st === ST.DOWN) tint = 0.6;
@@ -1789,8 +1837,27 @@
           P.n = n;
         }
       }
-      const bank = pose.gp ? pose.gp.bank : 0;
-      if (bank) {
+      const bank = pose.gp ? pose.gp.bank : 0,
+        ch = pose.gp && pose.gp.chest ? pose.gp.chest : null;
+      if (ch && (ch[0] || ch[1] || bank)) {
+        // (version 152) the whole figure turned with the chest (its twist against the hips, and its tip over the foot that carries him) as well as
+        // tipped into a curve. The legs are drawn from where the feet stand, so they stay; the rifle is drawn turned the same way (chestMove).
+        const sw = bqw,
+          sx = bqx,
+          sy = bqy,
+          sz = bqz,
+          q = chestQ(bqw, bqx, bqy, bqz, ch[0], ch[1] + bank);
+        bqw = q[0];
+        bqx = q[1];
+        bqy = q[2];
+        bqz = q[3];
+        if (pose.gun) pose.gun = gunPose(e);
+        figure(style, hy, amp, kind === K.OP ? P.ph : t * 0.013 + b * 1.7, pose);
+        bqw = sw;
+        bqx = sx;
+        bqy = sy;
+        bqz = sz;
+      } else if (bank) {
         // (version 150) LEANING INTO A CURVE: the whole figure tipped toward the inside of the turn about the way he goes, as a person leans to make the
         // ground push them round. His feet stay where they stand (they are drawn from the ground), and his hands go to the rifle where it really is
         const sw = bqw,

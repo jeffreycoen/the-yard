@@ -66,8 +66,16 @@ const fs = require('fs');
       o = G.game.op(g),
       S = G.core.S;
     for (const z of G.game.zEnts(g)) z.st = 5;
+    const x0 = g.w.F[o.b * S],
+      z0 = g.w.F[o.b * S + 2];
     g.w.setPos(o.b, -16, g.w.F[o.b * S + 1], -22); // open ground in a corner of the yard, away from the jeep
     g.w.setVel(o.b, 0, 0, 0);
+    if (o.gun) {
+      // his rifle goes with him here too (left behind, his arms reached out for it through the first strip)
+      const k = o.gun.b * S;
+      g.w.setPos(o.gun.b, g.w.F[k] - 16 - x0, g.w.F[k + 1], g.w.F[k + 2] - 22 - z0);
+      g.w.setVel(o.gun.b, 0, 0, 0);
+    }
 
     document.querySelectorAll('body > *:not(#cv)').forEach((el) => (el.style.visibility = 'hidden'));
   });
@@ -171,7 +179,9 @@ const fs = require('fs');
       G._gaitCam = 1;
     }, process.env.AT ? process.env.AT.split(',').map(Number) : null); // each move from the same open spot (AT=x,z: somewhere else, such as on the hill)
     await p.clock.runFor(800);
-    await cam(+(process.env.CAMYAW || 0), 1.5);
+    if (process.env.GAMECAM && process.env.ZOOM) await cam(await p.evaluate(() => G.app.A.cam.yaw), +process.env.ZOOM); // the game's own view, closer
+    else if (process.env.GAMECAM) await p.evaluate(() => (G._gaitCam = 0)); // GAMECAM=1: the game's own camera, as in play
+    else await cam(+(process.env.CAMYAW || 0), 1.5);
     if (mv === 'crouch') {
       await stance(1);
       await strip('crouch-down');
