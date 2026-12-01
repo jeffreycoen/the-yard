@@ -4,7 +4,7 @@
 // FIELD KIT draws the readouts as things he would carry: a wristwatch whose rim is his life, the goal on a taped scrap of paper, the map taped up,
 // the jeep's fuel needle, a dog tag for the kit, and stencilled metal plates for buttons. Both change only how the page looks and where its buttons sit;
 // every button is the same button, acting on the finger landing as before. The parts are joined in the order src/sources.json lists and share one scope.
-const LOOKN = { today: 'Today', quiet: 'Quiet', field: 'Field kit' };
+const LOOKN = { today: 'Today', quiet: 'Quiet', field: 'Field kit', mid: 'Between' };
 let LOOK = 'today';
 try {
   const q = new URLSearchParams(location.search).get('look'),
@@ -61,7 +61,9 @@ function lookFrame(g) {
     fr = L ? Math.max(0, Math.min(1, L.frac)) : 1,
     bl = !!(L && L.bl > 0);
   // life as an arc on the ground round him (quiet)
-  if (LOOK === 'quiet') {
+  const Q = LOOK === 'quiet',
+    M = LOOK === 'mid';
+  if (Q) {
     const a = $('lkarc');
     a.style.transform = 'translate(' + ((P[0] - 48) | 0) + 'px,' + ((P[1] - 22) | 0) + 'px)';
     const k = (fr * 100) | 0;
@@ -72,7 +74,9 @@ function lookFrame(g) {
         y = 26 - 21 * Math.sin(t);
       a.lastChild.setAttribute('d', fr >= 0.999 ? 'M6 26 A42 21 0 1 1 6 26.01' : fr <= 0.001 ? '' : 'M6 26 A42 21 0 ' + (fr > 0.5 ? 1 : 0) + ' 1 ' + x.toFixed(1) + ' ' + y.toFixed(1));
     }
-    // USE and treating himself sit beside him, shown only when there is something to do
+  }
+  if (Q || M) {
+    // USE (quiet only) and treating himself sit beside him, shown only when there is something to do
     const u = $('tuse'),
       h = $('theal');
     // beside him, on whichever side has room, and never off the screen
@@ -84,13 +88,16 @@ function lookFrame(g) {
         if (x < 8) x = Math.min(W - 8 - w, P[0] + 44);
         el.style.transform = 'translate(' + (Math.max(8, x) | 0) + 'px,' + ((P[1] + dy) | 0) + 'px)';
       };
-    side(u, -20, 1);
+    if (Q) side(u, -20, 1);
     side(h, 26, -1);
+  }
+  if (Q) {
     // the weapon's name under ATTACK is the SWAP button
     const sm = $('tatk').querySelector('small'),
       wn = (sm ? sm.textContent : '') + ' ▸';
     if ($('tswp').textContent !== wn) $('tswp').textContent = wn;
   }
+  document.body.classList.toggle('lkbl', bl);
   $('lkvig').style.opacity = bl ? (LOOK === 'quiet' ? 1 : 0.6) : 0;
   if (A.frameN % 6) return;
   // the words: the goal, what the dead know, his bleeding
@@ -101,15 +108,16 @@ function lookFrame(g) {
     done = e && e.fuel >= need,
     md = ($('mood') && $('mood').textContent) || '',
     mood = md.charAt(0) + md.slice(1).toLowerCase();
+  const wd0 = $('wind') && $('wind').style.display !== 'none' ? $('wind').lastChild.textContent.replace('WIND', 'wind').replace(' m/s', '') : '';
   const gl =
-    LOOK === 'quiet'
+    Q || M
       ? done
         ? 'Drive out the north gate'
         : 'Petrol: ' + inT + ' of ' + need + ' litres'
       : done
         ? 'TANK FULL ENOUGH<br>→ north gate'
         : 'PETROL<br>' + inT + ' of ' + need + ' L in the tank' + (carry ? '<br>carrying ' + carry + ' L' : '') + '<br><u>→ north gate</u>';
-  const sub = LOOK === 'quiet' ? [bl ? 'Bleeding' : '', mood, carry && !done ? 'carrying ' + carry + ' L' : ''].filter(Boolean).join(' · ') : '';
+  const sub = Q || M ? [bl ? 'Bleeding' + (M && L.secs < 600 ? ' ' + Math.floor(L.secs / 60) + ':' + ('0' + Math.floor(L.secs % 60)).slice(-2) : '') : '', mood, carry && !done ? 'carrying ' + carry + ' L' : ''].filter(Boolean).join(' · ') : '';
   const key = gl + '|' + sub;
   if (A.lookK !== key) {
     A.lookK = key;
@@ -117,7 +125,7 @@ function lookFrame(g) {
     $('lkgoal').lastChild.textContent = sub;
   }
   // field kit: the watch, the bleeding tag, the status line, the fuel needle
-  if (LOOK === 'field') {
+  if (LOOK === 'field' || M) {
     const w = $('lkwatch'),
       t = Math.max(0, fr * 0.9999),
       ang = t * 2 * Math.PI,
@@ -130,7 +138,7 @@ function lookFrame(g) {
     w.querySelector('.hh').setAttribute('transform', 'rotate(' + (Math.floor(sec / 60) % 12) * 30 + ' 42 42)');
     const bt = bl ? '● BLEEDING' + (L.secs < 600 ? ' ' + Math.floor(L.secs / 60) + ':' + ('0' + Math.floor(L.secs % 60)).slice(-2) : '') : '';
     $('lkbleed').textContent = bt;
-    $('lkbleed').style.display = bt ? 'block' : 'none';
+    $('lkbleed').style.display = bt && !M ? 'block' : 'none';
     const wd = $('wind') && $('wind').style.display !== 'none' ? $('wind').lastChild.textContent : '';
     $('lkstat').textContent = md + (wd ? ' · ' + wd : '');
     const fg = $('fuelg'),
@@ -146,7 +154,7 @@ function lookFrame(g) {
     }
   }
   // quiet: the arrow at the edge of the screen to the petrol, or to the jeep while he carries some or the tank is full enough
-  if (LOOK === 'quiet') {
+  if (Q || M) {
     const pt = $('lkptr'),
       F = g.w.F,
       op = opPos();
@@ -263,6 +271,61 @@ const LOOKCSS =
   'body[data-look=field].lkon #theal{border-radius:6px;background:linear-gradient(#8a3528,#5e2117);border:2px solid #3a140d;color:#ecebd8;animation:none}' +
   'body[data-look=field].lkon #twin .tsm button{background:linear-gradient(#5b5f3e,#40432b);border:2px solid #2a2c1c;border-radius:6px;color:#ecebd8;font-weight:700}' +
   'body[data-look=field].lkon #aimtag{background:#e9e1cc;color:#2a241a;border:0;border-radius:0;font-family:"Courier New",ui-monospace,monospace;transform:translateX(-50%) rotate(1.5deg)}' +
+  // ===== BETWEEN: Quiet's few words and things that show only when they apply, with Field kit's watch, taped map, fuel needle and plates, smaller =====
+  'body[data-look=mid].lkon #top,body[data-look=mid].lkon #fuelg,body[data-look=mid].lkon #wind,body[data-look=mid].lkon #ucard,body[data-look=mid].lkon #side{display:none!important}' +
+  'body[data-look=mid].lkon #lkwatch,body[data-look=mid].lkon #lkgoal,body[data-look=mid].lkon #lkptr{display:block}' +
+  'body[data-look=mid] #lkwatch{left:10px;top:calc(env(safe-area-inset-top) + 10px);width:68px;height:68px;border-radius:50%;background:radial-gradient(#f3eedc 55%,#cfc6aa);border:4px solid #6d6a60;box-shadow:0 3px 8px rgba(0,0,0,.6);z-index:8;overflow:hidden}' +
+  'body[data-look=mid] #lkwatch svg{width:60px;height:60px}' +
+  'body[data-look=mid] #lkgoal{left:88px;right:108px;top:calc(env(safe-area-inset-top) + 14px);z-index:8;color:#fff;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.5);font:600 15px/1.3 system-ui,sans-serif}' +
+  'body[data-look=mid] #lkgoal span{display:block;font-weight:400;font-size:12.5px;opacity:.9;margin-top:3px}' +
+  'body[data-look=mid] #lkptr{left:0;top:0;z-index:5}' +
+  'body[data-look=mid] #lkptr i{position:absolute;left:-7px;top:-9px;width:0;height:0;border:9px solid transparent;border-left:14px solid #ffb84a;border-right:0;filter:drop-shadow(0 0 3px #000);transform-origin:7px 9px}' +
+  'body[data-look=mid] #lkptr span{position:absolute;left:0;top:0;white-space:nowrap;font:600 12px system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000}' +
+  'body[data-look=mid] #lkfuel{right:10px;top:calc(env(safe-area-inset-top) + 178px);width:92px;height:58px;background:#1b1b18;border-radius:44px 44px 8px 8px;border:3px solid #55524a;box-shadow:0 3px 8px rgba(0,0,0,.6);z-index:8;padding:1px}' +
+  'body[data-look=mid] #lkfuel span{position:absolute;left:0;right:0;bottom:-15px;text-align:center;font:700 10px ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 1px 2px #000}' +
+  'body[data-look=mid].lkon #mini{top:calc(env(safe-area-inset-top) + 12px)!important;right:10px;width:84px;height:104px;border:4px solid #e9e1cc;border-bottom-width:10px;border-radius:2px;transform:rotate(2deg);box-shadow:0 3px 8px rgba(0,0,0,.55)}' +
+  'body[data-look=mid].lkon #menu{left:auto!important;right:10px;top:calc(env(safe-area-inset-top) + 134px)!important;width:42px;height:38px}' +
+  'body[data-look=mid].lkon #who{display:flex!important;left:auto;right:58px;top:calc(env(safe-area-inset-top) + 134px)!important;width:auto}' +
+  'body[data-look=mid].lkon #who button{min-height:38px;height:38px;padding:0 12px}' +
+  'body[data-look=mid].lkon #who button>*{display:none}body[data-look=mid].lkon #who button .pk:last-child{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;color:#ecebd8}' +
+  'body[data-look=mid].lkon #menu,body[data-look=mid].lkon #who button{background:linear-gradient(#5b5f3e,#40432b);border:2px solid #2a2c1c;border-radius:6px;color:#ecebd8;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 3px 6px rgba(0,0,0,.6);font-family:ui-monospace,Menlo,monospace}' +
+  'body[data-look=mid].lkon #stick,body[data-look=mid].lkon #astick{background:radial-gradient(circle at 50% 40%,rgba(58,58,58,.55),rgba(22,22,22,.55));border:0;box-shadow:inset 0 0 0 5px rgba(35,35,35,.6),inset 0 0 0 6px rgba(90,90,90,.6)}' +
+  'body[data-look=mid].lkon #stick i{background:radial-gradient(circle at 40% 35%,#666,#2b2b2b)!important;border:0!important;box-shadow:0 3px 6px rgba(0,0,0,.7)!important}' +
+  'body[data-look=mid].lkon #astick i{background:radial-gradient(circle at 40% 35%,#8a6a4a,#3d2a18)!important;border:0!important;box-shadow:0 3px 6px rgba(0,0,0,.7)!important}' +
+  'body[data-look=mid].lkon #twin button{font-family:ui-monospace,Menlo,monospace;letter-spacing:.12em;text-shadow:0 1px 0 rgba(0,0,0,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 3px 6px rgba(0,0,0,.55)}' +
+  'body[data-look=mid].lkon #tatk{width:108px;height:56px;border-radius:6px;background:linear-gradient(#8a3528,#5e2117);border:2px solid #3a140d;color:#ecebd8;font-size:15px}' +
+  'body[data-look=mid].lkon #tfoc{width:108px;height:36px;border-radius:6px;background:linear-gradient(#b08a45,#7c5d26);border:2px solid #4a3713;color:#211603;text-shadow:0 1px 0 rgba(255,255,255,.3);right:22px;bottom:228px;font-size:11px}' +
+  'body[data-look=mid].lkon #tfoc small{display:none}' +
+  'body[data-look=mid].lkon #twin .tsm{width:84px;gap:5px}' +
+  'body[data-look=mid].lkon #twin .tsm button{height:32px;background:linear-gradient(#5b5f3e,#40432b);border:2px solid #2a2c1c;border-radius:6px;color:#ecebd8;font-weight:700;font-size:10px}' +
+  'body[data-look=mid].lkon #twin .tsm button:disabled{opacity:.45}' +
+  'body[data-look=mid].lkon #theal{position:fixed;left:0;top:0;right:auto;bottom:auto;width:auto;height:auto;padding:7px 14px;border-radius:6px;background:linear-gradient(#8a3528,#5e2117);border:2px solid #3a140d;color:#ecebd8;animation:none;z-index:9;white-space:nowrap}' +
+  'body[data-look=mid].lkon #theal small{display:inline;margin-left:6px}' +
+  'body.tw[data-look=mid].lkon:not(.foc) #aimtag{position:fixed;left:88px;right:auto;top:calc(env(safe-area-inset-top) + 76px);bottom:auto;transform:none;background:none;border:0;text-align:left;color:#fff;text-shadow:0 1px 3px #000;font-weight:600;padding:0}' +
+  'body[data-look=mid].lkon #lkvig{display:block}' +
+  'body[data-look=mid].lkon #radio,body[data-look=quiet].lkon #radio{top:calc(env(safe-area-inset-top) + 100px);left:12px;right:112px}' +
+  // (version 135) closer to Quiet: fewer and fainter pieces; the watch, map and plates shrink, and come up full only when they matter
+  'body[data-look=mid] #lkwatch{width:50px;height:50px;border-width:3px;opacity:.6;transition:opacity .4s}body[data-look=mid].lkbl #lkwatch{opacity:1}' +
+  'body[data-look=mid] #lkwatch svg{width:44px;height:44px}' +
+  'body[data-look=mid] #lkgoal{left:70px;right:84px;top:calc(env(safe-area-inset-top) + 12px)}' +
+  'body[data-look=mid].lkon #mini{width:64px;height:80px;border-width:3px;border-bottom-width:7px;opacity:.55}' +
+  'body[data-look=mid] #lkfuel{transform:scale(.75);transform-origin:top right;top:calc(env(safe-area-inset-top) + 148px);opacity:.85}' +
+  'body[data-look=mid].lkon #menu{top:calc(env(safe-area-inset-top) + 110px)!important;width:34px;height:30px;font-size:15px;opacity:.7;background:rgba(0,0,0,.35)!important;border:0!important;box-shadow:none!important;right:12px}' +
+  'body[data-look=mid].lkon #who{top:calc(env(safe-area-inset-top) + 110px)!important;right:52px}' +
+  'body[data-look=mid].lkon #who button{min-height:30px;height:30px;padding:0 10px;opacity:.7;background:rgba(0,0,0,.35)!important;border:0!important;box-shadow:none!important}' +
+  'body[data-look=mid].lkon #stick,body[data-look=mid].lkon #astick{background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22)}' +
+  'body[data-look=mid].lkon #stick i,body[data-look=mid].lkon #astick i{opacity:.65}' +
+  'body[data-look=mid].lkon #tatk{width:96px;height:46px;opacity:.85;font-size:13px}' +
+  'body[data-look=mid].lkon #tatk small{font-size:8.5px}' +
+  'body[data-look=mid].lkon #tfoc{width:96px;height:28px;bottom:218px;opacity:.6;font-size:10px}' +
+  'body[data-look=mid].lkon #twin .tsm{width:72px;gap:4px}' +
+  'body[data-look=mid].lkon #twin .tsm button{height:28px;font-size:9px;opacity:.7}' +
+  'body[data-look=mid].lkon #twin .tsm button:disabled{opacity:.2}' +
+  'body[data-look=mid].lkon #twin .tsm button.hot{opacity:1}' +
+  'body.tw[data-look=mid].lkon:not(.foc) #aimtag{left:70px;top:calc(env(safe-area-inset-top) + 62px);font-size:11px;opacity:.8}' +
+  'body[data-look=mid] .card.invc{background:#14171b;border:1px solid #2a2f36;border-radius:10px}' +
+  'body[data-look=mid] .inv .tabs button{background:linear-gradient(#5b5f3e,#40432b);border:2px solid #2a2c1c;border-radius:6px;color:#ecebd8}body[data-look=mid] .inv .tabs button.on{background:linear-gradient(#b08a45,#7c5d26);color:#211603;border-color:#4a3713}' +
+  'body[data-look=mid] .inv .da button{background:linear-gradient(#5b5f3e,#40432b);border:2px solid #2a2c1c;border-radius:6px;color:#ecebd8}' +
   // ===== THE KIT AND TRUNK SCREENS =====
   'body[data-look=quiet] .card.invc{background:#0b0e12;border:0;border-radius:14px;box-shadow:none}' +
   'body[data-look=quiet] .inv{font-family:system-ui,sans-serif;color:#e6eaee}body[data-look=quiet] .inv .ih{color:#fff;font-size:16px;letter-spacing:0}' +
