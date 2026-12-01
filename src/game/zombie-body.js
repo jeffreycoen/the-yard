@@ -334,7 +334,12 @@ function mechAfter(g, cw, mech) {
   for (const c of cw.contacts) {
     const b = c.b;
     if (!b || !b.held || !(c.pn > 0)) continue;
-    const J = c.pn * MIMP;
+    // (version 141) less the part of the solve's push that only undid overlap (c.bias, the speed the solve gives to push a part back out of the stone): the
+    // stone is set here each step where it stands in the yard's world, so when it moves into a foot that push-out is no push the dead made, and handed back
+    // to the stone it moved it further into the foot the next step. A foot pressed on the shed's corner wound it up to 5 kN in a few steps and broke its welds.
+    const pn = c.pn - (c.bias > 0 && c.invKn > 0 ? c.bias * c.invKn : 0);
+    if (!(pn > 0)) continue;
+    const J = pn * MIMP;
     impAt(w, b.ext, c.p.x * MS, c.p.y * MS, c.p.z * MS, c.n.x * J, c.n.y * J, c.n.z * J);
     w.wake(b.ext);
   }

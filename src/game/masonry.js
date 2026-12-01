@@ -667,8 +667,12 @@ function wallTouch(g, zw) {
     if (!pr || pr.ext == null || !c.rv || !(c.pn > 0) || !lk || !lk._zm) continue;
     if (c.fz) continue; // (version 130) the part was held by rule in this solve (as rigs.js rigTouch): it stopped the masonry as a fixed thing would, which it is not. The touch has woken it; they meet for real from the next step
     const be = s.ents[w.I[pr.ext * NI + IO.OW]];
-    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'pump' && be.t !== 'canopy')) continue; /* (version 115) and the gas station's pumps and canopy. (version 131) Not coldsnap's stones: stonewall.js stoneTouch gives them coldsnap's rule */
-    if (c.n.y > RIGC.crush.down && be.t !== 'pump' && be.t !== 'canopy') {
+    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'pump' && be.t !== 'canopy' && be.t !== 'stone')) continue; /* (version 115) and the gas station's pumps and canopy. (version 131) coldsnap's stones also have coldsnap's rule (stonewall.js stoneTouch) */
+    // (version 141) and a loose stone strikes each part it reaches as a blow, as a brick does: coldsnap's rule weighs a stone's push against the whole body,
+    // which suits its 100 kg stones, but a 12.5 kg building stone falling on a head moves the body little and still breaks the skull. A stone still held in
+    // its wall is fixed in the dead's world and strikes nothing.
+    if (be.t === 'stone' && !pr.dyn) continue;
+    if (c.n.y > RIGC.crush.down && be.t !== 'pump' && be.t !== 'canopy' && be.t !== 'stone') {
       // (version 130) masonry lying on the part, pressing it down: the push this step, newtons, and the weight of what presses (crushStep, below)
       if (lk._mN !== PN) {
         lk._mN = PN;
@@ -929,13 +933,89 @@ function shoveForce(g, o, u) {
   const m = g.w.F[o.b * S + O.MASS];
   return PRY.mu * m * C.GRAV * (0.5 + (0.5 * ((o.sk || {}).brawn | 0)) / 100) * (SHOVE.lo + (SHOVE.hi - SHOVE.lo) * u);
 }
+// (version 141) coldsnap's stones (stonewall.js): the face he stands at, square on, within his reach at shoulder height. Returns the way he pushes (into
+// the face), the point his hands meet it, and the stone or two under his hands, or null.
+function stoneShoveNear(g) {
+  const s = g.s,
+    w = g.w,
+    F = w.F,
+    o = op(g);
+  if (!s.stones || !o) return null;
+  const x = px(g, o.b),
+    z = pz(g, o.b);
+  let best = null;
+  for (const Wd of s.stones)
+    for (const b of Wd.bs) {
+      if (!(w.I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
+      const q = b * S,
+        r = q + O.R0,
+        hy = F[q + O.HY];
+      if (Math.abs(F[q + O.PY] - SHOVE.h) > hy + 0.15) continue; // a stone at his shoulder
+      const dx = x - F[q + O.PX],
+        dz = z - F[q + O.PZ];
+      for (const ax of [0, 2]) {
+        // its two upright faces' ways: its own x and z, which a stone laid square keeps level
+        const nx = F[r + ax],
+          nz = F[r + 6 + ax],
+          nl = Math.hypot(nx, nz);
+        if (nl < 0.9) continue; // tipped over: no face square to him
+        const ux = nx / nl,
+          uz = nz / nl,
+          h = ax === 0 ? F[q + O.HX] : F[q + O.HZ],
+          hs = ax === 0 ? F[q + O.HZ] : F[q + O.HX],
+          dn = dx * ux + dz * uz,
+          dt = -dx * uz + dz * ux;
+        if (Math.abs(dn) < h || Math.abs(dn) - h > SHOVE.reach || Math.abs(dt) > hs + 0.1) continue;
+        const gap = Math.abs(dn) - h;
+        if (!best || gap < best.gap) {
+          const sg = dn > 0 ? 1 : -1;
+          best = { gap, b, Wd, mx: -ux * sg, mz: -uz * sg, tx: -uz, tz: ux, at: [F[q + O.PX] + ux * sg * h, F[q + O.PZ] + uz * sg * h] };
+        }
+      }
+    }
+  if (!best) return null;
+  // his two hands, SHOVE.hands either side along the face: the stone nearest each at shoulder height
+  const hands = [];
+  for (const k of [-1, 1]) {
+    const hx = best.at[0] + best.tx * k * SHOVE.hands,
+      hz = best.at[1] + best.tz * k * SHOVE.hands;
+    let bb = -1,
+      bd = 1e9;
+    for (const b of best.Wd.bs) {
+      if (!(w.I[b * NI + IO.FL] & FL.F_ACTIVE)) continue;
+      const q = b * S,
+        d = Math.hypot(F[q + O.PX] - hx, F[q + O.PZ] - hz) + 2 * Math.abs(F[q + O.PY] - SHOVE.h);
+      if (d < bd) ((bd = d), (bb = b));
+    }
+    if (bb >= 0 && hands.indexOf(bb) < 0) hands.push(bb);
+  }
+  if (!hands.length) hands.push(best.b);
+  return { b: best.b, bs: hands, mx: best.mx, mz: best.mz, bldg: !!best.Wd.bldg };
+}
 function applyShove(g) {
   const s = g.s,
     w = g.w,
     o = op(g);
   if (!s.yard || !o || !alive(o) || s.busy || s.shove || o.stance === STANCE.PRONE) return false;
   const N = wallNear(g);
-  if (!N) return false;
+  if (!N) {
+    const T = stoneShoveNear(g);
+    if (!T) return false;
+    s.shove = {
+      o: o.id,
+      stone: 1,
+      bs: T.bs,
+      p0: T.bs.map((b) => [w.F[b * S + O.PX], w.F[b * S + O.PY], w.F[b * S + O.PZ]]),
+      n: SHOVE.steps,
+      f: shoveForce(g, o, roll(s)),
+      mx: T.mx,
+      mz: T.mz,
+      moved: 0,
+    };
+    faceBody(w, o.b, T.mx, T.mz);
+    w.wakeIsland(T.bs[0]);
+    return true;
+  }
   const F = w.F,
     x = Math.max(-N.W.len / 2 + 0.1, Math.min(N.W.len / 2 - 0.1, N.along)), // how far along the wall his hands go
     hands = [];
@@ -966,9 +1046,32 @@ function shoveStep(g) {
     F = w.F,
     p = s.shove,
     o = s.ents[p.o],
-    W = s.walls[p.wall];
+    W = p.stone ? null : s.walls[p.wall];
   if (!o || !alive(o)) {
     s.shove = null;
+    return;
+  }
+  if (p.stone) {
+    // (version 141) at coldsnap's stones: the same push, square to the face, shared by the stones under his hands, and its reaction on him
+    if (p.n > 0 && p.moved < SHOVE.follow) {
+      const j = p.f * DT,
+        bs = p.bs.filter((b) => w.I[b * NI + IO.FL] & FL.F_ACTIVE);
+      for (const b of bs) {
+        w.wake(b);
+        impAt(w, b, F[b * S + O.PX], F[b * S + O.PY], F[b * S + O.PZ], (p.mx * j) / bs.length, 0, (p.mz * j) / bs.length);
+      }
+      if (bs.length) {
+        w.applyImpulse(o.b, -p.mx * j, 0, -p.mz * j);
+        const b = bs[0],
+          i = p.bs.indexOf(b);
+        p.moved = (F[b * S + O.PX] - p.p0[i][0]) * p.mx + (F[b * S + O.PZ] - p.p0[i][2]) * p.mz;
+      }
+    }
+    if (--p.n > -60) return;
+    s.shove = null;
+    const went = p.bs.some((b, i) => !(w.I[b * NI + IO.FL] & FL.F_ACTIVE) || F[b * S + O.PY] < p.p0[i][1] - 0.3);
+    noise(g, p.p0[0][0], p.p0[0][2], went ? 30 : SHOVE.noise, 'impact');
+    radio(g, 'YOU', went ? 'It went over.' : p.moved > 0.02 ? 'It rocked but stayed up.' : 'It held. I cannot move it.');
     return;
   }
   const mx = -W.az * p.az,
@@ -1027,13 +1130,14 @@ function shoveStep(g) {
 }
 function shoveInfo(g) {
   const N = wallNear(g),
+    T = N || !g.s.yard ? null : stoneShoveNear(g), // (version 141) or coldsnap's stones
     o = op(g);
-  if (!N) return null;
+  if (!N && !T) return null;
   const prone = o.stance === STANCE.PRONE;
   return {
-    eid: g.w.I[(N.W.slab >= 0 ? N.W.slab : N.W.bs[0]) * NI + IO.OW],
+    eid: g.w.I[(T ? T.b : N.W.slab >= 0 ? N.W.slab : N.W.bs[0]) * NI + IO.OW],
     cmd: prone || g.s.shove ? null : ['V'],
-    name: 'Brick wall',
+    name: T ? 'Stone wall' : 'Brick wall',
     act: 'SHOVE',
     tool: 'Put his shoulder into it.',
     skill: 'Brawn ' + o.sk.brawn,

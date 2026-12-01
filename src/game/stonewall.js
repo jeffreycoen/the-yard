@@ -55,13 +55,13 @@ function stoneWallBuild(g, ent, x, z, ax, az, n, h) {
 }
 // (version 136) COLDSNAP'S BUILDINGS: the shed, the kiosk and the garage are laid as coldsnap lays a building (coldsnap src/depot/sim.js buildTown, its standing
 // form): a ring of stones round the room, every stone welded to its neighbour along x, y and z, the doorway left open the whole height (coldsnap leaves the
-// door's stones out for its three lowest courses). The stones are coldsnap's resized to fit the buildings where they stand: 0.4 m cubes in place of 0.8 m, on
-// a 0.415 m pitch (coldsnap's joint halved with them; each building's joints opened to 0 to 6 cm so its outside is exactly the brick walls'), the same stone, so an eighth of the weight (12.5 kg) and a weld a quarter as strong (20,000 N: what a
-// joint holds goes with the face it joins). The ring stands where the brick walls stood, its outside on their outside; five courses (2.07 m) for the brick
-// walls' 1.8 m, the nearest that clears his head. Coldsnap's pitched roof of stone gables, ridge beam and roof plates is not laid: the yard is seen from above
+// door's stones out for its three lowest courses). The stones are coldsnap's resized to fit the buildings where they stand: (version 141) 0.36 m cubes in place of 0.8 m, on
+// a 0.3735 m pitch (coldsnap's joint scaled with them; each building's joints opened a few centimetres so its outside is exactly the brick walls'), the same stone, so 0.091 of the weight (9.1 kg) and a weld 0.2025 as strong (16,200 N: what a
+// joint holds goes with the face it joins). The ring stands where the brick walls stood, its outside on their outside; five courses, 1.85 m to the top, for
+// the brick walls' 1.8 m (version 136 laid 0.4 m cubes, 2.07 m high). Coldsnap's pitched roof of stone gables, ridge beam and roof plates is not laid: the yard is seen from above
 // and a roof would hide the room, so the bare rafters the brick shed had lie across the top. walls: the brick walls the layout set down (back, two sides, two
 // fronts beside the doorway), read for where the building and its doorway are. Sizes beyond coldsnap's are my choice.
-const SBLDG = { hcs: 0.2, pitch: 0.415, mass: 12.5, breakF: 2.0e4, ny: 5 };
+const SBLDG = { hcs: 0.18, pitch: 0.3735, mass: 9.1, breakF: 1.62e4, ny: 5 };
 function stoneBldg(g, ent, walls) {
   const w = g.w,
     s = g.s,
@@ -90,6 +90,7 @@ function stoneBldg(g, ent, walls) {
     nz = Math.max(3, Math.floor((z1 - z0 - 2 * hc) / (2 * hc)) + 1),
     Px = (x1 - x0 - 2 * hc) / (nx - 1), // the pitch each way, so the ring's outside is the brick walls' outside exactly: the joints open a little (0 to 6 cm) to fit
     Pz = (z1 - z0 - 2 * hc) / (nz - 1),
+    Py = P,
     ny = SBLDG.ny;
   // the doorway: the gap between the two front walls (walls 3 and 4), on the face they stand on
   const fa = walls[3],
@@ -110,7 +111,7 @@ function stoneBldg(g, ent, walls) {
         u = alongX ? sx(i) : sz(k);
       if (onDoor && u > lo - hc && u < hi + hc) continue; // the doorway, open the whole height
       for (let iy = 0; iy < ny; iy++) {
-        const b = w.addBox(sx(i), hc + 0.01 + iy * P, sz(k), hc, hc, hc, SBLDG.mass, {
+        const b = w.addBox(sx(i), hc + 0.01 + iy * Py, sz(k), hc, hc, hc, SBLDG.mass, {
             kind: K.CRATE,
             friction: MASON.mu,
             restitution: MASON.re,
@@ -132,7 +133,7 @@ function stoneBldg(g, ent, walls) {
   stoneCount(g, Wd);
   s.stones.push(Wd);
   // for the rafters: the top of the ring, and half the building across less a few centimetres, so each rafter's ends rest on the stones
-  Wd.top = hc + 0.01 + (ny - 1) * P + hc;
+  Wd.top = hc + 0.01 + (ny - 1) * Py + hc;
   Wd.span = [(x1 - x0) / 2 - 0.05, (z1 - z0) / 2 - 0.05];
   return Wd;
 }
@@ -140,7 +141,7 @@ function stoneBldg(g, ent, walls) {
 function stoneCount(g, Wd) {
   const s = g.s,
     I = g.w.I;
-  for (const q of Wd.js) g.w.jx.push(q[0]); // and each weld gets coldsnap's passes (core.js)
+  for (const q of Wd.js) g.w.jx.push(q[0]), g.w.jxs.add(q[0]); // and each weld gets coldsnap's passes, and holds the stones square (core.js)
   for (const q of Wd.js)
     for (const b of [q[1], q[2]]) {
       const e = s.ents[I[b * NI + IO.OW]];
@@ -204,6 +205,18 @@ function stonePlace(g, ent) {
 }
 // once a step, after the world's step: a stone whose weld has broken is falling (coldsnap: fallingSince, set by weldBreakPass), and what the stones bear on
 // him or strike him with (coldsnap's rule above; he is one box, as coldsnap's men are)
+// (version 141) the burst of a charge or a grenade at a stone wall: where its peak pressure passes MORTAR.shatter, as at a brick wall (masonry.js wallBlast),
+// the push differs too much from one stone to the next for the welds to share it, and the weld of every stone that lies there is gone from the first
+// instant. (Without it the burst pushed every stone of a building alike, the welds carried it, and a charge at the shed slid the shed a metre whole.)
+function stoneBlast(g, x, y, z, kpa) {
+  const s = g.s,
+    w = g.w,
+    F = w.F;
+  if (!s.stones) return;
+  const at = (b) => kpa(Math.hypot(F[b * S + O.PX] - x, F[b * S + O.PY] - y, F[b * S + O.PZ] - z)) >= MORTAR.shatter;
+  for (const Wd of s.stones)
+    for (const q of Wd.js) if (!q[3] && w.JI[q[0] * C.JNI + C.JALIVE] && (at(q[1]) || at(q[2]))) w.JI[q[0] * C.JNI + C.JALIVE] = 0;
+}
 function stoneStep(g) {
   const s = g.s,
     w = g.w;

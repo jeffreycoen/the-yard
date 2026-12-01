@@ -22,8 +22,13 @@ const path = require('path');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(1500);
   // (version 136) he arrives belted into the jeep: out of it first, or moving him drags him against the belt
-  await p.evaluate(() => G.app.A.g.s.drive && G.game.cmd(G.app.A.g, ['J']));
-  await p.waitForTimeout(4000);
+  // (version 141) and only moved once he is out: the belt takes time to undo, and a GET OUT asked while he is still buckling up is not taken
+  for (let i = 0; i < 40; i++) {
+    if (!(await p.evaluate(() => !!G.app.A.g.s.drive))) break;
+    await p.evaluate(() => G.game.cmd(G.app.A.g, ['J']));
+    await p.waitForTimeout(1000);
+  }
+  await p.waitForTimeout(1000);
   const place = (d) =>
     p.evaluate(
       ([wl, d]) => {

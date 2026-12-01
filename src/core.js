@@ -160,6 +160,7 @@
     this.HK = new Float64Array(this.hcap * HKS);
     this.nh = 0;
     this.velIt = VEL_IT;
+    this.jxs = new Set(); // the same, to look up
     this.jx = []; // (version 136) joints given extra passes each step: coldsnap's stone welds (stonewall.js), which coldsnap solves twelve times a 1/120 s step
     this.jxIt = 30;
     this.stepCount = 0;
@@ -1476,6 +1477,13 @@
       JI = this.JI,
       JK = this.JK,
       nj = this.nj;
+    // (version 141) a stone weld starts each step from nothing, as coldsnap's welds do (coldsnap zeroes each weld's sum after its break pass): carried over from
+    // step to step, as the yard's other joints are, the sums round a closed ring of welds (a building) grew a little every step until they broke it
+    for (let i = 0; i < this.jx.length; i++) {
+      const o = this.jx[i] * JS;
+      JF[o + 7] = JF[o + 8] = JF[o + 9] = 0;
+      JK[this.jx[i] * 16 + 12] = JK[this.jx[i] * 16 + 13] = JK[this.jx[i] * 16 + 14] = 0;
+    }
     for (let j = 0; j < nj; j++) {
       const oj = j * JNI;
       JK[j * 16 + 15] = 0;
@@ -1533,6 +1541,12 @@
     for (let it = 0; it < POS_IT; it++) {
       for (let j = 0; j < nj; j++)
         if (JF[j * JS + 11] >= 2 && JI[j * JNI + JALIVE] && JK[j * 16 + 15] === 1) mortarPseudo(this, j);
+      // (version 141) the stone welds have their drift taken out the same way: each weld is made toward its +x, +y or +z neighbour, so b is the stone above
+      // or beyond, and each course is set back on the one below it in turn. Without it a ring of stones kept awake crept apart and tore its welds in seconds.
+      for (let i = 0; i < this.jx.length; i++) {
+        const j = this.jx[i];
+        if (JI[j * JNI + JALIVE] && JK[j * 16 + 15] === 1) mortarPseudo(this, j);
+      }
       for (let c = 0; c < nc; c++) solvePseudo(this, c);
     }
     // 6b. store warm impulses
@@ -1615,7 +1629,18 @@
             F[ra + 7] * JF[o7 + 1] -
             F[ra + 8] * JF[o7 + 2];
         if (gx * gx + gy * gy + gz * gz > MORTAR_GAP * MORTAR_GAP) f = Infinity;
-      } else f = Math.sqrt(JF[o7 + 7] * JF[o7 + 7] + JF[o7 + 8] * JF[o7 + 8] + JF[o7 + 9] * JF[o7 + 9]) / dt;
+      } else {
+        f = Math.sqrt(JF[o7 + 7] * JF[o7 + 7] + JF[o7 + 8] * JF[o7 + 8] + JF[o7 + 9] * JF[o7 + 9]) / dt;
+        // (version 141) a stone weld held against turning is also broken by bending: the turn it holds back (JK 12-14, its angular impulse this step) is a
+        // moment M on a square face of side a, which pulls the face's far edge apart as hard as a straight pull of 6M/a (the face's section modulus a^3/6
+        // over its area a^2). The weld sits at the face's middle, so a is twice its anchor's reach.
+        if (this.jxs.has(j)) {
+          const k = j * 16,
+            m = Math.sqrt(JK[k + 12] * JK[k + 12] + JK[k + 13] * JK[k + 13] + JK[k + 14] * JK[k + 14]) / dt,
+            ra = Math.sqrt(JF[o7] * JF[o7] + JF[o7 + 1] * JF[o7 + 1] + JF[o7 + 2] * JF[o7 + 2]);
+          if (ra > 1e-6) f += (3 * m) / ra;
+        }
+      }
       if (f > JF[o7 + 6]) this.breakSet(JI[oj + JSET]);
     }
     // 7b. hinge load, end-stop record, tearing
@@ -2037,15 +2062,46 @@
       if (bS) applyImp(F, ob, rbx, rby, rbz, nx * P, ny * P, nz * P, 1, VX, WX);
     }
     if (JF[o + 11] === 1) {
+      // (version 141) a stone weld also holds the two stones' turn on each other, not only their spin: laid square (each wall's stones turned alike), any turn
+      // between them is error and is taken back at the rate the point lock takes back its drift. Spin held alone let each small stone tip a little on its weld
+      // and the tips added up course by course, so a ring of them leaned over and tore while it was kept awake (coldsnap's 0.8 m stones lean half as far).
+      let ex = 0,
+        ey = 0,
+        ez = 0;
+      const sx = w.jxs.has(j);
+      if (sx) {
+        const aw = F[oa + QW],
+          ax0 = -F[oa + QX],
+          ay0 = -F[oa + QX + 1],
+          az0 = -F[oa + QX + 2],
+          bw = F[ob + QW],
+          bx = F[ob + QX],
+          by = F[ob + QX + 1],
+          bz = F[ob + QX + 2],
+          qw = aw * bw - ax0 * bx - ay0 * by - az0 * bz,
+          sg = qw < 0 ? -2 : 2,
+          lx = sg * (aw * bx + ax0 * bw + ay0 * bz - az0 * by),
+          ly = sg * (aw * by - ax0 * bz + ay0 * bw + az0 * bx),
+          lz = sg * (aw * bz + ax0 * by - ay0 * bx + az0 * bw),
+          r = oa + R0,
+          k2 = 0.12 / DT;
+        ex = k2 * (F[r] * lx + F[r + 1] * ly + F[r + 2] * lz);
+        ey = k2 * (F[r + 3] * lx + F[r + 4] * ly + F[r + 5] * lz);
+        ez = k2 * (F[r + 6] * lx + F[r + 7] * ly + F[r + 8] * lz);
+      }
       for (let i = 0; i < 3; i++) {
         const di = i === 0 ? A00 : i === 1 ? A11 : A22;
         const ia = aS ? F[oa + di] : 0,
           ib = bS ? F[ob + di] : 0,
           ka = ia + ib;
         if (ka < 1e-9) continue;
-        const L = -(F[ob + WX + i] * (bS ? 1 : 0) - F[oa + WX + i] * (aS ? 1 : 0)) / ka;
+        let eb = i === 0 ? ex : i === 1 ? ey : ez;
+        if (eb > 1.5) eb = 1.5;
+        else if (eb < -1.5) eb = -1.5;
+        const L = -(F[ob + WX + i] * (bS ? 1 : 0) - F[oa + WX + i] * (aS ? 1 : 0) + eb) / ka;
         if (aS) F[oa + WX + i] -= L * ia;
         if (bS) F[ob + WX + i] += L * ib;
+        if (sx) JK[k + 12 + i] += L;
       }
     }
   }

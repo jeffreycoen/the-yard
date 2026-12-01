@@ -383,6 +383,7 @@ function grenBlast(g, x, y, z, by, big) {
   const slabs = s.walls
     ? wallBlast(g, x, y, z, imp, far, (d) => blastKPa(d / cb))
     : null; /* a wall in one piece takes the burst over its whole face, patch by patch (masonry.js) */
+  if (s.stones) stoneBlast(g, x, y, z, (d) => blastKPa(d / cb)); /* (version 141) coldsnap's stones (stonewall.js) */
   if (s.yard) stationBlast(g, x, y, z, imp, far); /* (version 115) the gas station's bolts, torn by the push the burst gives (station.js) */
   for (let b = 0; b < w.n; b++) {
     const fl = I[b * NI + IO.FL];
