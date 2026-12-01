@@ -151,6 +151,11 @@
     }
     RR.pushMesh(id, bx + T[0], by + T[1], bz + T[2], qx, qy, qz, qw, sx || 1, sy || 1, sz || 1, tint * tr, tint * tg, tint * tb, MAT.CLOTH, 1);
   }
+  // the same with a colour and a scale (a brick: one unit mesh scaled to each brick)
+  function meshC(id, lx, ly, lz, sx, sy, sz, col) {
+    rot(lx, ly, lz);
+    RR.pushMesh(id, bx + T[0], by + T[1], bz + T[2], bqx, bqy, bqz, bqw, sx, sy, sz, col[0] * tint * tr, col[1] * tint * tg, col[2] * tint * tb, MAT.GEAR, 1);
+  }
   function pm(id, lx, ly, lz, ax) {
     meshPart(id, fx + (lx || 0), fy + (ly || 0) * fcs - (lz || 0) * fsn, fz + (ly || 0) * fsn + (lz || 0) * fcs, fa + (ax || 0));
   }
@@ -451,10 +456,15 @@
           Ax = hx + dx * r,
           Ay = hipY + dy * r,
           Az = hipZ + dz * r;
+        if (REAL() && st === 'rook') {
+          pmSeg(G.models.rook(RR, 'thigh', L, side), [hx, hipY, hipZ], [kx, ky, kz], [0, 0, 1]);
+          pmSeg(G.models.rook(RR, 'shin', L, side), [kx, ky, kz], [Ax, Ay, Az], [0, 0, 1]);
+        } else {
         seg(hx, hipY, hipZ, kx, ky, kz, 0.1 * k, L.suit2, L.m2, CYL + 0.24);
         part(kx, ky, kz, 0.08 * k, 0.08 * k, 0.085 * k, ELL, L.suit2, L.m2, 0);
         seg(kx, ky, kz, Ax, Ay, Az, 0.084 * k, L.suit2, L.m2, CYL + 0.3);
         part(Ax, Ay - 0.04, Az + 0.04, 0.076 * k, 0.05, 0.13 * k, SOFT, L.boots, MAT.GEAR, 0);
+        }
       } else {
         // the knee: set on the ground beside him and pushed back, as far out to the side as the thigh's length leaves it
         const kz = hipZ - 0.2 + uz * s0,
@@ -466,10 +476,15 @@
         const Ax = hx + side * out * 0.55,
           Ay = gy + 0.06,
           Az = kz - Math.sqrt(Math.max(0, S1 * S1 - (kx - Ax) * (kx - Ax))); // the shin trailing back along the ground
+        if (REAL() && st === 'rook') {
+          pmSeg(G.models.rook(RR, 'thigh', L, side), [hx, hipY, hipZ], [kx, ky, kz], [0, -1, 0]);
+          pmSeg(G.models.rook(RR, 'shin', L, side), [kx, ky, kz], [Ax, Ay, Az], [0, -1, 0]);
+        } else {
         seg(hx, hipY, hipZ, kx, ky, kz, 0.1 * k, L.suit2, L.m2, CYL + 0.24);
         part(kx, ky, kz, 0.08 * k, 0.08 * k, 0.085 * k, ELL, L.suit2, L.m2, 0);
         seg(kx, ky, kz, Ax, Ay, Az, 0.084 * k, L.suit2, L.m2, CYL + 0.3);
         part(Ax, Ay, Az - 0.06, 0.076 * k, 0.05, 0.13 * k, SOFT, L.boots, MAT.GEAR, HPI); // the boot, toes down, heel up
+        }
       }
     }
   }
@@ -918,6 +933,10 @@
   }
   function longRifle() {
     // Rook's: along +z of the current frame
+    if (REAL()) {
+      pm(G.models.longRifle(RR));
+      return;
+    }
     p2(0, 0, -0.3, 0.02, 0.045, 0.14, SOFT, [0.2, 0.22, 0.15], MAT.GEAR);
     p2(0, 0.01, -0.02, 0.022, 0.035, 0.16, SOFT, GUN, MAT.METAL);
     p2(0, 0.012, 0.36, 0.011, 0.24, 0.011, CYL, GUN, MAT.METAL, HPI);
@@ -1717,7 +1736,7 @@
           }
         }
         if (REAL()) {
-          if (i !== 23) meshPart(G.models.zombie(RR, i, LK, LKS >>> 0, hx, hy, hz), 0, 0, 0, 0);
+          if (i !== 23 && i !== 17 && i !== 18) meshPart(G.models.zombie(RR, i, LK, LKS >>> 0, hx, hy, hz), 0, 0, 0, 0);
           return;
         }
         if (i === 0) {
@@ -2046,7 +2065,7 @@
     }
     if (kind === K.CRATE && e && e.t === 'wslab') {
       // the wall in one piece: every brick drawn where it lies in the slab, each a little different, over one block of mortar set back from the face
-      part(0, 0, 0, hx, hy, hz * 0.93, BOXS, [0.62, 0.58, 0.52], MAT.GEAR, 0);
+      part(0, 0, 0, hx, hy, hz * 0.93, BOXS, [0.62, 0.58, 0.52], REAL() ? 30 : MAT.GEAR, 0);
       const len = 2 * hx;
       if (CAMT && Math.hypot(bx - CAMT.tx, bz - CAMT.tz) > WALL_NEAR + hx) {
         /* (version 104) further than WALL_NEAR m from the middle of the view each course is drawn as one row, a little different from the next: a brick there is a few
@@ -2076,6 +2095,10 @@
           if (xa < 0) xa = 0;
           if (xb > len) xb = len;
           const v = (((b * 31 + c * 37 + i) * 2654435761) >>> 0) / 4294967296;
+          if (REAL()) {
+            meshC(G.models.brick(RR, 'brick', (v * 4) | 0), -hx + (xa + xb) / 2, y, 0, (xb - xa) / 2, e.bhy, hz, [0.46 + v * 0.14, 0.2 + v * 0.06, 0.14 + v * 0.05]);
+            continue;
+          }
           part(
             -hx + (xa + xb) / 2,
             y,
@@ -2094,13 +2117,15 @@
     if (kind === K.CRATE && e && e.t === 'stone') {
       // (version 110) a block of the stone field wall: pale weathered limestone, each a little different, with the mortar that clings to it set back from its faces
       const v = ((b * 2654435761) >>> 0) / 4294967296;
-      part(0, 0, 0, hx - 0.006, hy - 0.006, hz, SOFT, [0.6 + v * 0.1, 0.57 + v * 0.08, 0.5 + v * 0.06], MAT.GEAR);
+      if (REAL()) meshC(G.models.brick(RR, 'stone', (v * 4) | 0), 0, 0, 0, hx - 0.004, hy - 0.004, hz, [0.6 + v * 0.1, 0.57 + v * 0.08, 0.5 + v * 0.06]);
+      else part(0, 0, 0, hx - 0.006, hy - 0.006, hz, SOFT, [0.6 + v * 0.1, 0.57 + v * 0.08, 0.5 + v * 0.06], MAT.GEAR);
       part(0, 0, 0, hx + 0.004, hy + 0.004, hz * 0.9, BOXS, [0.66, 0.63, 0.57], MAT.GEAR, 0);
       return;
     }
     if (kind === K.CRATE && e && e.t === 'wallb') {
       const v = ((b * 2654435761) >>> 0) / 4294967296;
-      part(0, 0, 0, hx, hy, hz, SOFT, [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04], MAT.GEAR);
+      if (REAL()) meshC(G.models.brick(RR, 'brick', (v * 4) | 0), 0, 0, 0, hx, hy, hz, [0.46 + v * 0.14, 0.2 + v * 0.06, 0.14 + v * 0.05]);
+      else part(0, 0, 0, hx, hy, hz, SOFT, [0.5 + v * 0.12, 0.22 + v * 0.05, 0.15 + v * 0.04], MAT.GEAR);
       part(0, 0, 0, hx + 0.004, hy + 0.004, hz * 0.9, BOXS, [0.62, 0.58, 0.52], MAT.GEAR, 0);
       return;
     } // a brick, each a little different, with the mortar that clings to it: a pale rim set back from its faces

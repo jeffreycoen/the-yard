@@ -38,7 +38,8 @@
     const m = fbm(P[0] * 25 + seed, P[1] * 25, P[2] * 25, 3),
       lv = fbm(P[0] * 7 + 3 + seed, P[1] * 7, P[2] * 7, 2),
       vn = Math.abs(noise3(P[0] * 40 + seed, P[1] * 14, P[2] * 40) - 0.5);
-    let c = mul(SK, 0.7 + 0.3 * m);
+    let c = mul(SK, 0.55 + 0.45 * m);
+    c = mix(c, [0.3, 0.33, 0.24], sm(0.45, 0.7, fbm(P[0] * 11 - seed, P[1] * 11, P[2] * 11, 2)) * 0.45); // greenish rot in patches
     c = mix(c, [0.36, 0.25, 0.32], sm(0.58, 0.72, lv) * 0.6);
     c = mix(c, [0.2, 0.24, 0.3], sm(0.04, 0.0, vn) * 0.55);
     return c;
@@ -73,7 +74,7 @@
           [1, 0.148, 0.098, 0, 0.0],
         ]);
         g.loft({
-          y0: -hy * 0.95,
+          y0: -hy * 0.62,
           y1: hy * 1.12,
           nu: 28,
           nv: 14,
@@ -108,12 +109,12 @@
           [0, 0.05, 0.056, 0.003, 0.004],
           [0.2, 0.056, 0.062, 0.0, 0.01],
           [0.55, 0.07, 0.074, 0.0, 0.008],
-          [0.85, 0.078, 0.08, -0.004 * sd, 0.0],
-          [1, 0.074, 0.076, -0.006 * sd, -0.004],
+          [0.82, 0.08, 0.082, -0.004 * sd, 0.0],
+          [1, 0.082, 0.082, -0.01 * sd, -0.004],
         ]);
         g.loft({
-          y0: -hy * 1.08,
-          y1: hy * 1.2,
+          y0: -hy * 1.15,
+          y1: hy * 1.38,
           nu: 22,
           nv: 18,
           prof: pf,
@@ -140,7 +141,7 @@
         const bare = left;
         g.loft({
           y0: -hy * 1.05,
-          y1: hy * 1.15,
+          y1: hy * 1.3,
           nu: 22,
           nv: 18,
           prof: pf,
@@ -266,48 +267,44 @@
         });
         // the outer layer, open at the front
         if (cl !== 3) {
-          const gap = cl === 2 ? 0.45 : 0.6;
+          // an open coat hanging from the shoulders past the hips: wider apart at the hem, closing to a collar at the neck, the edges turned back as lapels
           const cf = curve([
-            [0, 0.162, 0.118, 0, 0.0],
-            [0.5, 0.188, 0.128, 0, 0.004],
-            [0.8, 0.228, 0.124, 0, -0.002],
-            [0.92, 0.21, 0.104, 0, -0.01],
-            [1, 0.1, 0.07, 0, -0.014],
+            [0, 0.19, 0.15, 0, 0.004],
+            [0.3, 0.172, 0.128, 0, 0.0],
+            [0.55, 0.188, 0.138, 0, 0.004],
+            [0.75, 0.214, 0.135, 0, 0.0],
+            [0.87, 0.212, 0.118, 0, -0.006],
+            [0.95, 0.15, 0.098, 0, -0.012],
+            [1, 0.082, 0.07, 0, -0.014],
           ]);
+          const yc0 = -0.33,
+            yc1 = y1 + 0.012,
+            gapAt = (v) => (cl === 2 ? 0.55 : 0.85) - 0.55 * sm(0.4, 1, v) + 0.12 * sm(0.3, 0, v);
           g.surf(
-            30,
-            18,
+            34,
+            22,
             (u, v) => {
-              const a = PI / 2 + gap / 2 + u * (2 * PI - gap),
+              const gp = gapAt(v),
+                a = PI / 2 + gp / 2 + u * (2 * PI - gp),
                 q = cf(v),
-                y = y0 - 0.03 + (y1 - y0 + 0.04) * v,
-                fl = folds(Math.cos(a), y, Math.sin(a), a, v, 0.004, 35) + 0.006 * Math.pow(Math.max(0, Math.cos(a - PI / 2)), 2);
+                y = yc0 + (yc1 - yc0) * v + (v < 0.05 ? 0.012 * (noise3(u * 40, 1, seed) - 0.5) : 0),
+                edge = Math.min(u, 1 - u),
+                lap = v > 0.5 && v < 0.97 && edge < 0.05 ? 0.008 : 0,
+                fl = folds(Math.cos(a), y, Math.sin(a), a, v, 0.005 * (1.4 - v), 30) + lap;
               return [Math.cos(a) * (q[0] + fl), y, Math.sin(a) * (q[1] + fl) + q[3]];
             },
             (u, v, P) => {
               if (cl === 2 && Math.abs(P[1] + 0.01) < 0.016) return C([0.82, 0.82, 0.74], M.GEAR); // the vest's pale band
-              return C(grime(CT, P, seed + 5, 1.2), M.WCLOTH);
+              const edge = Math.min(u, 1 - u);
+              let c = grime(CT, P, seed + 5, 1.2);
+              if (v > 0.5 && edge < 0.05) c = mul(c, 0.78); // the lapel's underside
+              if (v < 0.25) c = mix(c, [0.2, 0.17, 0.12], (0.25 - v) * 2.2 * fbm(P[0] * 14, P[1] * 14, P[2] * 14, 2)); // mud on the hem
+              return C(c, M.WCLOTH);
             },
             false,
             false,
             true,
           );
-          // the lapels, turned back
-          for (const s of [-1, 1])
-            g.surf(
-              4,
-              8,
-              (u, v) => {
-                const a = PI / 2 - s * (gap / 2 + u * 0.35),
-                  y = hy * (0.95 - v * 1.4),
-                  r = 0.15 + 0.012 * (1 - u);
-                return [Math.cos(a) * r, y, Math.sin(a) * r + 0.012];
-              },
-              (u, v, P) => C(mul(grime(CT, P, seed + 5), 0.8), M.WCLOTH),
-              false,
-              false,
-              s > 0,
-            );
           if (cl === 1)
             g.ell([0, hy * 1.15, -0.1], [0.12, 0.05, 0.065], (u, v, P) => C(grime(mul(CT, 0.8), P, seed + 9), M.WCLOTH), {
               deform: (P) => [P[0], P[1] + folds(P[0], P[1], P[2], 0, 0, 0.006, 80), P[2]],
@@ -346,7 +343,7 @@
           prof: pf,
           col: (u, v, P) => C(dskin(SK, P, seed + i), M.DSKIN),
         });
-        const hem = (u) => 0.32 + 0.08 * noise3(u * 9, 3, i);
+        const hem = (u) => (LK.ls ? 0.0 : 0.32 + 0.08 * noise3(u * 9, 3, i));
         g.surf(
           18,
           10,
@@ -479,7 +476,7 @@
         });
         // eyes: milky, with a faint grey pupil
         for (const s of [-1, 1])
-          g.ell([s * 0.03, y0 + (y1 - y0) * 0.58, 0.07], [0.0095, 0.0065, 0.004], (u, v, P) => (Math.hypot(P[0] - s * 0.03, P[1] - (y0 + (y1 - y0) * 0.58)) < 0.003 ? C([0.35, 0.37, 0.35], M.EYE) : C([0.6, 0.62, 0.55], M.EYE)), { nu: 10, nv: 6 });
+          g.ell([s * 0.03, y0 + (y1 - y0) * 0.58, 0.07], [0.0095, 0.0065, 0.004], (u, v, P) => (Math.hypot(P[0] - s * 0.03, P[1] - (y0 + (y1 - y0) * 0.58)) < 0.003 ? C([0.3, 0.3, 0.28], M.EYE) : C([0.46, 0.47, 0.4], M.EYE)), { nu: 10, nv: 6 });
         // teeth, broken, on the upper and lower jaw
         for (let t = 0; t < 7; t++) {
           if (t === 2 || t === 5) continue;
@@ -547,7 +544,7 @@
           },
         });
       } else if (i === 21 || i === 22) {
-        g.ell([0, 0, 0], [hx * 1.25, hy * 1.2, hz * 1.0], (u, v, P) => C(grime(SL, P, seed + i), M.WCLOTH), { nu: 12, nv: 8 });
+        g.ell([0, 0, 0], [hx * 1.0, hy * 1.0, hz * 0.95], (u, v, P) => C(grime(SL, P, seed + i), M.WCLOTH), { nu: 12, nv: 8 });
       }
       return g;
     });
@@ -1134,5 +1131,99 @@
       return g;
     });
   }
-  G.models = { zombie, rook, jeepBody, wheel, jerry, pump, crate, tris: {}, M, cache };
+  // ================= THE SILENCED RIFLE =================
+  // along +z of its frame, as scene.js longRifle(): butt at z -0.44, muzzle of the suppressor at 0.76; scope above, magazine below.
+  // Round pieces are lofted along y and turned onto z (a quarter turn about x: y becomes z, z becomes -y).
+  function longRifle(R) {
+    return get(R, 'rifle:long', () => {
+      const g = new Geo(),
+        STK = [0.22, 0.24, 0.16], // olive synthetic stock
+        STL = [0.08, 0.085, 0.09],
+        BL = (P) => C(mul(STL, 0.85 + 0.3 * fbm(P[0] * 80, P[1] * 80, P[2] * 80, 2)), M.METAL),
+        SK = (P) => C(mul(STK, 0.85 + 0.25 * fbm(P[0] * 60, P[1] * 60, P[2] * 60, 2)), M.LEATH),
+        alongZ = (m0, y) => {
+          g.xform(m0, rotFn('x', PI / 2));
+          g.xform(m0, (P) => [P[0], P[1] + y, P[2]]);
+        };
+      // the stock: butt with its rubber pad, the comb, the narrow wrist, the fore-end under the barrel ([half width, half height, 0, -drop])
+      const sp = curve([
+        [0, 0.018, 0.062, 0, 0.016],
+        [0.12, 0.019, 0.06, 0, 0.014],
+        [0.3, 0.018, 0.046, 0, 0.004],
+        [0.42, 0.015, 0.03, 0, 0.012],
+        [0.5, 0.019, 0.028, 0, 0.006],
+        [0.75, 0.02, 0.026, 0, 0.006],
+        [1, 0.017, 0.02, 0, 0.002],
+      ]);
+      let m0 = g.mark();
+      g.loft({ y0: -0.44, y1: 0.2, nu: 16, nv: 30, prof: sp, col: (u, v, P) => (v < 0.02 ? C([0.05, 0.05, 0.05], M.TYRE) : SK(P)) });
+      alongZ(m0, 0);
+      g.tube([[0, -0.02, -0.13, 0.016, 0.014], [0, -0.06, -0.11, 0.016, 0.014], [0, -0.095, -0.095, 0.015, 0.013]], (u, v, P) => SK(P), { nu: 10 }); // the pistol grip
+      g.tube([[0, 0.01, -0.17, 0.019], [0, 0.01, 0.13, 0.019]], (u, v, P) => BL(P), { nu: 16 }); // receiver
+      g.tube([[0.02, 0.012, -0.06, 0.004], [0.045, -0.005, -0.06, 0.004], [0.05, -0.008, -0.06, 0.009]], () => C(STL, M.METAL), { nu: 8 }); // bolt handle
+      g.tube([[0, -0.02, -0.08, 0.003], [0, -0.045, -0.06, 0.003], [0, -0.045, -0.02, 0.003], [0, -0.02, 0.0, 0.003]], () => C(STL, M.METAL), { nu: 6 }); // trigger guard
+      g.rbox([0, -0.04, 0.03], [0.014, 0.03, 0.03], (u, v, P) => BL(P), 5); // magazine
+      g.tube([[0, 0.012, 0.12, 0.011], [0, 0.012, 0.58, 0.008]], (u, v, P) => BL(P), { nu: 12 }); // barrel
+      m0 = g.mark();
+      g.loft({
+        y0: 0.55,
+        y1: 0.77,
+        nu: 18,
+        nv: 14,
+        prof: () => [0.02, 0.02, 0, 0],
+        disp: (x, y, z, a) => (Math.abs(y - 0.58) < 0.012 || Math.abs(y - 0.745) < 0.012 ? 0.0012 * (Math.sin(a * 24) > 0 ? 1 : 0) : 0),
+        col: (u, v, P) => C(mul([0.11, 0.115, 0.12], 0.9 + 0.2 * noise3(P[0] * 300, P[2] * 300, P[1] * 50)), M.METAL),
+      });
+      alongZ(m0, 0.012); // the suppressor, knurled bands at each end
+      m0 = g.mark();
+      g.loft({
+        y0: -0.12,
+        y1: 0.13,
+        nu: 18,
+        nv: 16,
+        prof: (v) => {
+          const r = 0.013 + 0.009 * sm(0.75, 0.95, v) + 0.006 * sm(0.18, 0.02, v);
+          return [r, r, 0, 0];
+        },
+        col: (u, v) => (v > 0.985 || v < 0.015 ? C([0.1, 0.18, 0.22], M.GLASS) : C([0.06, 0.06, 0.065], M.METAL)),
+      });
+      alongZ(m0, 0.065); // the scope, bells at each end
+      g.tube([[0, 0.075, 0.0, 0.009], [0, 0.092, 0.0, 0.009]], () => C([0.07, 0.07, 0.07], M.METAL), { nu: 10 }); // turrets
+      g.tube([[0.012, 0.065, 0.0, 0.008], [0.026, 0.065, 0.0, 0.008]], () => C([0.07, 0.07, 0.07], M.METAL), { nu: 10 });
+      for (const z of [-0.06, 0.07]) g.rbox([0, 0.04, z], [0.016, 0.025, 0.01], () => C(STL, M.METAL), 4); // rings
+      return g;
+    });
+  }
+  // ================= MASONRY =================
+  // one brick (or one stone block) at unit size, scaled to each brick by its instance; four variants so neighbours differ. Chipped arrises, a pitted face, a few cracks
+  function brick(R, kind, n) {
+    return get(R, kind + ':' + n, () => {
+      const g = new Geo(),
+        st = kind === 'stone',
+        sd = n * 17.3;
+      g.rbox([0, 0, 0], [1, 1, 1], (u, v, P) => {
+        const sp = noise3(P[0] * 9 + sd, P[1] * 9, P[2] * 9) * 0.5 + noise3(P[0] * 31, P[1] * 31 + sd, P[2] * 31) * 0.5,
+          cr = Math.abs(noise3(P[0] * 4 + sd, P[1] * 4, P[2] * 4) - 0.5) < 0.02;
+        let c = [0.86 + 0.28 * sp, 0.86 + 0.26 * sp, 0.86 + 0.24 * sp];
+        if (st) c = mix(c, [0.62, 0.66, 0.5], sm(0.6, 0.75, fbm(P[0] * 3 + sd, P[1] * 3, P[2] * 3, 2)) * 0.5); // lichen on the stone
+        else c = mix(c, [1.15, 1.1, 1.0], sm(0.55, 0.7, fbm(P[0] * 5 + sd, P[1] * 5, P[2] * 5, 2)) * 0.25); // efflorescence
+        if (cr) c = mul(c, 0.5);
+        return C(c, M.MASON);
+      }, st ? 3.2 : 5, {
+        nu: 12,
+        nv: 7,
+        deform: (P) => {
+          const edge = Math.max(Math.abs(P[0]), Math.abs(P[1]), Math.abs(P[2])),
+            e2 = Math.abs(P[0]) + Math.abs(P[1]) + Math.abs(P[2]),
+            chip = (st ? 0.12 : 0.05) * Math.pow(sm(1.6, 2.6, e2 - edge), 1) * (noise3(P[0] * 3 + sd, P[1] * 3, P[2] * 3 - sd) > 0.45 ? 1 : 0.2),
+            pit = (st ? 0.04 : 0.015) * (fbm(P[0] * 6 + sd, P[1] * 6, P[2] * 6, 3) - 0.5),
+            k = 1 - chip + pit;
+          return [P[0] * k, P[1] * k, P[2] * k];
+        },
+      });
+      return g;
+    });
+  }
+  M.MASON = 30;
+  G.models = { zombie, rook, jeepBody, wheel, jerry, pump, crate, longRifle, brick, tris: {}, M, cache };
 })(typeof globalThis !== 'undefined' ? (globalThis.G = globalThis.G || {}) : this);

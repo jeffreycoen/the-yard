@@ -57,7 +57,7 @@ precision highp float; precision highp sampler2DShadow;
 in vec3 vN; in vec3 vW; in vec4 vL; in vec4 vC; in float vF; in vec3 vLoc; in vec3 vLN; in vec3 vS;
 uniform sampler2DShadow uSh; uniform vec3 uLD; uniform float uFlat; uniform vec4 uFlatC;
 uniform vec4 uLP[${MAXL}]; uniform vec3 uLC[${MAXL}]; uniform vec2 uRes; uniform vec2 uMap;
-uniform int uNL; uniform sampler2D uNz; uniform vec3 uEye; uniform vec2 uCamT; uniform float uShTex; uniform int uLook;
+uniform int uNL; uniform sampler2D uNz; uniform vec3 uEye; uniform vec2 uCamT; uniform float uShTex; uniform int uLook; uniform int uReal;
 out vec4 o;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -178,6 +178,19 @@ void main(){
     base *= 0.86 + 0.2 * vnoise(vW.xz * 2.4); base = mix(base, base * 0.7, line);
     float ee = min(vS.x - abs(lm.x), vS.z - abs(lm.z));
     if (vC.a > 1.5) base = mix(base, mix(vec3(0.07), vec3(0.9, 0.7, 0.1), step(0.5, fract((vW.x + vW.z) * 1.1))), step(ee, 0.3));
+    if (uReal == 1 && n.y > 0.5) { // (trial models) the road and forecourt as they would lie: stones in the asphalt, cracks, tar patches, snow packed at the edges and in drifts, clear wheel ruts
+      float ag = vnoise(vW.xz * 260.0) * 0.6 + vnoise(vW.xz * 90.0) * 0.4;
+      base *= 0.8 + 0.4 * ag;
+      float ck = smoothstep(0.03, 0.0, abs(vnoise(vW.xz * 1.3 + 4.0) - 0.5)) * smoothstep(0.4, 0.7, vnoise(vW.xz * 0.4));
+      base = mix(base, base * 0.35, ck);
+      base = mix(base, vec3(0.05), smoothstep(0.66, 0.7, vnoise(vW.xz * 0.35 + 9.0)) * 0.6);
+      float edge = vS.x - abs(lm.x), road = step(8.0, vS.z);
+      float rut = road * (smoothstep(0.35, 0.1, abs(abs(lm.x) - 1.0)) + smoothstep(0.35, 0.1, abs(abs(lm.x) - 2.6)));
+      float lie = smoothstep(0.45, 0.7, texture(uNz, vW.xz * 0.11).r + 0.35 * smoothstep(1.2, 0.0, edge)) * (1.0 - 0.85 * min(1.0, rut));
+      vec3 sn = mix(vec3(0.55, 0.58, 0.64), vec3(0.82, 0.86, 0.93), texture(uNz, vW.xz * 0.6).r);
+      base = mix(base, sn, lie * 0.9);
+      n = normalize(n + vec3((texture(uNz, vW.xz * 0.6).gb - 0.5) * 0.5 * lie, 0.0).xzy);
+    }
     if (uLook == 1 || uLook == 4) { // daylight looks: asphalt greys up, packed snow and grey slush lie in drifts across it, wheel ruts run along it
       vec4 sA = texture(uNz, vW.xz * 0.13 + 0.21);
       base = base * (uLook == 1 ? 1.7 : 1.9) + 0.05;
@@ -220,6 +233,10 @@ void main(){
     else if (m == 27) { float st = vnoise(vec2(vW.x * 1600.0 + vW.z * 1600.0, vW.y * 90.0)); base *= 0.75 + 0.45 * st; spec = 0.3 * st; } // hair in strands
     else if (m == 28) { base = mix(base * 0.4, vec3(0.55, 0.62, 0.72), 0.35); spec = 1.4; } // glass
     else if (m == 29) { base *= 0.85 + 0.25 * fine; spec = 0.05; } // tyre rubber
+  } else if (m == 30) { // (trial models) brick and stone: grit at two sizes, no shine
+    float gr = vnoise(vW.xy * 140.0 + vW.z * 90.0) * 0.5 + vnoise(vW.zy * 400.0) * 0.5;
+    base *= 0.78 + 0.34 * gr;
+    if (n.y > 0.7) base = mix(base, SNOW, 0.55 * smoothstep(0.35, 0.6, texture(uNz, vW.xz * 0.7).r));
   } else if (m == 15) {
     base = mix(vec3(0.82, 0.16, 0.12), vec3(0.9, 0.9, 0.92), step(0.0, lm.y)); spec = 0.2;
   }
@@ -364,6 +381,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
       'uCamT',
       'uShTex',
       'uLook',
+      'uReal',
     ])
       this.U[n] = gl.getUniformLocation(this.prog, n);
     this.SU = {
@@ -658,6 +676,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
     gl.uniform3fv(U.uLC, this.lc);
     gl.uniform2f(U.uRes, tgt ? tgt.w : W, tgt ? tgt.h : H);
     gl.uniform1i(U.uLook, this.look | 0);
+    gl.uniform1i(U.uReal, this.models === 'real' ? 1 : 0);
     gl.uniform2f(U.uMap, this.map[0], this.map[1]);
     gl.uniform1i(U.uNL, this.nLights);
     gl.uniform3f(U.uEye, cam.back[0], cam.back[1], cam.back[2]);
@@ -728,7 +747,7 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
   };
   // ---- (trial models) SCULPTED MESHES: each is its own vertex buffer (position, normal, colour with material); its instances use the same 16-float record,
   // shape 5, scale in i2. Instances are kept in their own list in the order they are pushed and drawn in runs of one mesh. ----
-  const MCAP = 6000;
+  const MCAP = 14000;
   Renderer.prototype.addMesh = function (pos, nrm, col, idx) {
     const gl = this.gl;
     if (!this.meshes) {
