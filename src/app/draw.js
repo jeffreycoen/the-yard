@@ -374,6 +374,8 @@ function draw(alpha, t, dt) {
   if (s.yard && Gm.zSight && !A.replay)
     for (const e of Gm.zEnts(g)) {
       if (e.st === ST.DOWN || (A.zHidS && A.zHidS.has(e.id))) continue;
+      if (e.id !== A.tag && !(A.mg && A.mg.t === e.id))
+        continue; /* (version 134) drawn only for the one he has tagged, or the one in FOCUS: what each sees is unchanged */
       const V = Gm.zSight(g, e, o);
       if (V.blind) continue; /* (version 99) down or just up: blind, no cone */
       const col =
