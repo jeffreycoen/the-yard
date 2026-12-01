@@ -71,5 +71,10 @@ function applyStance(g, n) {
   o.stDur = Math.round(STN_T[from][n] * 60);
   s.fired = 0;
   s.res = { steps: 0, verb: -2, actor: o.b, firstHit: -1, drag: -1, proj: -1, kind: 'player', movers: [o.b] };
+  if (s.live) {
+    s.res.slice = 2;
+    liveGo(g, 1, 2);
+  } /* (version 125) in running time the change is a slice like any other, two steps long. Before, it waited for him to come to rest: while he still moved
+       (the stick held, a slope, a zombie on him) it never ended, and every stance press after it waited behind it, so he stayed down */
   return true;
 }

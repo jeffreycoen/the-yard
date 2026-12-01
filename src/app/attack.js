@@ -90,14 +90,14 @@ function aimSpot(g, dir) {
 function twinSlice(g, sv) {
   {
     const o = Gm.op(g);
-    if (o && (o.stance | 0) === 2 && sv && Math.hypot(sv[0], sv[1]) >= 90) {
+    if (PRONE_PICK && o && (o.stance | 0) === 2 && sv && Math.hypot(sv[0], sv[1]) >= 90) {
       if (A.upPush == null) A.upPush = performance.now();
       else if (performance.now() - A.upPush > 250) {
         A.upPush = null;
         setStance(0);
       }
     } else A.upPush = null;
-  } /* (version 119) lying down, the move stick pushed all the way for a quarter of a second gets him up and off: a push part way crawls */
+  } /* (version 119) lying down, the move stick pushed all the way for a quarter of a second gets him up and off: a push part way crawls. (version 125) Only with PRONE_PICK */
   const c = twinSlice0(g, sv),
     ws = A.wsel | 0,
     slot = ws === 4 ? 2 : ws >= 2 ? A.heldSent : ws; /* a thing to throw selected: the gun in his hands stays */

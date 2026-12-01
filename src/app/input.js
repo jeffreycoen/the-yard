@@ -76,7 +76,7 @@ function setupTwin() {
   press('tstn', () => {
     const o = Gm.op(A.g);
     if (A.g.s.hide && !A.g.s.hide.worn) return doCmd(['Y', 1]); // (version 120) in a place to hide: open it a crack to look out, or shut it
-    setStance(((o.stance | 0) + 1) % 3);
+    setStance(stanceNext(o));
   });
   A.cv.addEventListener(
     'pointerdown',
@@ -95,6 +95,15 @@ function setupTwin() {
       A.fireHeld = true;
     }
   });
+}
+// (version 125) lying flat is no longer a stance he picks: the button goes between standing and crouching. From flat (tripped, or rolling out a fire) it stands
+// him up. Only while he burns does it drop him flat to roll it out. PRONE_PICK true puts lying flat back in the round.
+const PRONE_PICK = false;
+function stanceNext(o) {
+  const n = o.stance | 0;
+  if (PRONE_PICK) return (n + 1) % 3;
+  if (o.lit && n !== 2) return 2;
+  return n === 0 ? 1 : 0;
 }
 function setupInput() {
   setupTwin();
@@ -310,7 +319,7 @@ function setupInput() {
     }
     if (e.key === 'x') setStance(0);
     if (e.key === 'c') setStance(1);
-    if (e.key === 'z') setStance(2);
+    if (e.key === 'z' && (PRONE_PICK || Gm.op(A.g).lit)) setStance(2);
     const n = parseInt(e.key, 10);
     if (n >= 1 && n <= 9) pickVerb(n - 1);
   });
