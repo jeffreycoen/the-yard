@@ -151,8 +151,17 @@ const fs = require('fs');
         x = at ? at[0] : -1.5,
         z = at ? at[1] : -8,
         y = g.w.F[o.b * S + 1] + (at ? G.game.hillY(g, x, z) - G.game.hillY(g, g.w.F[o.b * S], g.w.F[o.b * S + 2]) + 0.05 : 0);
+      const ox = g.w.F[o.b * S],
+        oy = g.w.F[o.b * S + 1],
+        oz = g.w.F[o.b * S + 2];
       g.w.setPos(o.b, x, y, z);
       g.w.setVel(o.b, 0, 0, 0);
+      if (o.gun) {
+        // the rifle in his hands is a body of its own: it goes with him (left behind, his hands reach metres for it)
+        const k = o.gun.b * S;
+        g.w.setPos(o.gun.b, g.w.F[k] + x - ox, g.w.F[k + 1] + y - oy, g.w.F[k + 2] + z - oz);
+        g.w.setVel(o.gun.b, 0, 0, 0);
+      }
       G._gaitCam = 1;
     }, process.env.AT ? process.env.AT.split(',').map(Number) : null); // each move from the same open spot (AT=x,z: somewhere else, such as on the hill)
     await p.clock.runFor(800);
