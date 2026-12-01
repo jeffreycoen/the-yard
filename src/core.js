@@ -142,6 +142,7 @@
     SLEEP_W2 = 0.09,
     SLEEP_STEPS = 33,
     WAKE_V2 = 0.6; // coldsnap stepSleep: v2<0.06, w2<0.09 for 0.55 s; contact wake at v2>0.6
+  const WAKE_KG = 200; // (version 143) coldsnap's: a sleeping stone still welded to the rest ignores the touch of anything lighter (him, the dead); the jeep and blasts still wake it
 
   function World(cap, jcap) {
     this.cap = cap;
@@ -207,6 +208,7 @@
     this.HI.set(o.HI);
     this.nh = o.nh;
     this.velIt = o.velIt;
+    this._isl = this._jxOf = null; // (version 143) the joints are another world's now: the maps of them are built again
     this.nev = 0;
   };
 
@@ -417,36 +419,72 @@
     this.I[oi + SC] = 0;
   };
   W.wakeIsland = function (i) {
-    // coldsnap wakeIsland: wake everything welded to i, transitively
-    this.wake(i);
-    let changed = true;
-    while (changed) {
-      changed = false;
+    // coldsnap wakeIsland: wake everything welded to i, transitively.
+    // (the yard, version 143) Walked out from i through its own welds and hinges only. Before, every pass woke the far side of ANY weld anywhere with one side
+    // awake, so one stone of a building woken by his touch, plus his own wakeIsland each step, woke all 165 stones of it; and each call went over every joint
+    // in the world several times.
+    let A = this._isl;
+    if (!A || A.nj !== this.nj || A.nh !== this.nh) {
+      const adj = new Map(),
+        add = (a, b, k) => {
+          let L = adj.get(a);
+          if (!L) adj.set(a, (L = []));
+          L.push(b, k);
+        };
       for (let j = 0; j < this.nj; j++) {
-        const oj = j * JNI;
-        if (!this.JI[oj + JALIVE]) continue;
-        const a = this.JI[oj + JA],
-          b = this.JI[oj + JB];
-        const aw = !(this.I[a * NI + FL] & F_SLEEP),
-          bw = !(this.I[b * NI + FL] & F_SLEEP);
-        if (aw !== bw && !(this.I[a * NI + FL] & F_STATIC) && !(this.I[b * NI + FL] & F_STATIC)) {
-          this.wake(aw ? b : a);
-          changed = true;
-        }
+        const a = this.JI[j * JNI + JA],
+          b = this.JI[j * JNI + JB];
+        add(a, b, j);
+        add(b, a, j);
       }
       for (let j = 0; j < this.nh; j++) {
-        const oj = j * HN;
-        if (!this.HI[oj + JALIVE]) continue;
-        const a = this.HI[oj + JA],
-          b = this.HI[oj + JB];
-        const aw = !(this.I[a * NI + FL] & F_SLEEP),
-          bw = !(this.I[b * NI + FL] & F_SLEEP);
-        if (aw !== bw && !(this.I[a * NI + FL] & F_STATIC) && !(this.I[b * NI + FL] & F_STATIC)) {
-          this.wake(aw ? b : a);
-          changed = true;
-        }
+        const a = this.HI[j * HN + JA],
+          b = this.HI[j * HN + JB];
+        add(a, b, -1 - j);
+        add(b, a, -1 - j);
+      }
+      A = this._isl = { nj: this.nj, nh: this.nh, adj };
+    }
+    this.wake(i);
+    const seen = new Set([i]),
+      todo = [i];
+    while (todo.length) {
+      const a = todo.pop(),
+        L = A.adj.get(a);
+      if (!L) continue;
+      for (let k = 0; k < L.length; k += 2) {
+        const b = L[k],
+          j = L[k + 1];
+        if (seen.has(b)) continue;
+        if (!(j >= 0 ? this.JI[j * JNI + JALIVE] : this.HI[(-1 - j) * HN + JALIVE])) continue;
+        if (this.I[a * NI + FL] & F_STATIC || this.I[b * NI + FL] & F_STATIC) continue;
+        seen.add(b);
+        this.wake(b);
+        todo.push(b);
       }
     }
+  };
+  // (version 143) coldsnap's contact wake (coldsnap core.js wakeExempt, mk0.98): a touched stone of coldsnap's masonry (a body with a stone weld, this.jx) wakes
+  // alone, never its whole building, and not at all while it still holds a live weld and the body touching it weighs under WAKE_KG: a man leans on a building
+  // and it stands. Its neighbours wake only as it moves (the wake ripple at the end of step). Anything else wakes its whole welded island, as before.
+  W.touchWake = function (sl, moverKg) {
+    if (!this.jxs.size) return this.wakeIsland(sl);
+    let A = this._jxOf;
+    if (!A || A.n !== this.jx.length) {
+      const m = new Map();
+      for (const j of this.jx) {
+        for (const b of [this.JI[j * JNI + JA], this.JI[j * JNI + JB]]) {
+          let L = m.get(b);
+          if (!L) m.set(b, (L = []));
+          L.push(j);
+        }
+      }
+      A = this._jxOf = { n: this.jx.length, m };
+    }
+    const L = A.m.get(sl);
+    if (!L) return this.wakeIsland(sl);
+    if (moverKg < WAKE_KG) for (const j of L) if (this.JI[j * JNI + JALIVE]) return;
+    this.wake(sl);
   };
   W.remove = function (i) {
     // deactivate
@@ -1302,7 +1340,7 @@
               F[oo + VZ] * F[oo + VZ] +
               0.25 * (F[oo + WX] * F[oo + WX] + F[oo + WY] * F[oo + WY] + F[oo + WZ] * F[oo + WZ]);
             if (v2 > WAKE_V2 && !(I[other * NI + FL] & F_STATIC)) {
-              this.wakeIsland(sl);
+              this.touchWake(sl, F[oo + IM] > 0 ? 1 / F[oo + IM] : 1e9);
             }
           }
         }
@@ -1530,7 +1568,12 @@
       const jx = this.jx;
       let any = 0;
       for (let i = 0; i < jx.length; i++) if (JI[jx[i] * JNI + JALIVE] && JK[jx[i] * 16 + 15] === 1) any = 1;
-      for (let it = 0; any && it < this.jxIt; it++) {
+      // (version 143) coldsnap's solver load (coldsnap core.js 2427-2434): its stone welds with an end awake, plus every contact, take 12 passes a 1/120 s step,
+      // 7 above 450 and 4 above 900; one step here is two of its, so 24, 14 or 8 in all, of which VEL_IT are given above. Before, always 10 + 30.
+      let load = nc;
+      for (let i = 0; i < jx.length; i++) if (JI[jx[i] * JNI + JALIVE] && JK[jx[i] * 16 + 15] === 1) load++;
+      const xIt = Math.max(0, 2 * (load > 900 ? 4 : load > 450 ? 7 : 12) - vit);
+      for (let it = 0; any && it < xIt; it++) {
         for (let i = 0; i < jx.length; i++) {
           const j = jx[i];
           if (JI[j * JNI + JALIVE] && JK[j * 16 + 15] === 1) solveJoint(this, j);
