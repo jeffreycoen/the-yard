@@ -1165,3 +1165,7 @@ Also: his see-through shape is faint while he is hidden or under the box, so the
 My numbers: the grips and holds, the 8 cm, the arm angles, the seams, the quarter second, the door pace, the crack, the eye point, the cupboard and where it stands.
 
 Left out: lids are held by the dead but not lifted (the heave pushes down more than up; the arm is not strong enough at that angle); rounds and fragments are stopped by cardboard and wood as by steel; he does not move or turn inside; lying in the dumpster he looks out as if kneeling up to the gap. Quick tests 34 of 35 (the long-standing seed 777 preview hash). tools/hide-chase.cjs now prints the door's opening and which panel the hands hold.
+
+## Version 124: things are made only at the jeep's trunk
+
+Chosen on the card "Where should crafting work?": "Only at the trunk". The gold MAKE button under his card is gone. Making anything needs him at the back of the jeep (jeepTrunk), checked in the game itself (craftLacks), so the command is refused anywhere else. The trunk stands in for the workbench too: straightening the crowbar and the jaw trap, which needed the workbench, are now made at the trunk, and the workbench is only a place to search (my choice). Setting a trap he already carries still works anywhere, from the MAKE tab in his kit; away from the trunk that tab says where things are made and lists the recipes with what each needs. The opening card and How to play say so. Quick tests 34 of 35 (the long-standing seed 777 preview hash).

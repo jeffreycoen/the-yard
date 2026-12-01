@@ -56,7 +56,7 @@ function showBrief() {
       '<h1>SILENT THAW</h1><p><b>The mission.</b> Your jeep has run dry at a gas station full of the dead. Find ' +
         Gm.JEEP.need +
         ' litres of petrol, pour it into the tank, and drive out through the gate in the north wall. The jerry cans are marked in red on the map.</p>' +
-        '<p><b>How it plays.</b> Everything happens in real time. The left stick moves you and the right stick aims; ATTACK fires. USE searches, opens and climbs into whatever is next to you. The dead see in a cone in front of them and hear every shot, so crouch, hide, or pick your fights. Treat your wounds before you bleed out, make what you need from what you find, and do not stay long: more of them wander in.</p>' +
+        '<p><b>How it plays.</b> Everything happens in real time. The left stick moves you and the right stick aims; ATTACK fires. USE searches, opens and climbs into whatever is next to you. The dead see in a cone in front of them and hear every shot, so crouch, hide, or pick your fights. Treat your wounds before you bleed out, bring what you find back to the jeep, where you can make things at the trunk, and do not stay long: more of them wander in.</p>' +
         '<p class="sub">Everything else, and the switches: Menu, How to play.</p><button class="big" id="go">Begin</button><button class="opt" id="hp">How to play</button>',
     );
   m.querySelector('#go').onclick = () => {
@@ -85,8 +85,8 @@ function yardHelp() {
     '<p><b>Staying alive.</b> The bar at the top is your life. Wounds bleed. Clotting spray seals them fast, a bandage binds the worst one, and medicine patches you up. The red button by the sticks does whichever is needed next.</p>' +
     '<p><b>Hiding.</b> Bins, dumpsters, wardrobes, cabinets and crates can be climbed into: press USE beside one. You also carry a folded box. With nothing else in reach, USE puts it over you. A box that keeps still is just a box; one that moves gets noticed.</p>' +
     '<p><b>Searching.</b> Things you can search are outlined in purple when you are close. They turn grey once emptied. Press USE to search. Weapons, food and medicine take a pack slot each. Materials, ammunition and things to throw weigh nothing. Carry more than three things in your pack and you slow down.</p>' +
-    '<p><b>Making things.</b> Tap MAKE under your card on the left. Books and notes you find teach new things to make. Cutting open a dead one teaches you how close the others are to dropping.</p>' +
-    '<p><b>Traps.</b> Set them from the MAKE screen. They go on the ground just ahead of you. A tripwire knocks the dead over, spikes and jaws catch their feet, and poured petrol burns when fire reaches it. Stand by one of your traps and press USE to pick it back up.</p>' +
+    '<p><b>Making things.</b> Things are made only at the jeep\'s trunk: stand at the back of the jeep, press USE, and tap MAKE. Books and notes you find teach new things to make. Cutting open a dead one teaches you how close the others are to dropping.</p>' +
+    '<p><b>Traps.</b> Traps you have made are set anywhere, from the MAKE tab in your kit (tap your card on the left). They go on the ground just ahead of you. A tripwire knocks the dead over, spikes and jaws catch their feet, and poured petrol burns when fire reaches it. Stand by one of your traps and press USE to pick it back up.</p>' +
     '<p><b>Walls.</b> A loose brick wall can be shoved over, and a demolition charge brings one down. Whatever is under it when it falls gets crushed.</p>' +
     '<p><b>Looking around.</b> Drag the ground to look around. Pinch to zoom, twist to turn the view. The buttons on the right do the same.</p>' +
     (Gm.canMode(A.g)

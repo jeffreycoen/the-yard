@@ -318,6 +318,7 @@ G.game = {
   SPRAY,
   studyT,
   benchNear,
+  jeepTrunk,
   hasBlade,
   scavChance,
   _trapSet: trapSet,

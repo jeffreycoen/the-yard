@@ -368,21 +368,7 @@ function refreshHUD() {
     if (up) b.innerHTML += '<span class="pk">KIT ▸</span>';
     who.appendChild(b);
   }
-  if (s.yard && s.know && Gm.alive(o)) {
-    // (version 91) MAKE on the main screen, under his card: how many things he could make or set right now, and it opens the making screen
-    const n =
-        Gm.RCPV.filter((id) => s.know.rcp[id] && !Gm.craftLacks(g, id).length).length +
-        Gm.TRAPV.filter((t) => (Gm.TRAP[t].pour ? s.kit.mats.petrol > 0 : s.kit.traps[t] > 0) && !Gm.trapLacks(g, t).length).length,
-      mb = document.createElement('button');
-    mb.className = 'mk' + (n ? ' rd' : '');
-    mb.innerHTML = '<span class="mi">⚒</span>MAKE' + (n ? '<span class="nb">' + n + '</span>' : '<span class="pk">nothing yet</span>');
-    mb.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.button === 0 && !A.modal) makeScreen();
-    });
-    who.appendChild(mb);
-  }
+  // (version 124) the gold MAKE button is gone: things are made at the jeep's trunk only
   document.querySelectorAll('#stance button').forEach((b) => {
     const n = +b.dataset.s;
     b.className = (o.stance | 0) === n ? 'on' : '';
