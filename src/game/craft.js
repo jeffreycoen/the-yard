@@ -463,7 +463,7 @@ const RCP = {
     secs: 12,
     noise: 14,
     gives: 'Crowbar, 8 more pulls',
-    txt: 'Beaten straight on the bench. Loud.',
+    txt: 'Beaten straight against the jeep. Loud.',
     from: 'shop',
   },
   spikes: {
@@ -521,7 +521,7 @@ const RCP = {
     secs: 20,
     noise: 14,
     gives: 'A jaw trap to set',
-    txt: 'Two toothed jaws beaten out of scrap on the bench, a bent leaf of steel for the spring, a pan to tread on. Loud to make.',
+    txt: 'Two toothed jaws beaten out of scrap against the jeep, a bent leaf of steel for the spring, a pan to tread on. Loud to make.',
     trap: 'jaw',
     from: 'shop',
   },
@@ -575,7 +575,7 @@ function craftLacks(g, id) {
   if (R.blade && !hasBlade(s)) out.push('a knife or hatchet');
   if (R.thr && !((s.kit.thr[R.thr] | 0) > 0)) out.push('a ' + THRN[R.thr].toLowerCase());
   if (R.tool && !((s.kit.tools[R.tool] | 0) > 0)) out.push('a ' + TOOL[R.tool].n.toLowerCase());
-  if (R.bench && !benchNear(g)) out.push('the workbench');
+  if (!jeepTrunk(g)) out.push("the jeep's trunk"); // (version 124) things are made only at the jeep's trunk, which stands in for the workbench too
   if (id === 'fixbar' && !(s.kit.tools.crowbar > 0 && s.kit.tools.crowbar < TOOL.crowbar.dur))
     out.push('a worn crowbar');
   if (id === 'grip' && !wornHand(s)) out.push('a worn hand weapon');

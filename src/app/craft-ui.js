@@ -179,6 +179,9 @@ function makeScreen() {
     }
   }
   h += '<div class="lab">WHAT HE CAN MAKE</div>';
+  if (!Gm.jeepTrunk(g))
+    h +=
+      '<div class="mats"><span class="dim">Things are made at the jeep\'s trunk: stand at the back of the jeep and press USE. Here you can read what each one needs, and set the traps you carry.</span></div>'; /* (version 124) */
   Gm.RCPV.forEach((id, i) => {
     const R = Gm.RCP[id],
       known = s.know.rcp[id];
@@ -210,7 +213,7 @@ function makeScreen() {
             ? ['<q class="' + (K2.tools[R.tool] > 0 ? 'ok' : 'no') + '">' + Gm.TOOL[R.tool].n.toLowerCase() + '</q>']
             : [],
         )
-        .concat(R.bench ? ['<q class="' + (Gm.benchNear(g) ? 'ok' : 'no') + '">at the workbench</q>'] : []);
+        .concat(['<q class="' + (Gm.jeepTrunk(g) ? 'ok' : 'no') + '">at the jeep\'s trunk</q>']);
     const other = lk.filter((x) => /worn/.test(x));
     h +=
       '<div class="rc"><div class="rt">' +
