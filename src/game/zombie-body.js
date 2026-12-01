@@ -104,11 +104,14 @@ function mechContacts(g, cw, mech) {
     if (p) return p;
     const o = j * S,
       fl = I[j * NI + IO.FL],
-      dyn = (fl & (FL.F_STATIC | FL.F_SLEEP)) === 0;
+      se = g.s.ents[I[j * NI + IO.OW]],
+      held = !!(se && se.t === 'stone' && se.nw > 0), // (version 136) a stone still welded into its wall: below
+      dyn = !held && (fl & (FL.F_STATIC | FL.F_SLEEP)) === 0;
     p = {
       id: 1000 + j,
       ext: j,
       dyn,
+      held,
       kind: 'prop',
       sleeping: false,
       friction: F[o + O.FR],
@@ -324,6 +327,16 @@ function mechAfter(g, cw, mech) {
   for (const c of cw.contacts) {
     const b = c.b;
     if (b && b.ext !== undefined && c.pn > 0) hurt.set(b.ext, (hurt.get(b.ext) || 0) + c.pn * MIMP);
+  }
+  // (version 136) A stone still welded into a wall or a building stands fixed in this world, and what the solve pushed on it is given to it in the yard's world as
+  // that push, where its welds carry it to the stones round it. Handed over as a speed instead, as a loose thing is, a stone the dead lean on moved here as if
+  // nothing held it, and its welds had to stop that speed in one step: two of the dead pressing on the shed's wall broke 80 kN welds in a few seconds.
+  for (const c of cw.contacts) {
+    const b = c.b;
+    if (!b || !b.held || !(c.pn > 0)) continue;
+    const J = c.pn * MIMP;
+    impAt(w, b.ext, c.p.x * MS, c.p.y * MS, c.p.z * MS, c.n.x * J, c.n.y * J, c.n.z * J);
+    w.wake(b.ext);
   }
   for (const [j, p] of MPROX) {
     if (!p.dyn) continue;

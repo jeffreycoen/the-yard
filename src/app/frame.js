@@ -294,6 +294,7 @@ function frame(t) {
     } else el.style.display = 'none';
   } /* which way the wind blows, turned to the screen */
   if (A.frameN % 6 === 0) fuelGauge(g); /* (version 121) the jeep's fuel gauge (fuel-gauge.js) */
+  lookFrame(g); /* (version 131) the Quiet and Field kit looks (looks.js) */
   if (s.live === 2 && s.yard && A.frameN % 15 === 0 && Gm.op(g)) yardLine(s, Gm.op(g));
   if (s.live === 2 && A.frameN % 15 === 0) {
     const sec = Math.floor((s.steps | 0) / 60),

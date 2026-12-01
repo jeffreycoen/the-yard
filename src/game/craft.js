@@ -730,9 +730,18 @@ function busyStep(g) {
     j = s.busy;
   if (!o || !alive(o) || o.hp < j.hp || Math.hypot(px(g, o.b) - j.x, pz(g, o.b) - j.z) > 0.35) {
     s.busy = null;
-    if (o && alive(o)) radio(g, 'YOU', 'Stopped ' + j.txt.charAt(0).toLowerCase() + j.txt.slice(1) + '. Nothing was used up.');
+    if (o && alive(o))
+      radio(
+        g,
+        'YOU',
+        'Stopped ' +
+          j.txt.charAt(0).toLowerCase() +
+          j.txt.slice(1) +
+          (j.k === 'fill' ? '. ' + (j.done | 0) + ((j.done | 0) === 1 ? ' litre' : ' litres') + ' went in.' : '. Nothing was used up.'), // (version 137) the petrol poured so far stays in the tank (jeep.js)
+      );
     return;
   }
+  if (j.k === 'fill') jeepFillTick(g, j);
   const R = j.k === 'craft' ? RCP[j.id] : j.k === 'set' ? TRAP[j.id] : j.k === 'study' ? STUDY : null; // lifting a trap makes no noise
   if (R && R.noise && j.n % 60 === 30) noise(g, j.x, j.z, R.noise, 'work');
   if (--j.n > 0) return;
@@ -1564,5 +1573,5 @@ function useInfo(g) {
       study: !!studyT(g),
     };
   }
-  return boxUse(g) || healInfo(g); // nothing in reach: the box he carries goes on (version 109); with no box, USE treats him instead
+  return healInfo(g); // nothing in reach: USE treats him, if he needs it. (version 132) The box goes on from the kit, not from USE
 }

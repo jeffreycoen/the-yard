@@ -121,9 +121,9 @@ function wallBuild(g, ent, cx, cz, o) {
 // walls: the sheeting has gone, so what stands inside can be seen. A wall that breaks up loses its corners with it.
 const ZGRP = 851; // the group the dead's parts carry in the yard's world (zombie-setup.js). Masonry leaves meeting them to the zombies' own world, where each pushes the other with its real weight: in the yard's world their parts are fixed things, and a wall leaning on one would be held up, or shoved aside, by a thing nothing can move
 const SHEDM = { locks: 6, raft: { hx: 1.75, hy: 0.025, hz: 0.05, kgm3: 500 } };
-function shedBuild(g, ent, Sh, Ws) {
+function shedBuild(g, ent, Sh, Ws, Wd) {
   const w = g.w;
-  for (const [ia, ib, x, z] of Sh.ties) {
+  for (const [ia, ib, x, z] of Wd ? [] : Sh.ties) {
     const A = Ws[Sh.w0 + ia],
       B = Ws[Sh.w0 + ib],
       hold = MORTAR.bond * 2 * BRICK.hz * (A.h / SHEDM.locks);
@@ -139,8 +139,10 @@ function shedBuild(g, ent, Sh, Ws) {
   }
   const R = SHEDM.raft,
     q = yawQ(-Sh.along[1], Sh.along[0]),
-    top = Ws[Sh.w0 + 1].h,
-    rhx = Sh.rhx || R.hx; /* (version 104) a wider building has longer rafters */
+    top = Wd ? Wd.top : Ws[Sh.w0 + 1].h,
+    rhx = Wd
+      ? Math.abs(Sh.along[0]) * Wd.span[0] + Math.abs(Sh.along[1]) * Wd.span[1] /* (version 136) across coldsnap's stone ring (stonewall.js) */
+      : Sh.rhx || R.hx; /* (version 104) a wider building has longer rafters */
   for (const [x, z] of Sh.rafters) {
     const b = w.addBox(x, top + R.hy, z, rhx, R.hy, R.hz, 8 * rhx * R.hy * R.hz * R.kgm3, {
         kind: K.CRATE,
@@ -653,6 +655,7 @@ function wallBlast(g, x, y, z, imp, far, kpa) {
 function wallTouch(g, zw) {
   const s = g.s,
     w = g.w;
+  if (s.stones) stoneTouch(g, zw); // (version 131) coldsnap's field walls (stonewall.js)
   if (!s.walls && !s.stones) return;
   let hit = null,
     pressed = null;
@@ -664,7 +667,7 @@ function wallTouch(g, zw) {
     if (!pr || pr.ext == null || !c.rv || !(c.pn > 0) || !lk || !lk._zm) continue;
     if (c.fz) continue; // (version 130) the part was held by rule in this solve (as rigs.js rigTouch): it stopped the masonry as a fixed thing would, which it is not. The touch has woken it; they meet for real from the next step
     const be = s.ents[w.I[pr.ext * NI + IO.OW]];
-    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'stone' && be.t !== 'pump' && be.t !== 'canopy')) continue; /* (version 115) and the gas station's pumps and canopy */
+    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'pump' && be.t !== 'canopy')) continue; /* (version 115) and the gas station's pumps and canopy. (version 131) Not coldsnap's stones: stonewall.js stoneTouch gives them coldsnap's rule */
     if (c.n.y > RIGC.crush.down && be.t !== 'pump' && be.t !== 'canopy') {
       // (version 130) masonry lying on the part, pressing it down: the push this step, newtons, and the weight of what presses (crushStep, below)
       if (lk._mN !== PN) {
@@ -827,7 +830,7 @@ function wallOnHim(g) {
     if (a !== o.b && b !== o.b) continue;
     const other = a === o.b ? b : a,
       be = s.ents[w.I[other * NI + IO.OW]];
-    if (!be || (be.t !== 'wallb' && be.t !== 'wslab' && be.t !== 'stone')) continue;
+    if (!be || (be.t !== 'wallb' && be.t !== 'wslab')) continue; // (version 131) coldsnap's stones harm him by coldsnap's rule (stonewall.js stoneStep)
     const q = c * C.CS,
       sg = b === o.b ? 1 : -1,
       fy = (sg * (CF[q + C.C_NX + 1] * CF[q + C.C_JN])) / DT; // up on him; pressed down is negative

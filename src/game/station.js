@@ -111,11 +111,12 @@ function stationNear(g) {
     z = pz(g, o.b);
   let best = null;
   for (const e of s.ents) {
-    if (e.t !== 'pump' && e.t !== 'canopy') continue;
-    const bs = e.t === 'pump' ? [e.b] : e.posts;
+    if (e.t !== 'pump' && e.t !== 'canopy' && e.t !== 'stone') continue; // (version 136) and at the foot of coldsnap's stone walls and buildings (stonewall.js)
+    const bs = e.t === 'canopy' ? e.posts : [e.b];
     for (const b of bs) {
       const q = b * S;
       if (F[q + 1] < F[q + O.HY] * 0.8) continue; /* lying down: not standing */
+      if (e.t === 'stone' && F[q + 1] > F[q + O.HY] + 0.1) continue; /* a stone: only one in the course on the ground */
       const dx = x - F[q],
         dz = z - F[q + 2],
         d = Math.hypot(dx, dz) || 0.01,
@@ -125,7 +126,7 @@ function stationNear(g) {
       best = {
         d,
         eid: e.id,
-        nm: e.t === 'pump' ? 'Pump' : 'Canopy post',
+        nm: e.t === 'pump' ? 'Pump' : e.t === 'stone' ? 'Stone wall' : 'Canopy post',
         at: [Math.round((F[q] + (dx / d) * k) * 100) / 100, Math.round((F[q + 2] + (dz / d) * k) * 100) / 100],
         yaw: Math.round(Math.atan2(dx, dz) * 1000) / 1000,
       };

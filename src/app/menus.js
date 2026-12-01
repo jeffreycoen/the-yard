@@ -71,7 +71,7 @@ function startReplay(seed, log, want) {
 }
 function showMenu() {
   const m = modal(
-    '<h2>Menu</h2><button class="opt" id="mb">How to play</button><button class="opt" id="mr">Restart this map</button><button class="opt" id="mn">New mission (new map)</button><button class="opt" id="ms">Sound: ' +
+    '<h2>Menu</h2><button class="opt" id="mlk">Interface: ' + LOOKN[LOOK] + ' (tap for the next)</button><button class="opt" id="mb">How to play</button><button class="opt" id="mr">Restart this map</button><button class="opt" id="mn">New mission (new map)</button><button class="opt" id="ms">Sound: ' +
       (AU.on ? 'on' : 'off') +
       '</button><button class="opt" id="mj">Rocket flames: ' +
       (A.jets ? 'shown' : 'hidden') +
@@ -89,6 +89,11 @@ function showMenu() {
       '</button><button class="opt" id="mx">Close</button><div id="mout" class="mono"></div>',
   );
   m.querySelector('#mx').onclick = hideModal;
+  m.querySelector('#mlk').onclick = () => {
+    const K = Object.keys(LOOKN);
+    setLook(K[(K.indexOf(LOOK) + 1) % K.length]);
+    m.querySelector('#mlk').textContent = 'Interface: ' + LOOKN[LOOK] + ' (tap for the next)';
+  }; /* (version 131) today's look, Quiet or Field kit (looks.js) */
   m.querySelector('#mb').onclick = showHelp;
   m.querySelector('#md').onclick = () => {
     A.debug = !A.debug;

@@ -160,6 +160,8 @@
     this.HK = new Float64Array(this.hcap * HKS);
     this.nh = 0;
     this.velIt = VEL_IT;
+    this.jx = []; // (version 136) joints given extra passes each step: coldsnap's stone welds (stonewall.js), which coldsnap solves twelve times a 1/120 s step
+    this.jxIt = 30;
     this.stepCount = 0;
     this.maxC = 4096;
     this.CF = new Float64Array(this.maxC * CS);
@@ -1514,6 +1516,19 @@
       for (let j = 0; j < nj; j++) if (JI[j * JNI + JALIVE] && JK[j * 16 + 15] === 1) solveJoint(this, j);
       for (let j = 0; j < nh; j++) if (HK[j * HKS + 22] === 1) solveHinge(this, j);
       for (let c = 0; c < nc; c++) solveContact(this, c);
+    }
+    // (version 136) and the stone welds again, with the contacts, till they have had what coldsnap gives them: twelve passes in each of its two steps to this one's
+    if (this.jx.length) {
+      const jx = this.jx;
+      let any = 0;
+      for (let i = 0; i < jx.length; i++) if (JI[jx[i] * JNI + JALIVE] && JK[jx[i] * 16 + 15] === 1) any = 1;
+      for (let it = 0; any && it < this.jxIt; it++) {
+        for (let i = 0; i < jx.length; i++) {
+          const j = jx[i];
+          if (JI[j * JNI + JALIVE] && JK[j * 16 + 15] === 1) solveJoint(this, j);
+        }
+        for (let c = 0; c < nc; c++) solveContact(this, c);
+      }
     }
     for (let it = 0; it < POS_IT; it++) {
       for (let j = 0; j < nj; j++)

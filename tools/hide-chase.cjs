@@ -106,7 +106,10 @@ if (mode === 'lost') {
   z.senseT = s.steps | 0;
 }
 console.log('it sees him at the door:', Gm.zSeesHim(g, z, o));
-console.log('get in', Gm.cmd(g, ['Y']));
+console.log(
+  'get in',
+  kind === 'carton' ? Gm.cmd(g, ['Z', e.id]) && Gm.cmd(g, ['Z']) : Gm.cmd(g, ['Y']), // (version 132) a carton is picked up, then put on
+);
 for (let i = 0; i < 300 && s.busy; i++) {
   Gm.cmd(g, ['w', 1]);
   Gm.runToRest(g);
@@ -154,6 +157,8 @@ for (let t = 0; t < secs * 4; t++) {
         for (const j of e.welds) if (w.JI[j * G.core.JNI + 2]) n++;
         return n;
       })(),
+      'wear',
+      (e.wear || 0).toFixed(2),
       'his blood',
       (o.blood != null ? o.blood : 0).toFixed ? (o.blood || 0).toFixed(2) : '',
     );
@@ -166,3 +171,15 @@ console.log(
     .map((r) => r.txt)
     .join(' | '),
 );
+console.log(
+  'the place',
+  e.k,
+  'state',
+  e.st,
+  'wear',
+  (e.wear || 0).toFixed(2),
+  'folded',
+  !!e.folded,
+  'can be picked up',
+  Gm.boxLeft(e),
+); // (version 132)

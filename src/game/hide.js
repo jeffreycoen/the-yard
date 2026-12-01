@@ -382,7 +382,7 @@ function hidePlace(g, ent, seed) {
     const k = Bo.k,
       turn = (x, z) => (k === 0 ? [x, z] : k === 1 ? [-z, x] : k === 2 ? [-x, -z] : [z, -x]), // as the building was turned (yard-layout.js)
       T = HIDEK.cupboard,
-      l = turn(B.W - 0.1 - T.W / 2 - 0.12, B.back - T.D / 2 - 0.03),
+      l = turn(B.W - 0.1 - T.W / 2 - 0.12 - ringIn(), B.back - T.D / 2 - 0.03 - ringIn()), // (version 136) inside the stone ring
       c = [Bo.x + l[0], Bo.z + l[1]],
       [fx, fz] = turn(0, -1),
       hx = (Math.abs(fz) * T.W + Math.abs(fx) * T.D) / 2,
@@ -433,10 +433,72 @@ function hidePlace(g, ent, seed) {
         break;
       }
     }
-  // the carton he brings with him, folded flat
-  const e = ent({ t: 'hide', k: 'carton', st: ST.OK, col: HIDEK.carton.col, folded: 1 });
-  hideBuild(g, e, M.start[0], 0, M.start[1], 0, 1);
+  // (version 132) he no longer starts with a carton: the ones lying about are found, folded and packed (boxPick), then equipped from the kit
+}
+// (version 132) THE BOX WEARS OUT. Board creases, tears at its folds and goes soft each time it is opened out and put on, knocked off or grabbed.
+// Its wear runs from 0 to 1; at 1 it falls apart. Each: put on 0.07, taken off 0.03, knocked off 0.25, a hand of one of the dead taking hold 0.1; torn to
+// pieces off him, it is done. About ten times on and off if nothing else happens to it. All my numbers: the wear is a count of what board stands, not
+// a simulation of the board.
+const BOXW = { on: 0.07, off: 0.03, knock: 0.25, grab: 0.1 };
+// how many more times it goes on and comes off again whole, if nothing else happens to it
+function boxLeft(e) {
+  let w = e.wear || 0,
+    n = 0;
+  while (n < 99 && w + BOXW.on + BOXW.off < 1 - 1e-6) {
+    w += BOXW.on + BOXW.off;
+    n++;
+  }
+  return n;
+}
+function boxLeftWords(e) {
+  const n = boxLeft(e);
+  return n <= 0
+    ? 'It is about to fall apart.'
+    : n === 1
+      ? 'Good for about one more time on.'
+      : 'Good for about ' + n + ' more times on.';
+}
+// wear it; past what it stands, it falls apart where it is and is gone
+function boxWear(g, e, a) {
+  e.wear = Math.min(1, (e.wear || 0) + a);
+  if (e.wear < 1 - 1e-6) return false;
+  if (e.parts && !e.folded)
+    for (const b of e.parts)
+      if (g.w.F[b * S + O.MASS] > 0) {
+        g.w.remove(b);
+        removeFromOrder(g.w, b);
+      }
+  e.folded = 0;
+  e.eq = 0;
+  e.st = ST.GONE;
+  radio(g, 'YOU', 'The box falls apart. It is no use any more.');
+  return true;
+}
+// the carton lying before him: folded flat and packed
+function boxPick(g, e) {
+  const s = g.s,
+    o = op(g);
+  if (!e || e.k !== 'carton' || e.folded || e.st !== ST.OK || hideNear(g) !== e) return false;
   hideFold(g, e);
+  if (!boxesCarried(g).some((q) => q.eq)) e.eq = 1; // the first he packs is ready to wear; another goes in the kit
+  noise(g, px(g, o.b), pz(g, o.b), 2, 'work');
+  radio(
+    g,
+    'YOU',
+    e.eq
+      ? 'You fold the box flat and keep it ready to wear. Put it on from your kit.'
+      : 'You fold the box flat and pack it. Equip it in your kit to wear it.',
+  );
+  return true;
+}
+// equip one carried box, or put it away again
+function applyBoxEq(g, id) {
+  const e = g.s.ents[id];
+  if (!e || e.t !== 'hide' || !e.folded || e.st !== ST.OK || g.s.hide) return false;
+  const on = !e.eq;
+  for (const q of boxesCarried(g)) q.eq = 0;
+  e.eq = on ? 1 : 0;
+  return true;
 }
 function hideFold(g, e) {
   const w = g.w;
@@ -447,7 +509,7 @@ function hideFold(g, e) {
   e.folded = 1;
 }
 function boxesCarried(g) {
-  return g.s.ents.filter((e) => e.t === 'hide' && e.folded);
+  return g.s.ents.filter((e) => e.t === 'hide' && e.folded && e.st === ST.OK);
 }
 // where he stands to get in or out: before its front, and for a door hung down one side, off to the side its edge opens from, clear of its swing
 function hideSpot(e, A) {
@@ -531,7 +593,7 @@ function applyHide(g, crack) {
   if (crack) return false;
   if (s.busy) return false;
   const e = hideNear(g);
-  if (!e) return false;
+  if (!e || e.k === 'carton') return false; // (version 132) a carton is picked up and equipped first (['Z', id])
   const T = HIDEK[e.k];
   busyStart(g, {
     k: 'hide',
@@ -543,13 +605,14 @@ function applyHide(g, crack) {
   hideDoor(g, e, 1, HIDEC.arm); // he pulls the door or heaves the lid open while the time runs
   return true;
 }
-function applyBox(g) {
+function applyBox(g, pick) {
   const s = g.s,
     o = op(g);
   if (!s.yard || !o || !alive(o) || s.over || s.drive || s.phase !== 'player' || o.st === ST.DOWN) return false;
   if (s.hide) return s.hide.worn ? hideOut(g) : false;
   if (s.busy) return false;
-  const e = boxesCarried(g)[0];
+  if (pick != null) return boxPick(g, s.ents[pick]); // (version 132) ['Z', id]: fold up the carton lying here and pack it
+  const e = boxesCarried(g).find((q) => q.eq); // (version 132) only the box he has equipped
   if (!e) return false;
   busyStart(g, {
     k: 'hide',
@@ -762,12 +825,16 @@ function hideIn(g, j) {
   s.burst = null;
   const b = o.b * S;
   if (e.k === 'carton') {
+    // (version 132) opening it out and getting under it creases and tears the board; worn through, it comes apart in his hands
+    if (boxWear(g, e, BOXW.on)) return;
     // he crouches where he is and the box goes over him, held off the ground from inside
     if ((o.stance | 0) !== T.stn) setStanceBody(g, o, T.stn);
     const f = fwdOf(w, o.b),
       l = Math.hypot(f[0], f[2]) || 1;
     e.folded = 0;
     hideBuild(g, e, F[b + O.PX], HIDEC.lift, F[b + O.PZ], f[0] / l, f[2] / l);
+    e.split = 0;
+    e.sf = [];
     // he holds it from inside: each step it goes where his hands put it (hideHold), and what it takes to do that is measured
     s.hide = { id: e.id, k: e.k, worn: 1, t0: s.steps | 0, v: [F[b + O.VX], F[b + O.VY], F[b + O.VZ]] };
     hideHold(g, o, s.hide, e);
@@ -811,6 +878,7 @@ function hideOut(g) {
     y = STN_H[0][1] + 0.002;
   if (H.worn) {
     hideFold(g, e);
+    boxWear(g, e, BOXW.off); // (version 132) taken off and folded again
   } else {
     const A = hideAt(g, e),
       dn = qrotB(F, e.b, 0, 0, 1); // the way the door faces now, the place standing or not
@@ -878,7 +946,7 @@ function hideOut(g) {
   if (!H.worn) hideDoor(g, e, 0, HIDEC.cat); // he pushes it to behind him; the catch holds it
   if (T.nOut && H.worn) noise(g, x, z, T.nOut, 'work');
   w.wake(o.b);
-  radio(g, 'YOU', T.out);
+  if (e.st === ST.OK) radio(g, 'YOU', T.out + (H.worn ? ' ' + boxLeftWords(e) : '')); // (version 132) fallen apart, it said so itself
   return true;
 }
 // his gun back in his hands, a solid body again
@@ -993,7 +1061,7 @@ function hideStep(g) {
   const e = s.ents[H.id],
     tug = hideTug(g, H, e);
   H.tug = Math.round(tug);
-  if (tug > HIDEC.hold || (e.split | 0) * 2 >= (e.welds || []).length) {
+  if (tug > HIDEC.hold || (e.split | 0) * 2 >= (e.welds || []).length || (e.wear || 0) >= 0.999) {
     // (version 120) or torn in pieces: nothing left to hold over himself
     // knocked out of his hands: it goes where the knock sent it
     const gb = o.gun ? o.gun.b : -1;
@@ -1003,7 +1071,11 @@ function hideStep(g) {
     }
     s.hide = null;
     for (const z of zEnts(g)) z.sawIn = null;
-    radio(g, 'YOU', tug > HIDEC.hold ? 'The box is knocked off you.' : 'The box is torn to pieces off you.');
+    const torn = !(tug > HIDEC.hold);
+    radio(g, 'YOU', torn ? 'The box is torn to pieces off you.' : 'The box is knocked off you.');
+    // (version 132) knocked off, it lies where it went, to be picked up again if it stands it; torn to pieces, it is done
+    e.eq = 0;
+    if (!boxWear(g, e, torn ? 1 : BOXW.knock)) radio(g, 'YOU', 'It lies where it fell. ' + boxLeftWords(e));
     return;
   }
   // what his hands gave the box, the box gave him back: a shove on the box moves him (level only; the floor takes the rest)
@@ -1064,7 +1136,7 @@ function hideUse(g) {
           : 'Push the door open and step out',
       skill: '',
       note: s.hide.worn
-        ? 'Still, it is a box. Moving, it draws the eye.'
+        ? 'Still, it is a box. Moving, it draws the eye. ' + boxLeftWords({ wear: (e.wear || 0) + BOXW.off }) // counted from when it is off again
         : s.hide.crack
           ? 'Held open a crack. You can see out, and they can see in.'
           : 'Shut, they cannot see you. Your smell still gets out.',
@@ -1076,14 +1148,26 @@ function hideUse(g) {
   if (!e) return null;
   const T = HIDEK[e.k],
     prone = o.stance === STANCE.PRONE;
+  if (e.k === 'carton')
+    // (version 132) a carton lying about is folded flat and packed; it goes on from the kit
+    return {
+      eid: e.id,
+      cmd: ['Z', e.id],
+      name: T.n,
+      act: 'PICK UP',
+      tool: 'Fold it flat and pack it.',
+      skill: '',
+      note: 'Equip it in your kit, then PUT IT ON there. ' + boxLeftWords(e),
+      noise: 2,
+    };
   return {
     eid: e.id,
     cmd: prone ? null : ['Y'],
     name: T.n,
-    act: e.k === 'carton' ? 'GET UNDER' : 'HIDE',
+    act: 'HIDE',
     tool: T.what + '. ' + hideSecs(T.secs),
     skill: '',
-    note: e.k === 'carton' ? 'You can walk with it on.' : 'Unseen once inside. Smell still gets out.',
+    note: 'Unseen once inside. Smell still gets out.',
     noise: T.nIn,
     why: prone ? 'Not while prone' : '',
   };
@@ -1096,7 +1180,7 @@ function boxUse(g) {
   const s = g.s,
     o = op(g);
   if (!s.yard || !o || s.hide || s.drive || s.busy) return null;
-  const e = boxesCarried(g)[0];
+  const e = boxesCarried(g).find((q) => q.eq); // (version 132) only the box he has equipped
   if (!e) return null;
   return {
     eid: e.id,
@@ -1105,7 +1189,7 @@ function boxUse(g) {
     act: 'PUT THE BOX ON',
     tool: 'Crouch under it. ' + hideSecs(HIDEK.carton.secs),
     skill: '',
-    note: 'Still, it is a box. Moving, it draws the eye.',
+    note: 'Still, it is a box. Moving, it draws the eye. ' + boxLeftWords(e),
     noise: 0,
   };
 }

@@ -75,6 +75,10 @@ function tick(g) {
   w.step();
   if (s.walls) wallStep(g); /* (version 106) and what the step did to its mortar */
   if (s.walls || s.stones) wallOnHim(g); /* (version 130) masonry lying on him crushes what it lies on (masonry.js) */
+  if (s.stones) {
+    stoneStep(g); /* (version 131) coldsnap's field walls: falling stones and burial (stonewall.js) */
+    stoneBury(g);
+  }
   if (s.yard) stationStep(g); /* (version 115) a pump torn loose spills its petrol */
   r.steps++;
   s.steps++;
