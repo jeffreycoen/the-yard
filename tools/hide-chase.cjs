@@ -77,9 +77,9 @@ const T = Gm.HIDEK[kind],
   cz = zz + fz * d;
 Gm.hideBuild(g, e, cx, 0, cz, -fx, -fz); // saw: its door toward it; lost: behind it, its door away from it
 const A = Gm.hideAt(g, e),
-  dd = T.D / 2 + 0.42;
-w.setPos(o.b, A.x + A.fx * dd, 0.852, A.z + A.fz * dd);
-if (o.gun) w.setPos(o.gun.b, A.x + A.fx * (dd + 0.4), 1.2, A.z + A.fz * (dd + 0.4));
+  P0 = Gm.hideSpot(e, A); // where he stands to get in
+w.setPos(o.b, P0[0], 0.852, P0[1]);
+if (o.gun) w.setPos(o.gun.b, P0[0] + A.fx * 0.4, 1.2, P0[1] + A.fz * 0.4);
 console.log(
   'seed',
   seed,
@@ -131,6 +131,17 @@ for (let t = 0; t < secs * 4; t++) {
       B.up.toFixed(2),
       'hidden',
       !!s.hide,
+      'open',
+      Gm.hideOpen(g, e).toFixed(2),
+      'hands on it',
+      Object.values(m.hold || {})
+        .filter((h) => h && h.tb != null && e.parts.indexOf(h.tb) >= 0)
+        .map(
+          (h) =>
+            (h.tb === e.door ? 'door' : e.parts.indexOf(h.tb)) +
+            (h.f ? '(' + h.f.map((v) => -v.toFixed(0)).join(',') + ' N)' : ''),
+        )
+        .join('+') || 0,
       'floor y',
       F[e.parts[0] * S + 1].toFixed(2),
       'lid y',
@@ -140,7 +151,7 @@ for (let t = 0; t < secs * 4; t++) {
       'welds',
       (() => {
         let n = 0;
-        for (let j = 0; j < w.nj; j++) if (w.JI[j * G.core.JNI + 3] === e.wset && w.JI[j * G.core.JNI + 2]) n++;
+        for (const j of e.welds) if (w.JI[j * G.core.JNI + 2]) n++;
         return n;
       })(),
       'his blood',

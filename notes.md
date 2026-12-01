@@ -1135,3 +1135,33 @@ Petrol on the map. Every jerry can and fuel drum that still holds petrol is a re
 Pictures. The item pictures are drawn again in src/app/item-art.js at real proportions with no outlines: shading for metal, wood, glass, brass and cloth, and long guns drawn wide so they fill the ready slots. Redrawn: .45 pistol, assault rifle, silenced rifle, the bolt rifles, shotgun, every kind of round (.45, .38, .22, 5.56, rifle, .458 subsonic, shotgun shells), knife, hatchet, crowbar, pipe, hammer, pliers, bandages, clotting spray, medicine, jerry can (red for petrol, olive for fuel), petrol bomb, bottle, grenade, brick, flare, food tin, papers, manuals, rags, duct tape, wire, nails, plank, tin cans, cord, spirits, scrap, demolition charge, and the traps. Not redrawn: crossbow and pipe bomb (not in the yard), and the carton is not in the kit, so it has no picture.
 
 Quick tests 34 of 35 (the long-standing seed 777 preview hash).
+
+## Version 120: hiding, round two (the dead get at him, doors that swing, looking out, cupboards in the kiosk and garage)
+
+Asked for: "start", on the list of what version 109 left out (places inside the kiosk and garage, doors and lids that really swing, a view out, the outline over the box on the phone). Then, after playing 109: "haha zombies can't get me in a box…we should fix that". Done first of the two.
+
+The dead get at him:
+- One that knows he is in there goes to it and puts its hands on it. It knows if it saw him get in, saw him through a door held open a crack, or saw the box move. One that never saw him is still fooled (in a 40 s test it passed by and never took hold).
+- A hand that touches the place takes hold of it as it takes hold of him: the same 450 N grip times the arm's strength, the same spring between hand and panel, the same slipping and tiring (zHoldPanel in hide.js, zHold in zombie-grip-reach.js). A flat face gives a hand nothing to close on, so it only takes hold within 8 cm of a panel's edge or at a door's handle; at the top of the front of a bin, crate or dumpster it has the lid's lip. With hold of a door or a wall it pulls back; of a lid or the box's top it heaves up (zReach). Knowing he is under a lid, it reaches over the top.
+- What gives is the physics. He holds a door or lid shut from inside with his fingers on its inner edge, about 150 N at its far edge (pushing it open he still has 250 N m). A seam carrying more than its make holds for a while (its force eased over a quarter second) splits and that panel comes away: the carton at 250 N, the crate at 6500 N. Welded or folded steel (dumpster, cabinet, cupboard) and the moulded bin do not split. The wardrobe's seams are set not to split either: with its door shut, the solver loads its hinge side far past any real load (up to 6600 N and climbing), so a real chipboard figure split it with no one near. Every place can be pulled about and pushed over.
+- The box: held over him at most 400 N, as before; pulled off or torn to pieces, it is off him.
+- Tested, seed 12345, one of the dead that watched him get in, 40 s: the box was off him at 4, 14 and 8.5 s (seeds 12345, 777, 4242) and he was bitten in one; the wardrobe was pushed over and he was bitten; the crate's seams split and he was bitten; the bin was pushed over and it got hold of his leg; the steel cabinet went over onto its back and he was not reached; the dumpster held (its lid was held but never lifted).
+- When half a place's seams are gone, GET OUT takes him out through it.
+
+Doors and lids on hinges (hideBuild, hideDoor, hideDoors):
+- The dumpster, bins and crates have a lid hinged along the back's top edge; the wardrobe, cabinet and cupboard a door hinged down one side. It is a servo of limited strength: his shoulder (250 N m) to push it open, his fingers (150 N at the edge) to hold it shut, a catch of 12 N m once he is out. The target moves at a hand's pace (2 rad/s, easing to 0.5 over the last 0.25 rad), since a door swung to at once struck its stop hard enough to split its seam.
+- He gets in once it is past 0.6 open, and out the same way; something against it keeps it shut ("It will not open far enough", "It will not open. Something is against it.").
+- He stands beside a side door's free edge, clear of its swing. The door laps 3 cm over the sides' edges, as an overlay door does.
+
+Looking out:
+- While he is shut in, the stance button reads LOOK OUT (SHUT IT while open): the door or lid is held open 0.2 rad. His eye, and the one point on him the dead can see in at, are both taken just inside the gap. That point is my choice, a rule for where his face is; the lines from it are real rays through the panels and the gap.
+- Shut, nothing is seen either way and his 1.2 m sense-all-round ring is off; the dead he cannot see out of it now are not drawn, as with the fog of war. His drawn sight cone comes from the gap.
+- Seed 12345, heads 1.55 m high 2 to 6 m before the front over 120 degrees (65 points): open a crack he sees 49 (dumpster), 40 (bin), 51 (crate), 16 to 20 (wardrobe, a door only looks out to one side); they see 59, 47, 63, 20. Shut: none, except a narrow sliver at one corner of the wardrobe and cabinet doors (about 5 degrees wide), where the hinge side twists a little out of true.
+
+Inside the kiosk and the garage: a steel cupboard (0.9 x 0.65 x 1.3 m, 35 kg, crouch in it, side door) against the back wall, right of the middle. Not the tall cabinet: the rafters are 1.78 m up. In the kiosk one of the dead standing before it can keep its door from opening.
+
+Also: his see-through shape is faint while he is hidden or under the box, so the box shows on the phone. A cache counted as covered by anything whose middle was a little above it, so a standing wall made the kiosk's petrol can offer LIFT (Crate under a shelf); now the thing must lie on it.
+
+My numbers: the grips and holds, the 8 cm, the arm angles, the seams, the quarter second, the door pace, the crack, the eye point, the cupboard and where it stands.
+
+Left out: lids are held by the dead but not lifted (the heave pushes down more than up; the arm is not strong enough at that angle); rounds and fragments are stopped by cardboard and wood as by steel; he does not move or turn inside; lying in the dumpster he looks out as if kneeling up to the gap. Quick tests 34 of 35 (the long-standing seed 777 preview hash). tools/hide-chase.cjs now prints the door's opening and which panel the hands hold.

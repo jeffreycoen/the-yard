@@ -45,7 +45,7 @@ function cmd(g, c) {
   } else if (c[0] === 'G') {
     if (!applyJeepFill(g)) return false;
   } else if (c[0] === 'Y') {
-    if (!applyHide(g)) return false;
+    if (!applyHide(g, c[1])) return false;
   } else if (c[0] === 'Z') {
     if (!applyBox(g)) return false;
   } else if (c[0] === 'l') {
@@ -287,6 +287,9 @@ G.game = {
   zSeesHim,
   zSeesBox,
   hideBuild,
+  hideDoor,
+  hideOpen,
+  hideSpot,
   mechSync,
   YGEN,
   MATN,
@@ -384,6 +387,8 @@ G.game = {
   zCrawlEnd,
   zJ,
   OSEE,
+  sightFwd,
+  hideEye,
   seesPt,
   seesZ,
   eyeOf,

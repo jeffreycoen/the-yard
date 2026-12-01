@@ -6,8 +6,18 @@
 const OSEE = { cone: (120 * Math.PI) / 180, far: 40, near: 1.2, eye: 0.65 };
 function eyeOf(g, o) {
   const F = g.w.F,
-    b = o.b * S;
+    b = o.b * S,
+    he = o === op(g) && hideEye(g); // (version 120) in a place held open a crack, he looks out from the gap (hide.js)
+  if (he) return he;
   return [F[b + O.PX], F[b + O.PY] + F[b + O.HY] * OSEE.eye, F[b + O.PZ]];
+}
+// the way he looks: the way his body faces, or, his face at the gap of a place held open a crack, out of its front (version 120, hide.js)
+function sightFwd(g, o) {
+  if (o === op(g) && hideEye(g)) {
+    const A = hideAt(g, g.s.ents[g.s.hide.id]);
+    return [A.fx, 0, A.fz];
+  }
+  return fwdOf(g.w, o.b);
 }
 function sightRay(g, o, E, dx, dy, dz, far, stat) {
   // stat: for the drawn view: the zombie's own body (and rounds in flight) do not cast a shadow, so it never hides itself // how far his eyes see along a line: his own body and the rifle in his hands do not block his view
@@ -35,9 +45,9 @@ function seesPt(g, o, x, y, z, own) {
     dy = y - E[1],
     dz = z - E[2];
   const d = Math.hypot(dx, dy, dz) || 1e-6;
-  if (Math.hypot(dx, dz) < OSEE.near) return true;
+  if (Math.hypot(dx, dz) < OSEE.near && !(o === op(g) && g.s.hide && !g.s.hide.worn)) return true; // (version 120) shut in, nothing is sensed through the walls
   if (d > OSEE.far) return false;
-  const f = fwdOf(w, o.b),
+  const f = sightFwd(g, o),
     c = (dx * f[0] + dz * f[2]) / (Math.hypot(dx, dz) || 1e-6);
   if (c < Math.cos(OSEE.cone / 2)) return false;
   dx /= d;
@@ -218,7 +228,8 @@ function planZ(g, e) {
     const fallen = Mx.mechFallen(mech);
     if (!e.noticed && e.wander && !fallen) {
       const Wt = e.wander;
-      if (e.wanderAt != null && (s.steps | 0) < e.wanderAt) return { ty: 'zgo', tx: x, tz: z, ex: x, ez: z }; /* waiting its turn in the column */
+      if (e.wanderAt != null && (s.steps | 0) < e.wanderAt)
+        return { ty: 'zgo', tx: x, tz: z, ex: x, ez: z }; /* waiting its turn in the column */
       if (Math.hypot(Wt[0] - x, Wt[1] - z) > 1.2) {
         let W = Wt;
         const Ry = g.M.yard,
@@ -233,8 +244,9 @@ function planZ(g, e) {
             else lo = Math.max(lo, rd.x + 0.6);
           } /* the jeep standing in the road near the gap: in by the other half of the road */
           W = [Math.max(lo, Math.min(hi, x)), gz];
-        } /* still at or beyond the wall: first in through the gap, along the road */
-        else if (!lineFree(g.M, x, z, Wt[0], Wt[1])) {
+        } /* still at or beyond the wall: first in through the gap, along the road */ else if (
+          !lineFree(g.M, x, z, Wt[0], Wt[1])
+        ) {
           const wp = stepToward(g.M, x, z, Wt[0], Wt[1], 40);
           if (wp) W = [wp[0], wp[1]];
         }

@@ -2456,7 +2456,7 @@
     if (b === door && e.k !== 'carton') {
       // the door's (or the front's) handle, and a seam round it
       const steel = [0.62, 0.64, 0.66];
-      if (e.k === 'wardrobe' || e.k === 'cabinet') {
+      if (e.k === 'wardrobe' || e.k === 'cabinet' || e.k === 'cupboard') {
         part(hx * 0.62, 0.05, hz + 0.012, 0.012, 0.09, 0.012, 0, steel, MAT.METAL);
         part(0, 0, hz + 0.003, 0.006, hy * 0.97, 0.003, 0, dk, MAT.METAL);
       } else if (e.k === 'crate') {
@@ -3220,7 +3220,10 @@
         }
         drawBody(g, w, b, t, opt);
       }
-      if (pass === 0) R.nOps = R.n;
+      if (pass === 0) {
+        R.nOps = R.n;
+        R.silA = g.s.hide ? 0.14 : 0.5; // (version 120) under the box or shut in, his see-through shape is faint, so the box or the place shows
+      }
     }
     for (const d of SC.decor)
       R.push(d[0], d[1], d[2], 0, 0, 0, 1, d[3], d[4], d[5], d[6], d[7], d[8], d[9], d[10], d[11]);

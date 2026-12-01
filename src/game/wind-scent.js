@@ -126,12 +126,16 @@ function zSense(g, e, o) {
     return e.know;
   }
   if (
-    (d < R && inCone && (o.hidden < 0 || s.ents[o.hidden].t === 'box') && los(g, e, o)) ||
+    (d < R &&
+      inCone &&
+      (o.hidden < 0 || s.ents[o.hidden].t === 'box') &&
+      hideLos(g, e, o)) /* (version 120) held open a crack, it sees his face at the gap (hide.js) */ ||
     zSeesBox(g, e, o) /* (version 109) the box he wears, seen moving (hide.js) */
   ) {
     e.know = [ox, oz];
     e.knowBy = 'sight';
     e.smelt = 0;
+    if (s.hide) e.sawIn = s.hide.id; // (version 120) it saw him through the crack, or saw the box move: it knows where he is now, and goes for it (hide.js)
     return [ox, oz];
   }
   const wd = windAt(g),

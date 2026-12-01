@@ -1507,6 +1507,8 @@ function useInfo(g) {
       why: !has ? 'Find a crowbar first.' : prone ? 'He has to get up first.' : '',
     };
   }
+  const hu = hideUse(g);
+  if (hu) return hu; // (version 109) before a door to hide behind, or by a carton (hide.js). (version 120) Ahead of a wall's charge or shove: inside the kiosk and garage the walls are always in reach, and HIDE never showed
   const ch = chargeInfo(g);
   if (ch) return ch;
   const sh = shoveInfo(g);
@@ -1526,8 +1528,6 @@ function useInfo(g) {
     };
   const jp = jeepUse(g);
   if (jp) return jp; // (version 103) beside the jeep: get in, or pour petrol in
-  const hu = hideUse(g);
-  if (hu) return hu; // (version 109) before a door to hide behind, or by a carton (hide.js)
   const c = cacheNear(g),
     tr = c ? null : trapNear(g);
   if (tr)
