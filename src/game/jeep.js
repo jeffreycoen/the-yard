@@ -285,7 +285,9 @@ function applyArrive(g) {
     const gb = o.gun.b * S;
     w.setPos(o.gun.b, F[gb + O.PX] + mx, F[gb + O.PY], F[gb + O.PZ] + mz);
   }
-  if (!applyJeepSeat(g)) return false;
+  if (o.stance) return false;
+  jeepSeatNow(g, e); // (version 146) he starts in the seat: no climb in before the game begins
+  o.sitK = 1;
   e.fuel = ARRIVE.fuel; // the last of it: enough to come up the road and in through the gap at a crawl, the engine starved and faltering
   e.well = null;
   s.arrive = { t0: s.steps | 0, x, die: 0, still: 0 };
@@ -640,7 +642,7 @@ function applyJeepSeat(g) {
   const s = g.s,
     e = jeepOf(g),
     o = op(g);
-  if (!s.yard || !e || !o || !alive(o) || s.over || s.busy || s.hide || s.phase !== 'player' || o.st === ST.DOWN)
+  if (!s.yard || !e || !o || !alive(o) || s.over || s.busy || s.hide || s.board || s.phase !== 'player' || o.st === ST.DOWN)
     return false;
   if (s.drive) {
     const D = s.drive;
@@ -664,6 +666,21 @@ function applyJeepSeat(g) {
   }
   const r = jeepRel(g, e);
   if (r.d > JEEP.getIn || Math.abs(jeepSpeed(g, e)) > JEEP.outV || o.stance === STANCE.PRONE) return false;
+  // (version 146) he walks to the door and climbs in (boardStep); he is seated when he is in
+  if (o.stk) {
+    g.w.F[o.b * S + O.FR] = o.fr0;
+    o.stk = 0;
+  }
+  s.stick = null;
+  if (o.stance) setStanceBody(g, o, 0);
+  o.stance = 0;
+  boardStart(g, e, 'in', r.lx >= 0 ? 1 : -1);
+  return true;
+}
+// he is in the seat: what GET IN did at once before version 146, now done when the climb in ends
+function jeepSeatNow(g, e) {
+  const s = g.s,
+    o = op(g);
   const w = g.w,
     F = w.F,
     I = w.I,
@@ -741,6 +758,33 @@ function jeepLeave(g, e, thrown) {
     o.stk = 0;
   }
   if (thrown) return; // where the crash left him
+  // (version 146) he climbs out over the sill on the driver's side, or the other if that side is blocked (boardStep), and stands on the ground beside it
+  {
+    const b = o.b * S,
+      gy = F[e.b * S + O.PY] - JEEP.hull.y;
+    let sx = 0;
+    for (const k of [1, -1]) {
+      // looked along from the side of the hull, not from the seat: from the seat the line starts inside the hull and meets it, and before version 146 he
+      // was always put out behind the jeep for that
+      const q = vehWorld(w, e.b, k * (JEEP.hull.hx + BOARD.out), 0, JEEP.seat[2]),
+        q0 = vehWorld(w, e.b, k * (JEEP.hull.hx + 0.03), 0, JEEP.seat[2]),
+        x0 = q0[0],
+        z0 = q0[2],
+        ddx = q[0] - x0,
+        ddz = q[2] - z0,
+        L = Math.hypot(ddx, ddz) || 1;
+      if (w.raycastSolid(x0, gy + 0.9, z0, ddx / L, 0, ddz / L, L + 0.3, o.b) < 0) {
+        sx = k;
+        break;
+      }
+    }
+    if (sx) {
+      I[o.b * NI + IO.GR] = JEEP.grp; // he passes over the sill: until he is out he does not meet the hull (as in the seat)
+      if (o.gun) I[o.gun.b * NI + IO.GR] = JEEP.grp;
+      boardStart(g, e, 'out', sx);
+      return;
+    }
+  }
   // out on the driver's side, or the other if that side is blocked, standing on the ground beside it
   const h = e.b * S,
     gy = F[h + O.PY] - JEEP.hull.y,
@@ -828,6 +872,18 @@ function jeepUse(g) {
     note =
       (e.fuel < 0.6 ? 'The needle is on empty.' : 'About ' + fl + (fl > 1 ? ' litres' : ' litre') + ' in the tank.') +
       (e.fuel >= JEEP.need ? ' Enough to get home.' : ' He needs ' + JEEP.need + ' to get home.');
+  if (s.board)
+    return {
+      eid: e.id,
+      cmd: null,
+      name: JEEPN,
+      act: s.board.k === 'in' ? 'GETTING IN' : 'GETTING OUT',
+      tool: s.board.k === 'in' ? 'Climbing in over the side.' : 'Climbing out over the side.',
+      skill: '',
+      note,
+      noise: null,
+      why: '',
+    }; // (version 146)
   if (s.drive) {
     const fast = Math.abs(jeepSpeed(g, e)) > JEEP.outV,
       D = s.drive;
@@ -875,4 +931,158 @@ function jeepUse(g) {
     noise: null,
     why: prone ? 'He has to get up first.' : '',
   };
+}
+
+// GETTING IN AND OUT (version 146, Jeff 18:54 UTC 2026-12-01: "one thing we need is smooth animations for entering and exiting vehicles"). A scripted motion,
+// as his scripted walk is: in, he walks to the door on his side and climbs over the sill into the seat; out, he climbs over the sill and steps down beside
+// the door. The path is in the jeep's own frame, so it goes with the jeep if the jeep moves. Each step he is given the speed that takes him to the path's
+// next point. Physics takes over the moment anything else has a say: a hand of the dead on him, or anything that pushes him off the path or holds him back
+// (BOARD.off), and the jeep going faster than he can get in or out of it. Then he is left where he is, out of the jeep, as the world has him.
+// walk: his pace to the door, m/s. climb: seconds over the sill. out: how far from the side he stands at the door. off: m off the path that hands him over.
+const BOARD = { walk: 1.4, climb: 0.9, out: 0.4, off: 0.18, lift: 0.28 };
+function vehLocal(w, b, x, y, z) {
+  const o = b * S,
+    F = w.F,
+    r = o + O.R0,
+    dx = x - F[o + O.PX],
+    dy = y - F[o + O.PY],
+    dz = z - F[o + O.PZ];
+  w.inertia(b);
+  return [F[r] * dx + F[r + 3] * dy + F[r + 6] * dz, F[r + 1] * dx + F[r + 4] * dy + F[r + 7] * dz, F[r + 2] * dx + F[r + 5] * dy + F[r + 8] * dz];
+}
+function boardStart(g, e, k, sx) {
+  const s = g.s,
+    w = g.w,
+    F = w.F,
+    o = op(g),
+    H = JEEP.hull,
+    st = -H.y + 0.86, // his middle standing on the ground, in the jeep's frame
+    seat = JEEP.seat,
+    door = [sx * (H.hx + BOARD.out), st, seat[2]],
+    sill = [sx * (H.hx + 0.02), Math.max(st, seat[1]) + BOARD.lift, seat[2]],
+    inS = [seat[0], seat[1], seat[2]],
+    me = vehLocal(w, e.b, F[o.b * S + O.PX], F[o.b * S + O.PY], F[o.b * S + O.PZ]);
+  // the points of the path and the seconds to each: in from where he stands, to the door, over the sill, down into the seat; out the other way
+  const P =
+    k === 'in'
+      ? [
+          [me[0], st, me[2]],
+          door,
+          sill,
+          inS,
+        ]
+      : [me, sill, door];
+  const T = [];
+  for (let i = 1; i < P.length; i++) {
+    const L = Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]);
+    T.push(k === 'in' && i === 1 ? Math.max(0.15, L / BOARD.walk) : BOARD.climb / 2);
+  }
+  s.board = { k, id: e.id, sx, P, T, t: 0, n: T.reduce((a, b) => a + b, 0) };
+  o.sitK = k === 'in' ? 0 : 1;
+  w.wake(o.b);
+}
+// where on the path he should be at time t: each leg eased in and out, and which leg
+function boardAt(B, t) {
+  let a = 0;
+  for (let i = 0; i < B.T.length; i++) {
+    if (t <= a + B.T[i] || i === B.T.length - 1) {
+      const q = Math.max(0, Math.min(1, (t - a) / B.T[i])),
+        f = q * q * (3 - 2 * q),
+        p0 = B.P[i],
+        p1 = B.P[i + 1];
+      return { i, f, p: [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, p0[2] + (p1[2] - p0[2]) * f] };
+    }
+    a += B.T[i];
+  }
+}
+function boardEnd(g, ok, why) {
+  g.s.boardWhy = why || (ok ? 'done' : '?'); // what ended the last climb, for the tools
+  const s = g.s,
+    w = g.w,
+    o = op(g),
+    B = s.board,
+    e = s.ents[B.id];
+  s.board = null;
+  if (!o) return;
+  o.sitK = 0;
+  if (ok && B.k === 'in' && alive(o)) {
+    o.sitK = 1;
+    jeepSeatNow(g, e);
+    return;
+  }
+  w.I[o.b * NI + IO.GR] = 1;
+  if (o.gun) w.I[o.gun.b * NI + IO.GR] = 1;
+  if (!ok) radio(g, 'YOU', B.k === 'in' ? 'Pulled off the jeep.' : 'Pulled out of the jeep.');
+}
+function boardStep(g) {
+  const s = g.s,
+    w = g.w,
+    F = w.F,
+    o = op(g),
+    B = s.board,
+    e = s.ents[B.id];
+  if (!o || !alive(o) || !e || o.st === ST.DOWN) return boardEnd(g, false, 'down');
+  const b = o.b * S,
+    h = e.b * S;
+  // where he should have got to by now: if the world has him elsewhere, it has taken him
+  if (B.want) {
+    const d = Math.hypot(F[b + O.PX] - B.want[0], F[b + O.PY] - B.want[1], F[b + O.PZ] - B.want[2]);
+    if (d > BOARD.off) {
+      const w2 = g.w,
+        tch = [];
+      for (let c = 0; c < w2.nc; c++) {
+        let a = w2.CI[c * 2],
+          bb = w2.CI[c * 2 + 1];
+        if (a < 0) a = -1 - a;
+        if (bb < 0) bb = -1 - bb;
+        if (a === o.b || bb === o.b) {
+          const ob = a === o.b ? bb : a,
+            te = s.ents[w2.I[ob * NI + IO.OW]];
+          tch.push(te ? te.t : 'body ' + ob);
+        }
+      }
+      return boardEnd(g, false, 'off ' + d.toFixed(2) + ' by ' + [F[b + O.PX] - B.want[0], F[b + O.PY] - B.want[1], F[b + O.PZ] - B.want[2]].map((v) => v.toFixed(2)).join(',') + ' touching ' + tch.join(' '));
+    }
+  }
+  if (Math.abs(jeepSpeed(g, e)) > JEEP.outV) return boardEnd(g, false, 'jeep moving');
+  for (const m of s.zw ? s.zw.mechs : []) if (m.hold) for (const sd in m.hold) if (m.hold[sd] && m.hold[sd].part) return boardEnd(g, false, 'held');
+  if (!(G._boardHold != null && B.t >= G._boardHold)) B.t += DT; // G._boardHold: tools/boardshot.cjs holds him at a stage of the climb for its picture
+  if (B.t >= B.n) {
+    const A = boardAt(B, B.n),
+      p = vehWorld(w, e.b, A.p[0], A.p[1], A.p[2]);
+    w.setPos(o.b, p[0], p[1], p[2]);
+    w.setVel(o.b, F[h + O.VX], B.k === 'in' ? F[h + O.VY] : 0, F[h + O.VZ]);
+    return boardEnd(g, true);
+  }
+  const A = boardAt(B, B.t),
+    p = vehWorld(w, e.b, A.p[0], A.p[1], A.p[2]);
+  // the climb: up to the sill he is not yet sitting, over it he sits down (in); out, the other way round
+  const climb = B.k === 'in' ? A.i >= 1 : true,
+    u = B.k === 'in' ? (A.i < 1 ? 0 : A.i === 1 ? 0.35 * A.f : 0.35 + 0.65 * A.f) : A.i === 0 ? 1 - 0.65 * A.f : 0.35 * (1 - A.f);
+  o.sitK = u;
+  o.climb = climb && u > 0.02 && u < 0.98 ? 1 : 0;
+  if (B.k === 'in' && A.i >= 1 && w.I[o.b * NI + IO.GR] !== JEEP.grp) {
+    w.I[o.b * NI + IO.GR] = JEEP.grp; // at the door: from here he passes over the sill
+    if (o.gun) w.I[o.gun.b * NI + IO.GR] = JEEP.grp;
+  }
+  w.setVel(o.b, (p[0] - F[b + O.PX]) / DT, (p[1] - F[b + O.PY]) / DT, (p[2] - F[b + O.PZ]) / DT);
+  F[b + O.WX] = F[b + O.WY] = F[b + O.WZ] = 0;
+  B.want = p;
+  // facing: the way he walks on the ground, the way the jeep faces in the seat
+  const f = jeepFwd(g, e);
+  let fx = f[0],
+    fz = f[2];
+  if (B.k === 'in' && A.i === 0) {
+    const nx = B.P[1][0] - B.P[0][0],
+      nz = B.P[1][2] - B.P[0][2];
+    if (Math.hypot(nx, nz) > 0.05) {
+      const wv = vehWorld(w, e.b, nx, 0, nz),
+        c = vehWorld(w, e.b, 0, 0, 0);
+      fx = wv[0] - c[0];
+      fz = wv[2] - c[2];
+    }
+  }
+  turnBody(w, o.b, fx, fz, 6);
+  w.wake(o.b);
+  if (o.gun) w.wake(o.gun.b); // his gun hangs on him by its joint: asleep, it would be a fixed thing holding him where he is
 }

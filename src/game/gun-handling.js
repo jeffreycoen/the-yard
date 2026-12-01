@@ -296,6 +296,7 @@ function stickStep(g) {
     F[o.b * S + O.WZ] = 0;
   }
   if (s.drive) return; /* (version 103) in the jeep: the move stick drives it (jeep.js) */
+  if (s.board) return; /* (version 146) getting in or out of the jeep: the climb moves him (jeep.js boardStep) */
   hillFeet(g, o); // (version 96) on the hill his legs keep his feet on the ground under him
   /* he turns to the aim; no spin is left in him */ if (!o.stk) return;
   const b = o.b * S,

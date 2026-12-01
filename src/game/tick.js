@@ -35,6 +35,7 @@ function tick(g) {
     vehStep(g);
     mscale(0);
   }
+  if (s.board) boardStep(g); // (version 146) getting in or out of the jeep (jeep.js)
   if (s.pry) pryStep(g);
   if (s.busy) busyStep(g);
   if (s.yard) {
@@ -393,12 +394,12 @@ function tick(g) {
   const me = mechEnt(g),
     mechBusy = (me && !me.park) || zEnts(g).some((z) => !z.park);
   const done =
-    (w.stats.awake === 0 && !pending && !s.pry && !s.lift && !s.shove && !s.walk && !mechBusy && r.steps > 2) ||
+    (w.stats.awake === 0 && !pending && !s.pry && !s.lift && !s.shove && !s.board && !s.walk && !mechBusy && r.steps > 2) ||
     (r.slice &&
       r.steps >= r.slice &&
       !s.pry &&
       !s.lift &&
-      !s.shove &&
+      !s.shove && !s.board &&
       !s.walk &&
       zEnts(g).every((z) => z.park || z.st === ST.DOWN)) || // (version 80) a dead one's body never holds the slice open: it carries on settling in the next slice. Waiting for it to lie still held a slice open up to 800 steps after a kill, with the stick he held then still driving him and the stick he held now ignored
     r.steps >= MAX_RES ||

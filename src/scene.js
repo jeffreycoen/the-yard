@@ -1044,12 +1044,18 @@
       ab = [-0.9, -0.8];
       ht = -0.35;
     } else if (pose.sit) {
-      // (version 106) in the driver's seat: thighs along the cushion, shins down into the footwell, hands forward on the wheel
-      lean = 0.02;
-      la = [-1.45, -1.4];
-      lb = [1.4, 1.5];
-      aa = [-0.95, -0.95];
-      ab = [-0.55, -0.55];
+      // (version 106) in the driver's seat: thighs along the cushion, shins down into the footwell, hands forward on the wheel. (version 146) Getting in or
+      // out, pose.sit is how far he has sat: up to the sill (a third of the way) the leg nearest the door is lifted over it and the hands reach for the frame,
+      // then he lowers into the seat; out, the same run backward
+      const k = Math.max(0, Math.min(1, pose.sit)),
+        up = Math.sin(Math.min(1, k / 0.35) * HPI) * (k < 1 ? 1 : 0) * (1 - Math.max(0, (k - 0.35) / 0.65)),
+        f = k * k * (3 - 2 * k),
+        mx = (a0, a1) => a0 + (a1 - a0) * f;
+      lean = mx(lean, 0.02) + 0.25 * up;
+      la = [mx(la[0], -1.45) - 0.9 * up, mx(la[1], -1.4)];
+      lb = [mx(lb[0], 1.4) + 1.1 * up, mx(lb[1], 1.5)];
+      aa = [mx(aa[0], -0.95) - 0.4 * up, mx(aa[1], -0.95) - 0.4 * up];
+      ab = [mx(ab[0], -0.55), mx(ab[1], -0.55)];
     } else if (pose.stance === 2) {
       const cr = Math.sin(ph) * 0.12 * amp;
       hipY = -H + 0.13;
@@ -1571,7 +1577,8 @@
       const vf = F[o + O.VX] * T[0] + F[o + O.VZ] * T[2],
         sideK = sp > 0.1 ? Math.max(0.35, Math.abs(vf) / sp) : 1; // walking sideways the stride shortens to a shuffle; walking backward it runs backward
       const seated = kind === K.OP && e && g && g.s.drive && e === Gm.op(g); // (version 106) at the wheel of the jeep: he sits, and his legs keep still whatever it does
-      const amp = still || seated ? 0 : Math.min(1, sp / 2.2) * sideK;
+      const boardK = kind === K.OP && e && g && g.s.board && e === Gm.op(g) ? e.sitK || 0 : -1; // (version 146) getting in or out: how far he has sat down (jeep.js boardStep)
+      const amp = still || seated || boardK > 0.01 ? 0 : Math.min(1, sp / 2.2) * sideK;
       let P = GAIT.get(b);
       if (!P) {
         P = { ph: b * 1.7, t };
@@ -1609,6 +1616,10 @@
       if (seated) {
         pose.sit = 1;
         pose.belt = !!g.s.drive.belt;
+        pose.leanA = 0;
+      }
+      if (boardK > 0.01) {
+        pose.sit = boardK;
         pose.leanA = 0;
       }
       if (kind === K.OP && e && e.gun && Gm.gunOk(g, e)) pose.gun = gunPose(e);
