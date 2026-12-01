@@ -1490,10 +1490,10 @@ function useInfo(g) {
       verb: prone ? null : VERB.LIFT,
       name: 'Crate under a shelf',
       act: 'LIFT',
-      p: c.p,
+      p: c ? c.p : null,
       tool: 'With his bare hands.',
       skill: 'Brawn ' + o.sk.brawn,
-      note: 'The shelf is heavy' + (c.p < 50 ? ' and he may not manage it.' : ', but he can shift it.'),
+      note: 'The shelf is heavy' + (!c ? '.' : c.p < 50 ? ' and he may not manage it.' : ', but he can shift it.'), // (version 145) no chance yet while he walks (pry-lift.js chanceKey)
       noise: LIFT.noise,
       why: prone ? 'He has to get up first.' : '',
     };

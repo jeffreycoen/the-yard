@@ -43,15 +43,35 @@ function trialWorld(g) {
   PREV.w.copyFrom(g.w);
   return PREV.w;
 }
+// (version 145) the chances below are counted by running the pull on copies of the world (8 or 16 runs, 35-60 ms in all on a desktop, several times that on a
+// phone). They are worked out only once he stands still (under CHANCE_STILL m/s), for where he stands to the nearest CHANCE_CELL m and where the load lies.
+// While he moves, the last count is shown, or none. Before, the lift's was counted again every game step he stood in reach, and the pry's every 2 cm he moved:
+// the frame rate fell to a few a second beside a pinned crate.
+const CHANCE_STILL = 0.25,
+  CHANCE_CELL = 0.25;
+function chanceKey(g, o, c, extra) {
+  const F = g.w.F,
+    b = o.b * S,
+    k = c.b != null ? c.b * S : -1;
+  return [c.id, Math.round(F[b + O.PX] / CHANCE_CELL), Math.round(F[b + O.PZ] / CHANCE_CELL), extra, k >= 0 ? Math.round(F[k + O.PX] * 20) + ':' + Math.round(F[k + O.PY] * 20) + ':' + Math.round(F[k + O.PZ] * 20) : ''].join(',');
+}
+function chanceMoving(g, o) {
+  const F = g.w.F,
+    b = o.b * S;
+  return Math.hypot(F[b + O.VX], F[b + O.VZ]) > CHANCE_STILL;
+}
 /* the chance is counted, not worked out: the same pull is run on a copy of the world for sixteen evenly spaced draws, and the share that opens is shown */
 function pryChance(g) {
   const o = op(g),
     c = pryT(g);
   if (!c) return null;
   const w0 = g.w,
-    key = [c.id, Math.round(px(g, o.b) * 50), Math.round(pz(g, o.b) * 50), o.sk.brawn, o.sk.mech].join(',');
+    key = chanceKey(g, o, c, o.sk.brawn + ':' + o.sk.mech);
   const f = pryForce(g, o, 0.5);
-  if (!g._pry || g._pry.key !== key) {
+  const fresh = g._pry && g._pry.key === key;
+  if (!fresh && chanceMoving(g, o)) {
+    if (!g._pry || g._pry.c !== c.id) return null;
+  } else if (!fresh) {
     let n = 0;
     const od = c.door * S;
     for (let i = 0; i < 16; i++) {
@@ -64,7 +84,7 @@ function pryChance(g) {
       }
       if (!w.jointedTo(c.door, c.b)) n++;
     }
-    g._pry = { key, p: Math.round((n / 16) * 100) };
+    g._pry = { key, c: c.id, p: Math.round((n / 16) * 100) };
   }
   return {
     p: g._pry.p,
@@ -155,8 +175,12 @@ function liftChance(g) {
   const o = op(g),
     c = liftT(g);
   if (!c) return null;
-  const key = [c.id, Math.round(px(g, o.b) * 50), Math.round(pz(g, o.b) * 50), o.sk.brawn, g.w.stepCount].join(',');
-  if (!g._lift || g._lift.key !== key) {
+  const b0 = covering(g, c),
+    key = chanceKey(g, o, { id: c.id, b: b0 >= 0 ? b0 : null }, o.sk.brawn);
+  const fresh = g._lift && g._lift.key === key;
+  if (!fresh && chanceMoving(g, o)) {
+    if (!g._lift || g._lift.c !== c.id) return null;
+  } else if (!fresh) {
     let n = 0;
     for (let i = 0; i < 8; i++) {
       const p = liftStart(g, c, o, (i + 0.5) / 8),
@@ -170,6 +194,7 @@ function liftChance(g) {
     const b = covering(g, c);
     g._lift = {
       key,
+      c: c.id,
       p: Math.round((n / 8) * 100),
       f: Math.round(liftForce(o, 0.5)),
       kg: Math.round(g.w.F[b * S + O.MASS]),
