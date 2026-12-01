@@ -50,7 +50,7 @@ function buildMap(seed, yard) {
     }
     wall(-R - 0.25, 0, 0.25, R, 1.1);
     wall(R + 0.25, 0, 0.25, R, 1.1);
-    /* (version 122) OUTSIDE THE GAPS the road runs on between walls to where the ground ends (HH), and is closed there by a line of concrete road barriers, 0.9 m
+    /* (version 123) OUTSIDE THE GAPS the road runs on between walls to where the ground ends (HH), and is closed there by a line of concrete road barriers, 0.9 m
        high: before, the jeep (or he on foot) went out through either gap, on along the road, and off the edge of the world, and fell. Static, as the yard's own
        walls are: they are where the map ends. */
     for (const sz of [-1, 1]) {
