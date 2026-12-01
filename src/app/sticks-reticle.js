@@ -126,7 +126,7 @@ function twinTarget(g, dir) {
 }
 // THE CARRIED RETICLE, after coldsnap's direct control of a unit: the aim is a point held as an offset from Rook. The right stick steers it at up to 14 m/s and it stays put when let go, so walking carries it along;
 // the mouse sets it where it points. It keeps within 25 m. Within 4 m of one of the dead it locks on, and the lock holds until the raw point moves more than 4 m off it.
-const RET = { speed: 14, r: 25, snap: 4, scope: 45, look: 0.6 }; // (version 108) scope: the reticle's reach with the silenced rifle in his hands; look: how far toward it the view slides (my numbers)
+const RET = { speed: 14, r: 25, snap: 4, scope: 45, look: 0.6, untag: 0.3, untagPx: 40 }; // (version 108) scope: the reticle's reach with the silenced rifle in his hands; look: how far toward it the view slides (my numbers)
 function retDead(g, x, z) {
   const s = g.s,
     w = g.w;
@@ -172,7 +172,6 @@ function retStep(g, dt) {
     const m = c.unproject(A.mouseAim[0], A.mouseAim[1], 0);
     A.ret = [m[0] - ox, m[2] - oz];
   }
-  const r0 = [A.ret[0], A.ret[1]]; /* (version 97) where the stick or mouse put it, before it is kept on the screen */
   const l = Math.hypot(A.ret[0], A.ret[1]),
     rr = heldId(g) === 'snp' ? RET.scope : RET.r; /* (version 108) through the silenced rifle's scope the reticle reaches farther */
   if (l > rr) {
@@ -193,11 +192,21 @@ function retStep(g, dt) {
     } else if (A.tagHold) {
       const tx = w.F[tg.b * S] - ox,
         tz = w.F[tg.b * S + 2] - oz;
-      if (Math.hypot(r0[0] - tx, r0[1] - tz) > RET.snap) A.tagHold = false;
-      else A.ret = [tx, tz];
+      const st = A.aimS ? A.aimS[2] : 0;
+      if (st < RET.untag) A.tagArm = true; /* the aim stick let go, or resting under the push that counts: from now a push drops the tag */
+      const mm = A.mxy && A.tagM ? Math.hypot(A.mxy[0] - A.tagM[0], A.mxy[1] - A.tagM[1]) : 0;
+      if (A.mxy && !A.tagM) A.tagM = [A.mxy[0], A.mxy[1]];
+      if ((A.tagArm && st >= RET.untag) || mm > RET.untagPx) {
+        A.tagHold = false;
+        A.tag = null;
+        if (A.mouseAim) {
+          const m = c.unproject(A.mouseAim[0], A.mouseAim[1], 0);
+          A.ret = [m[0] - ox, m[2] - oz];
+        }
+      } else A.ret = [tx, tz];
     }
-  } /* a tag holds the aim on it while Rook moves, until the stick or mouse pulls it more than 4 m away. (version 97) Measured from where the stick put
-       the reticle, not where it was pulled in to stay on the screen: a tagged zombie near the top of the screen or past 25 m used to lose its tag at once */
+  } /* (version 122) a tag holds the aim on it, whatever Rook or it does, until the aim stick is pushed (past RET.untag of its throw) or the mouse is moved
+       (more than RET.untagPx), it dies, or it is tapped again. Out of sight, behind a wall, fallen or far off, it holds. Before: the stick or mouse had to pull it more than 4 m away. */
   A.lock =
     A.tagHold && A.tag != null
       ? A.tag
@@ -237,6 +246,8 @@ function tagEnt(g, e) {
   }
   A.tag = e.id;
   A.tagHold = true;
+  A.tagArm = !(A.aimS && A.aimS[2] >= RET.untag); /* a thumb already pushing the aim stick as it is tagged does not drop it: the stick must come back first */
+  A.tagM = A.mxy ? [A.mxy[0], A.mxy[1]] : null; /* where the mouse was as it was tagged */
   const w = g.w;
   A.ret = [w.F[e.b * S] - w.F[o.b * S], w.F[e.b * S + 2] - w.F[o.b * S + 2]];
   A.mouseAim = null;

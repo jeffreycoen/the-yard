@@ -86,7 +86,7 @@ function setupTwin() {
     true,
   );
   A.cv.addEventListener('pointermove', (e) => {
-    if (A.g.s.live === 2 && e.pointerType === 'mouse') A.mouseAim = [e.offsetX, e.offsetY];
+    if (A.g.s.live === 2 && e.pointerType === 'mouse') A.mouseAim = A.mxy = [e.offsetX, e.offsetY]; /* (version 122) mxy: the mouse's place, for the tag */
   });
   A.cv.addEventListener('pointerdown', (e) => {
     if (A.g.s.live === 2 && e.pointerType === 'mouse' && e.button === 0 && !A.focus) {
