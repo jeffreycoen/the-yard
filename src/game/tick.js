@@ -89,6 +89,7 @@ function tick(g) {
   s.steps++;
   if (s.yard) rigRounds(g); /* a round across a rig's rope (rigs.js) */
   if (s.yard) jeepAfter(g); /* (version 103) out through the gate (jeep.js) */
+  if (s.mission) missionAfter(g); /* (version 176) the mission's goal (missions.js) */
   // impacts: noise from contact events, damage from the per-body peak impact this step
   const EV = w.EV;
   for (let k = 0; k < w.nev; k++) {

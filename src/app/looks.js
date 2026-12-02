@@ -117,7 +117,11 @@ function lookFrame(g) {
     mood = md.charAt(0) + md.slice(1).toLowerCase();
   const wd0 = $('wind') && $('wind').style.display !== 'none' ? $('wind').lastChild.textContent.replace('WIND', 'wind').replace(' m/s', '') : '';
   const gl =
-    Q || M
+    s.mission && s.goal
+      ? Q || M
+        ? s.goal.text
+        : s.goal.text.toUpperCase() + '<br><u>→ north gap</u>' /* (version 176) the mission's own goal (missions.js) */
+      : Q || M
       ? done
         ? 'Drive out the north gate'
         : 'Petrol: ' + inT + ' of ' + need + ' litres'

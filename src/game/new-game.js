@@ -6,7 +6,8 @@ function newGame(seed, opts) {
   const garrison = !!(opts && opts.garrison),
     nGroups = garrison ? 0 : opts && opts.groups !== undefined ? opts.groups : 4; // opts.garrison: the old full guard force and a bare yard, for tests of the holdouts' own rules
   const yard = !!(opts && opts.yard);
-  const { w, M, ents, rng } = buildMap(seed, yard);
+  const mis = opts && opts.mission && MISSIONS[opts.mission] ? opts.mission : null; // (version 176) the mission (missions.js) names its place
+  const { w, M, ents, rng } = buildMap(seed, yard, (opts && opts.place) || (mis ? MISSIONS[mis].place : null));
   const g = { w, M, s: null, pw: null };
   const s = {
     seed,
@@ -83,6 +84,7 @@ function newGame(seed, opts) {
     maxResSteps: 0,
     capHits: 0,
   };
+  if (mis) s.mission = mis;
   g.s = s;
   const ent = (o) => {
     o.id = s.ents.length;
@@ -324,7 +326,7 @@ function newGame(seed, opts) {
       'HALDEN',
       'One yard, one of them, and you. It has your scent and it will keep coming with whatever it has left.',
     );
-  if (yard) jeepBrief(g); // (version 103) the first mission: petrol for the jeep, then out through the north gate
+  if (yard) missionStart(g); // (version 103) the first mission: petrol for the jeep, then out through the north gate
   else {
     radio(
       g,

@@ -1,6 +1,6 @@
 // game.js, part: the old map's grid, paths and lines of sight across cells. The parts are joined in the order src/sources.json lists and share one scope.
 // =============================== MAP =================================
-function buildMap(seed, yard) {
+function buildMap(seed, yard, place) {
   const rng = new RNG(seed ^ 0x5eed1234);
   const w = new World(
     yard ? 2800 : 720,
@@ -67,7 +67,8 @@ function buildMap(seed, yard) {
           cz = z - HH + 0.5;
         if (Math.abs(cx) > R - 0.4 || Math.abs(cz) > R - 0.4) M.nav[z * MAPW + x] = 1;
       }
-    M.lay = yardLayout(M, rng, R);
+    M.place = PLACES[place] ? place : 'station'; // (version 176) which of the town's places to lay out (places.js)
+    M.lay = PLACES[M.place](M, rng, R);
     return { w, M, ents, rng };
   }
   // --- zones ---

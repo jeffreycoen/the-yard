@@ -38,25 +38,43 @@ function showOver() {
       '</p>' +
       '<button class="big" id="rs">Retry this map</button><button class="big" id="nm">New mission</button><button class="opt" id="rp">Watch the replay</button><div id="rpres" class="mono"></div>',
   );
-  m.querySelector('#nm').onclick = () => {
-    hideModal();
-    try {
-      localStorage.removeItem('silentthaw.save');
-    } catch (e) {}
-    startGame(freshSeed(), [], true);
-  };
+  m.querySelector('#nm').onclick = showMissions; /* (version 176) which mission (missions.js) */
   m.querySelector('#rs').onclick = () => {
     hideModal();
-    startGame(s.seed, [], false);
+    startGame(s.seed, [], false, undefined, gameOpts(A.g));
   };
   m.querySelector('#rp').onclick = () => {
     startReplay(s.seed, s.log.slice(), Gm.hashGame(A.g));
   };
 }
+// (version 176) NEW MISSION: the missions to pick from, each on a new map from a fresh seed. Each is a button, a line on what it asks, and where.
+function gameOpts(g) {
+  return g && g.s.mission ? { mission: g.s.mission } : {};
+}
+function showMissions() {
+  const m = modal(
+    '<h2>New mission</h2>' +
+      Gm.MISSION_ORDER.map((id) => {
+        const q = Gm.MISSIONS[id];
+        return '<button class="opt" data-mis="' + id + '"><b>' + q.name + '</b><br><small>' + q.blurb + '</small></button>';
+      }).join('') +
+      '<button class="opt" id="mx">Back</button>',
+  );
+  m.querySelector('#mx').onclick = hideModal;
+  for (const b of m.querySelectorAll('[data-mis]'))
+    b.onclick = () => {
+      hideModal();
+      try {
+        localStorage.removeItem('silentthaw.save');
+      } catch (e) {}
+      const id = b.getAttribute('data-mis');
+      startGame(freshSeed(), [], true, undefined, id === 'petrol' ? {} : { mission: id });
+    };
+}
 function startReplay(seed, log, want) {
   hideModal();
   clearAim();
-  A.g = Gm.newGame(seed, { yard: 1 });
+  A.g = Gm.newGame(seed, Object.assign({ yard: 1 }, gameOpts(A.g)));
   A.g.fx = [];
   A.sc = SCN.build(A.g);
   A.entSeen = A.g.s.ents.length;
@@ -155,16 +173,10 @@ function showMenu() {
     AU.music = !AU.music;
     hideModal();
   };
-  m.querySelector('#mn').onclick = () => {
-    hideModal();
-    try {
-      localStorage.removeItem('silentthaw.save');
-    } catch (e) {}
-    startGame(freshSeed(), [], true);
-  };
+  m.querySelector('#mn').onclick = showMissions; /* (version 176) which mission (missions.js) */
   m.querySelector('#mr').onclick = () => {
     hideModal();
-    startGame(A.g.s.seed, [], false);
+    startGame(A.g.s.seed, [], false, undefined, gameOpts(A.g));
   };
   m.querySelector('#mp').onclick = () => {
     const out = m.querySelector('#mout');

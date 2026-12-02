@@ -149,6 +149,7 @@ function yardItems(g, ent) {
       w.weld(lo, up, 1e7);
     }
   }
+  placeItems(g, ent); // (version 176) what a place of the town lays beyond the station's (places.js)
   zsPlace(
     g,
     ent,

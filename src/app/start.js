@@ -29,12 +29,14 @@ function boot1() {
   setupInput();
   setupUI();
   let seed = 0,
-    log = [];
+    log = [],
+    opts = {};
   try {
     const sv = JSON.parse(localStorage.getItem('silentthaw.save') || 'null');
     if (sv && sv.v === 2) {
       seed = sv.seed;
       log = sv.log;
+      opts = sv.opts || {};
     }
   } catch (e) {
     /* no storage */
@@ -50,11 +52,12 @@ function boot1() {
   }
   if (!seed) seed = freshSeed();
   requestAnimationFrame(frame);
-  if (!log.length) return startGame(seed, log, true);
+  if (q.get('mission') && !log.length) opts = { mission: q.get('mission') }; // (version 176) ?mission=clear-road
+  if (!log.length) return startGame(seed, log, true, undefined, opts);
   loadCard('Restoring your game…', 0);
   snapGet().then(
-    (rec) => startGame(seed, log, false, rec || { none: 1 }),
-    (e) => startGame(seed, log, false, { err: e }),
+    (rec) => startGame(seed, log, false, rec || { none: 1 }, opts),
+    (e) => startGame(seed, log, false, { err: e }, opts),
   ); /* (version 124) the game as it stood is read first; without one that fits, the record is played again */
 }
 function freshSeed() {
@@ -65,7 +68,7 @@ function freshSeed() {
 function defaultZoom() {
   return A.cam.h > A.cam.w ? 12.5 : 10.5;
 }
-function startGame(seed, log, brief, rec) {
+function startGame(seed, log, brief, rec, opts) {
   let g = null,
     from = 0,
     why = '';
@@ -97,7 +100,7 @@ function startGame(seed, log, brief, rec) {
     }
     if (why) console.warn('[restore] ' + why);
   }
-  if (!g) g = Gm.newGame(seed, { yard: 1 });
+  if (!g) g = Gm.newGame(seed, Object.assign({ yard: 1 }, opts || {}));
   A.snapOff = null;
   A.restore = null; /* a restore still under way is given up */
   A.g = null; /* nothing is drawn, stepped or saved until the game is ready */
@@ -303,7 +306,10 @@ function fxDrain(g) {
 }
 function save(force) {
   try {
-    localStorage.setItem('silentthaw.save', JSON.stringify({ v: 2, seed: A.g.s.seed, log: A.g.s.log }));
+    localStorage.setItem(
+      'silentthaw.save',
+      JSON.stringify({ v: 2, seed: A.g.s.seed, log: A.g.s.log, opts: gameOpts(A.g) }),
+    );
   } catch (e) {
     /* ignore */
   }

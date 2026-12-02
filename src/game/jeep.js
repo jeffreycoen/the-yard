@@ -597,18 +597,13 @@ function jeepAfter(g) {
     e.outSaid = 0;
     return;
   }
-  if (e.fuel >= JEEP.need)
-    endMission(
-      g,
-      true,
-      'Out through the north gate in the jeep with ' + e.fuel.toFixed(1) + ' litres in the tank: enough to get home.',
-    );
+  if (missionMet(g, e)) endMission(g, true, missionWin(g, e)); // (version 176) the mission's goal (missions.js)
   else if (!e.outSaid) {
     e.outSaid = 1;
     radio(
       g,
       'MOTH',
-      'There is not enough petrol to get home. You need ' + JEEP.need + ' litres. Go back and find more.',
+      'There is not enough petrol to get home. You need ' + jeepNeed(g) + ' litres. Go back and find more.',
     );
   }
 }
@@ -734,7 +729,7 @@ function jeepSeatNow(g, e) {
     'YOU',
     'In.' +
       (e.beltTorn ? ' The belt is torn.' : ' Buckling up.') +
-      (e.fuel < JEEP.need ? ' The needle sits on empty.' : ' Enough petrol to get home.'),
+      (e.fuel < jeepNeed(g) ? ' The needle sits on empty.' : ' Enough petrol to get home.'),
   );
   e.on = 0;
   e.crank = DT; // (version 121) he turns the key: it cranks, and catches if petrol reaches the pickup (jeepStep)
@@ -857,9 +852,9 @@ function jeepFillDone(g, j) {
     'Poured in ' +
       L +
       (L === 1 ? ' litre.' : ' litres.') +
-      (e.fuel >= JEEP.need
+      (e.fuel >= jeepNeed(g)
         ? ' That is enough to get home. The gate is in the north wall.'
-        : ' I need about ' + Math.ceil(JEEP.need - e.fuel) + ' more to get home.'),
+        : ' I need about ' + Math.ceil(jeepNeed(g) - e.fuel) + ' more to get home.'),
   );
 }
 // the USE card for the jeep: get out when in it; beside it, pour petrol if he has some, else get in
@@ -871,7 +866,7 @@ function jeepUse(g, alt) {
   const fl = Math.floor(e.fuel + 0.05),
     note =
       (e.fuel < 0.6 ? 'The needle is on empty.' : 'About ' + fl + (fl > 1 ? ' litres' : ' litre') + ' in the tank.') +
-      (e.fuel >= JEEP.need ? ' Enough to get home.' : ' He needs ' + JEEP.need + ' to get home.');
+      (e.fuel >= jeepNeed(g) ? ' Enough to get home.' : ' He needs ' + jeepNeed(g) + ' to get home.');
   if (s.board)
     return {
       eid: e.id,

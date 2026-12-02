@@ -4,6 +4,7 @@ function goalLine(g) {
   const s = g.s,
     e = Gm.jeepOf ? Gm.jeepOf(g) : null;
   if (!s.yard || !e || s.over) return '';
+  if (s.mission && s.goal) return '<b class="goal">' + s.goal.text + '.</b>'; // (version 176) the mission's own goal (missions.js)
   const need = Gm.JEEP.need,
     inT = Math.floor(e.fuel + 0.05),
     carry = s.kit && s.kit.mats ? s.kit.mats.petrol | 0 : 0;
@@ -31,6 +32,20 @@ function tourStops(g) {
     e = Gm.jeepOf ? Gm.jeepOf(g) : null,
     L = [];
   if (e && !g.s.arrived) L.push({ p: [F[e.b * S], F[e.b * S + 2]], dur: 2600, zoom: 0.7, txt: 'The jeep coughs and dies. Its tank is all but empty.' }); // (version 128) not after the drive in, which showed it
+  if (g.s.mission && Gm.missionOf(g).goal === 'open') {
+    // (version 176) Clear the Road: each barricade, then back to him
+    (g.M.lay.bars || []).forEach((B, i) =>
+      L.push({
+        p: [g.M.road.x, B.z],
+        dur: 2200,
+        zoom: 0.8,
+        txt:
+          (i === 0 ? 'The first barricade. ' : 'The second barricade. ') +
+          'Containers out to the walls: the jeep cannot shift them, but there are gaps he can slip through. The stone wall over the road can be rammed or blown.',
+      }),
+    );
+    return L;
+  }
   const P = petrolSpots(g);
   P.forEach((c, i) =>
     L.push({

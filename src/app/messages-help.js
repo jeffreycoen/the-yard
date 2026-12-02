@@ -48,14 +48,23 @@ function zMoving1(g, e) {
   }
   return v2 / 4 > 0.0025;
 } // solver speeds are twice real ones
+// (version 176) the opening card's words for a mission other than Petrol Run
+function missionBriefText(g) {
+  const m = Gm.missionOf(g);
+  if (m.goal === 'open')
+    return 'The road north is closed by two barricades: a stone wall across the tarmac, and containers from there out to the walls either side. The dead are thick on it. Get the jeep past both and out of the gap in the north wall. The containers will not shift, but the gaps between them let you through on foot. The wall over the road can be rammed with the jeep or blown with a demolition charge (you have ' + (m.charges || 0) + ').';
+  return m.blurb;
+}
 function showBrief() {
   // the opening popup: a few lines; the rest is under Menu, How to play
   if (!A.g.s.yard) return showHelp();
   const live = Gm.LIVE.ap / 60,
     m = modal(
-      '<h1>SILENT THAW</h1><p><b>The mission.</b> Your jeep has run dry at a gas station full of the dead. Find ' +
-        Gm.JEEP.need +
-        ' litres of petrol, pour it into the tank, and drive out through the gate in the north wall. The jerry cans are marked in red on the map.</p>' +
+      (A.g.s.mission
+        ? '<h1>' + Gm.missionOf(A.g).name.toUpperCase() + '</h1><p><b>The mission.</b> ' + missionBriefText(A.g) + '</p>' // (version 176) missions.js
+        : '<h1>SILENT THAW</h1><p><b>The mission.</b> Your jeep has run dry at a gas station full of the dead. Find ' +
+          Gm.JEEP.need +
+          ' litres of petrol, pour it into the tank, and drive out through the gate in the north wall. The jerry cans are marked in red on the map.</p>') +
         '<p><b>How it plays.</b> Everything happens in real time. The left stick moves you and the right stick aims; ATTACK fires. USE searches, opens and climbs into whatever is next to you. The dead see in a cone in front of them and hear every shot, so crouch, hide, or pick your fights. Treat your wounds before you bleed out, bring what you find back to the jeep, where you can make things at the trunk, and do not stay long: more of them wander in.</p>' +
         '<p class="sub">Everything else, and the switches: Menu, How to play.</p><button class="big" id="go">Begin</button><button class="opt" id="hp">How to play</button>',
     );
