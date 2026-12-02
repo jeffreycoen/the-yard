@@ -204,9 +204,16 @@ function townMap(T, note, view) {
           ' of 5 L' +
           (o.sickT != null ? ' · bitten: ' + Math.ceil(o.sickT) + ' s to turn' : '')
         : '');
+  // what rides in the trunk, in a few words
+  const tr = (T.carry && T.carry.trunk) || [],
+    pet = tr.reduce((a, it) => a + (it.k === 'mat' && it.m === 'petrol' ? it.n : 0), 0),
+    med = tr.reduce((a, it) => a + (it.k === 'med' ? it.n : 0), 0),
+    food = tr.reduce((a, it) => a + (it.k === 'food' ? it.n : 0), 0),
+    trw = [pet ? pet + ' L of petrol' : '', med ? med + ' medicine' : '', food ? food + ' food' : ''].filter(Boolean).join(', ');
   const m = modal(
     '<div class="tmap"><h1>THE TOWN</h1><p class="tstat">' +
       stat +
+      (trw ? '<br>In the trunk: ' + trw : '') +
       '</p>' +
       (note ? '<p class="tnote">' + note + '</p>' : '') +
       '<p class="sub">North is at the top. Tap a place.</p><div class="trd">' +
