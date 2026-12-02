@@ -516,6 +516,34 @@ function yardLayout(M, rng, R) {
       break;
     }
   }
+  // (version 175) one paws at a container's doors, as if something were shut in there (zombie-scenes.js). No random draw: the first container whose door
+  // end has room in front, so nothing else on the map moves (the last of the dead set down anywhere is the one left out)
+  for (const c of L.cov) {
+    if (c.t !== 'cont') continue;
+    const D = YC.cont,
+      nx = c.rot ? 0 : -1,
+      nz = c.rot ? 1 : 0, // the door end is the container's own -x end; turned a quarter, that faces +z
+      fx = c.x + nx * D.hx,
+      fz = c.z + nz * D.hx,
+      x2 = r2(fx + nx * ZS.door.stand - nz * 0.25),
+      z2 = r2(fz + nz * ZS.door.stand + nx * 0.25),
+      ox = fx + nx * 1.3,
+      oz = fz + nz * 1.3;
+    if (
+      Math.abs(x2) > R - 1.5 ||
+      Math.abs(z2) > R - 1.5 ||
+      Math.hypot(x2 - S0[0], z2 - S0[1]) < YGEN.zFar ||
+      L.z.some((q) => Math.hypot(q[0] - x2, q[1] - z2) < 1.6) ||
+      !fits(ox, oz, 0.4, 0.4, 0, 0, 1) ||
+      M.nav[cellOf(ox, oz)] ||
+      !bfs(M, cellOf(ox, oz), sc)
+    )
+      continue;
+    const yw = r2(Math.atan2(-nx, -nz));
+    L.z.push([x2, z2, yw]);
+    L.scenes.push({ k: 'door', x: x2, z: z2, yaw: yw, zx: x2, zz: z2, face: [r2(fx), r2(fz), nx, nz] });
+    break;
+  }
   L.zFixed =
     L.z.length; /* these keep their places; the rest are set down anywhere they fit, and the hill may move them to its foot */
   /* the rest: far enough from him, apart from each other, clear of everything, and with a way to him */

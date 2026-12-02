@@ -69,7 +69,11 @@ const fs = require('fs');
       hx = m.hull.pos.x * 0.25,
       hz = m.hull.pos.z * 0.25,
       B = (g.M.lay.bldgs || []).find((q) => Math.hypot(q.x - hx, q.z - hz) < 4),
-      d = B ? [B.x + (B.k === 1 ? 5 : B.k === 3 ? -5 : 0), B.z + (B.k === 0 ? -5 : B.k === 2 ? 5 : 0)] : [hx + 5, hz],
+      d = B
+        ? [B.x + (B.k === 1 ? 5 : B.k === 3 ? -5 : 0), B.z + (B.k === 0 ? -5 : B.k === 2 ? 5 : 0)]
+        : m._zwA && m._zwA.yaw != null
+          ? [hx - 5 * Math.sin(m._zwA.yaw), hz - 5 * Math.cos(m._zwA.yaw)]
+          : [hx + 5, hz],
       ox = F[o.b * S],
       oy = F[o.b * S + 1],
       oz = F[o.b * S + 2];
@@ -91,6 +95,8 @@ const fs = require('fs');
       zwA: !!m.zwA,
       sc: !!(m._zwA && m._zwA.scene),
       noticed: e.noticed | 0,
+      by: e.noticedBy || '',
+      why: e.zwWhy || '',
     };
   }, kind);
   await p.evaluate((r) => (G._noRoof = r), !process.env.ROOF);

@@ -195,7 +195,7 @@ function zCut(g, e, m) {
   const reach = (b0) => {
       const R = new Set([b0]),
         q = [b0];
-      while (q.length) for (const n of adj.get(q.pop()) || []) if (!R.has(n)) (R.add(n), q.push(n));
+      while (q.length) for (const n of adj.get(q.pop()) || []) if (!R.has(n)) R.add(n), q.push(n);
       return R;
     },
     on = reach(m.links[16]);
@@ -395,6 +395,8 @@ function zTouch(g, zw) {
     ]) {
       if (!p || !p.frozen || !q) continue;
       const m = p._zm;
+      if (m._zwA && m._zwA.scene && q.ext != null && m._zwA.scene.own.includes(q.ext))
+        continue; /* (version 175) what its scene has its hands on (the doors it paws at, the counter) settling against it */
       const mover = q._zm
         ? q._zm !== m && !q._zm.frozen
         : q.kind === 'prop' && q.dyn && q.v.x * q.v.x + q.v.y * q.v.y + q.v.z * q.v.z > 0.01;

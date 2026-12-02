@@ -257,6 +257,12 @@ function zsPlace(g, ent) {
       else mechSync(g, zOf(g, e));
       continue;
     }
+    if (q.k === 'door') {
+      e.scene = { k: 'door', x: q.x, z: q.z, yaw: q.yaw, face: q.face };
+      if (!zsBeginDoor(g, e, zOf(g, e))) e.scene = null;
+      else mechSync(g, zOf(g, e));
+      continue;
+    }
     if (q.k === 'prone') {
       e.scene = { k: 'prone', x: q.x, z: q.z, yaw: q.yaw };
       if (!zsBeginProne(g, e, zOf(g, e))) e.scene = null;
@@ -317,6 +323,27 @@ function zsArmIK(m, A, sd, T, welds, u) {
   }
   zsHand(m, A, sd, u, welds, aw);
 }
+// (version 175) a start for the arm's angles found by trying them over its whole range: the few steps of zsArmIK find the nearest fit from where they
+// start, and from a poor start (an arm thrown out sideways, a forearm folded back) they stay there
+function zsArmSeed(m, A, sd, T, welds) {
+  const aw = new Set([0, 23, 13, ...ZWARM[sd]]),
+    lim = ['armAb', 'armSwing', 'elbow'].map((n) => zwJ(m, sd + n)),
+    at = (j, k, n) => lim[j].lo + 0.02 + ((lim[j].hi - lim[j].lo - 0.04) * k) / n;
+  let best = 1e9,
+    u0 = null;
+  for (let a = 0; a <= 6; a++)
+    for (let b = 0; b <= 6; b++)
+      for (let c = 0; c <= 5; c++) {
+        const u = [at(0, a, 6), at(1, b, 6), at(2, c, 5)],
+          f = zsHand(m, A, sd, u, welds, aw),
+          d = Math.hypot(T.x - f.x, T.y - f.y, T.z - f.z) + (0.05 * Math.abs(u[0])) / MS;
+        if (d < best) {
+          best = d;
+          u0 = u;
+        }
+      }
+  return u0;
+}
 function zsSm(x) {
   const k = Math.max(0, Math.min(1, x));
   return k * k * (3 - 2 * k);
@@ -348,6 +375,7 @@ function zsStep(g, e, m, first) {
   if (S1.k === 'eat') return zsEatStep(g, e, m, first);
   if (S1.k === 'work') return zsWorkStep(g, e, m, first);
   if (S1.k === 'prone') return zsProneStep(g, e, m, first);
+  if (S1.k === 'door') return zsDoorStep(g, e, m, first);
   const o = op(g),
     st = S1.seat;
   // what it notices: him (it gets up), or a sound that is not his (it lifts its head toward it and settles)
@@ -1390,4 +1418,206 @@ function zsProneStep(g, e, m, first) {
     S1.p0 = Object.assign({}, A.prints[S1.lead]);
     S1.aU = { L: null, R: null };
   }
+}
+
+// (version 175) PAWING AT A DOOR: one stands at a shipping container's shut doors, leaning in, its forehead near the steel, clawing at them: a hand
+// raised and laid on the door, dragged slowly down it, lifted and laid on again higher, the two hands out of step; now and then it draws both back and
+// beats on the doors. A sound that is not his: it stops, its head turns toward it a while, and it goes back to the doors. Once it has noticed him: it
+// stops dead, its hands slide off the doors and its head comes round, and it turns and walks. A hit or touch hands it to physics.
+ZS.door = {
+  stand: 0.36, // m from the doors to where it stands (its arm swings forward no more than 75 degrees, so it stands close)
+  lean: 0.3, // rad its trunk leans in at the waist
+  top: [1.48, 1.32], // m: how high a hand is laid on the doors (highest, lowest of the two)
+  low: 1.02, // m: how far down a hand drags
+  apart: 0.17, // m each hand from its middle, across the doors
+  claw: [2.4, 0.22], // s for one claw of one hand (about), and the part of it spent lifting the hand back up
+  beat: [5, 0.5, 0.14], // claws between beatings (about), s one beating takes, m both hands draw back before they strike
+  out: [0.3, 0.6, 0.4], // s noticing him: it stops dead, its hands come off the doors and its head comes round, it steps off
+};
+function zsBeginDoor(g, e, m) {
+  const sc = e.scene,
+    fx = C.fm.sin(sc.yaw),
+    fz = C.fm.cos(sc.yaw),
+    hx = (m.geom.hipX || 0.45) * 0.95,
+    x = sc.x / MS,
+    z = sc.z / MS;
+  if (!m._stand) return false;
+  const prints = {};
+  for (const sd of ['L', 'R']) {
+    const sx = sd === 'L' ? 1 : -1;
+    prints[sd] = { x: x + fz * sx * hx, z: z - fx * sx * hx, yaw: sc.yaw };
+  }
+  const want = {};
+  for (const sd of ['L', 'R']) want[sd] = new Set(ZWLEG[sd]);
+  m._zwA = {
+    x,
+    z,
+    h: m._stand.h,
+    yaw: sc.yaw,
+    t: 0,
+    prints,
+    u: { L: [0, -0.2, 0.3], R: [0, -0.2, 0.3] },
+    fy: { L: 0.02, R: 0.02 },
+    keep: Object.assign({}, m._stand.keep),
+    want,
+    root: null,
+    rq: null,
+    from: null,
+    bt: 0,
+    bT: 0,
+    ph: 0,
+    scene: {
+      k: 'door',
+      ph: 'paw',
+      t: 0,
+      own: [], // the container, found on its first step
+      face: sc.face,
+      know: e.know,
+      stir: null,
+      aU: { L: null, R: null },
+      tw: 0,
+      sit: 0,
+      rt: 0,
+      cur: null,
+    },
+  };
+  m.zwA = 1;
+  m.frozen = 1;
+  for (const b of m.links) {
+    b.frozen = 1;
+    b._zm = m;
+  }
+  e.zsN = (e.zsN | 0) + 1;
+  zsStep(g, e, m, 1);
+  return true;
+}
+function zsDoorStep(g, e, m, first) {
+  const zw = g.s.zw,
+    A = m._zwA,
+    S1 = A.scene,
+    D = ZS.door,
+    dt = first ? 0 : DT,
+    o = op(g),
+    [fx0, fz0, nx, nz] = S1.face,
+    lx = -nz, // across the doors (to its left, facing them)
+    lz = nx;
+  if (!S1.own.length) {
+    const ce = g.s.ents.find(
+      (q) =>
+        q.t === 'cont' &&
+        q.b != null &&
+        Math.hypot(px(g, q.b) - (fx0 - nx * YC.cont.hx), pz(g, q.b) - (fz0 - nz * YC.cont.hx)) < 0.3,
+    );
+    if (ce) S1.own.push(ce.b);
+  }
+  if (S1.ph === 'paw') {
+    if (e.noticed) {
+      S1.ph = 'out';
+      S1.t = 0;
+      S1.from = { tw: S1.tw, hands: S1.hands, bow: S1.bow };
+    } else if (e.know && e.know !== S1.know) {
+      S1.know = e.know;
+      S1.stir = { t: 0, x: e.know[0], z: e.know[1] };
+    }
+  }
+  const gy = zwGround(zw, A.x, A.z),
+    lat = (A.x * MS - fx0) * lx + (A.z * MS - fz0) * lz, // where it stands across the doors
+    onDoor = (s0, h, off, s = s0 + lat) => ({
+      x: fx0 / MS + lx * (s / MS) + nx * (off / MS),
+      y: gy + h / MS,
+      z: fz0 / MS + lz * (s / MS) + nz * (off / MS),
+    });
+  let tw = 0,
+    bow = D.lean,
+    hands = null,
+    w = 1;
+  if (S1.ph === 'paw') {
+    if (!S1.stir) S1.rt += dt; /* listening, its hands stop where they are */
+    const id = (e.id | 0) + 1,
+      t = S1.rt + id * 0.9,
+      fh = m.links[ZWARM.L[2]].hx * MS + 0.01;
+    hands = {};
+    // the beating: every few claws both hands draw back off the doors and strike them
+    const P0 = D.claw[0],
+      nB = Math.floor(t / (P0 * D.beat[0])),
+      tb = t - nB * P0 * D.beat[0],
+      bAt = P0 * D.beat[0] * (0.3 + 0.4 * zsVary(e.id, nB, 9)),
+      beat = tb > bAt && tb < bAt + D.beat[1] ? (tb - bAt) / D.beat[1] : -1;
+    for (const sd of ['L', 'R']) {
+      const sx = sd === 'L' ? 1 : -1,
+        tt = t + (sd === 'L' ? 0 : P0 * 0.5),
+        n = Math.floor(tt / P0),
+        P = P0 * (0.8 + 0.4 * zsVary(e.id, n, sd === 'L' ? 1 : 2)),
+        ph = Math.min(1, (tt - n * P0) / P),
+        top = D.top[1] + (D.top[0] - D.top[1]) * zsVary(e.id, n, sd === 'L' ? 3 : 4),
+        s = sx * D.apart + 0.06 * (zsVary(e.id, n, sd === 'L' ? 5 : 6) - 0.5),
+        lift = D.claw[1];
+      let h, off;
+      if (ph < lift) {
+        // lifted off the doors and laid on again higher up
+        const k = zsSm(ph / lift);
+        h = D.low + (top - D.low) * k;
+        off = fh + 0.07 * C.fm.sin(C.fm.PI * k);
+      } else {
+        // dragged down the doors, fingers pressed to the steel, slower at first
+        const k = (ph - lift) / (1 - lift);
+        h = top + (D.low - top) * k * k * (3 - 2 * k) * 0.5 + (D.low - top) * 0.5 * k;
+        off = fh;
+      }
+      if (beat >= 0) {
+        // drawn back, then struck flat on the doors
+        const k = beat < 0.6 ? zsSm(beat / 0.6) : 1 - zsSm((beat - 0.6) / 0.15);
+        h = (h + (D.top[1] - 0.05)) / 2;
+        off = fh + D.beat[2] * Math.max(0, k);
+      }
+      hands[sd] = onDoor(s, h, off);
+    }
+    bow = D.lean + 0.04 * C.fm.sin(t * 1.3);
+    tw = 0.06 * C.fm.sin(t * 0.7);
+    if (S1.stir) {
+      const R = S1.stir;
+      R.t += dt;
+      const k = R.t < 0.5 ? zsSm(R.t / 0.5) : R.t < 2.5 ? 1 : 1 - zsSm((R.t - 2.5) / 1.0);
+      tw += (zsTurnTo(A, R.x, R.z) - tw) * k;
+      bow += (0.05 - bow) * k;
+      if (R.t > 3.5) S1.stir = null;
+    }
+  } else {
+    // it has noticed him: it stops dead, its hands slide down off the doors as its head comes round, and it walks
+    const [o0, o1] = D.out,
+      t = S1.t,
+      F0 = S1.from,
+      tt = o ? zsTurnTo(A, px(g, o.b), pz(g, o.b)) : 0,
+      k = zsSm((t - o0) / o1);
+    hands = F0.hands;
+    w = t < o0 ? 1 : 1 - k;
+    tw = t < o0 ? F0.tw : F0.tw + (tt * 0.8 - F0.tw) * k;
+    bow = F0.bow * (1 - k) + (A.keep.waistBow || 0) * 0;
+  }
+  S1.tw = tw;
+  S1.hands = hands;
+  S1.bow = bow;
+  const id = (e.id | 0) + 1,
+    sw = (0.012 / MS) * C.fm.sin((C.fm.TAU / 3.1) * ((g.s.steps | 0) / 60 + id)),
+    root = { x: A.x + lx * sw, y: gy + A.h - (0.02 / MS) * (bow / D.lean), z: A.z + lz * sw },
+    rq = zwQ({ x: 0, y: 1, z: 0 }, A.yaw),
+    ang = Object.assign({}, A.keep);
+  if (ang.waist != null) ang.waist = Math.max(-0.85, Math.min(0.85, tw));
+  if (ang.waistBow != null) ang.waistBow = (A.keep.waistBow || 0) + bow;
+  A.root = root;
+  A.rq = rq;
+  for (const sd of ['L', 'R']) {
+    const Pp = A.prints[sd];
+    ang[sd + 'hipYaw'] = 0;
+    zwLegIK(m, ang, sd, { x: Pp.x, y: zwGround(zw, Pp.x, Pp.z) + A.fy[sd], z: Pp.z }, zw.welds);
+  }
+  if (w > 0 && hands)
+    for (const sd of ['L', 'R']) {
+      if (!S1.aU[sd]) S1.aU[sd] = zsArmSeed(m, ang, sd, hands[sd], zw.welds);
+      zsArmIK(m, ang, sd, hands[sd], zw.welds, S1.aU[sd]);
+      for (const nn of ['armAb', 'armSwing', 'elbow'])
+        ang[sd + nn] = A.keep[sd + nn] + (ang[sd + nn] - A.keep[sd + nn]) * w;
+    }
+  zsApply(g, m, root, rq, ang, first);
+  if (S1.ph === 'out' && S1.t >= D.out[0] + D.out[1] + D.out[2]) zsStood(g, e, m);
 }
