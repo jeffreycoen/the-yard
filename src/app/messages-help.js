@@ -53,6 +53,8 @@ function missionBriefText(g) {
   const m = Gm.missionOf(g);
   if (m.goal === 'open')
     return 'The road north is closed by two barricades: a stone wall across the tarmac, and containers from there out to the walls either side. The dead are thick on it. Get the jeep past both and out of the gap in the north wall. The containers will not shift, but the gaps between them let you through on foot. The wall over the road can be rammed with the jeep or blown with a demolition charge (you have ' + (m.charges || 0) + ').';
+  if (m.goal === 'take')
+    return "A roofless hall stands north of you. Its one doorway is at its far, north end. The dead sit in rows of chairs inside, facing the south wall, away from that doorway. The surgeon's kit is on the floor just inside it. Go round the hall, in behind them, take what is in the kit with USE, and get back to the jeep. They have not noticed you: crouch, keep downwind, and do not bump into anything. The end says how many you woke.";
   if (m.goal === 'cure')
     return "You were bitten on the way into town, and the bite turns you in four minutes. The only medicine left is in a locker against the back wall of the chemist's: the shop with its doorway bricked up and its roof gone. Get in through a wall with the charge, the jeep or your shoulder, pry the locker with the crowbar from the toolbox, and take a dose with USE.";
   return m.blurb;

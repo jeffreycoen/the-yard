@@ -6,6 +6,7 @@ const PLACES = {
   station: (M, rng, R) => yardLayout(M, rng, R),
   road: (M, rng, R) => roadLayout(M, rng, R),
   main: (M, rng, R) => mainLayout(M, rng, R),
+  hall: (M, rng, R) => hallLayout(M, rng, R),
   yard: (M, rng, R) => (typeof homeLayout === 'function' ? homeLayout : yardLayout)(M, rng, R), // home.js, the town's frame
 };
 const PLACEN = {
@@ -406,6 +407,81 @@ function mainLayout(M, rng, R) {
     }
   });
 }
+// THE HALL (version 184): a long stone hall in the north half of the map, its roof burnt off (only the rafters left), its one doorway at its north end, the
+// end away from where he starts. Inside, rows of chairs in the hall's south half facing the south wall, away from the doorway, most of the dead sitting in
+// them; just inside the doorway, the surgeon's kit. So he can come round the hall, in behind them, and out again: what gives him away is a noise, his
+// scent on the wind (they smell within a few metres), or being seen once he is in front of them. hall: bricks across, along and in each front wall (6.5
+// x 10.1 m, a 1.4 m doorway). seats: the chairs' places across the room (m from its middle) and the rows' (from its middle, toward the south wall); sit: how
+// many of the dead sit. Every number is my choice.
+const HALLP = { hall: [29, 45, 11], seats: [-2.2, -0.9, 0.9, 2.2], rows: [0.2, 1.5, 2.8, 4.0], sit: 7, zN: 12 };
+let HALLB = null;
+function hallSpec() {
+  return (HALLB =
+    HALLB || Object.assign(bldgSpec(HALLP.hall[0], HALLP.hall[1], HALLP.hall[2], 24), { nm: 'Hall', dead: [] }));
+}
+function hallLayout(M, rng, R) {
+  const L = placeBase(M, R),
+    K = placeKit(M, rng, R, L),
+    RD = M.road,
+    S0 = M.start,
+    B = hallSpec();
+  K.take(S0[0] - 1, S0[1] - 1, 1, 1);
+  K.take(L.jeep[0], L.jeep[1], 1.2, 2.2);
+  L.res.push([RD.x - RD.hw, -R, RD.x + RD.hw, R]);
+  // on the road's wider side, in the north half, its doorway to the north (k 2: the building's own front, -z, turned to +z)
+  const sd = RD.x <= 0 ? 1 : -1,
+    px = K.r2(RD.x + sd * (RD.hw + 1.0 + B.half - 0.4)),
+    pz = K.r2(rng.range(1, 4));
+  const Bo = placeBldg(L, K, B, px, pz, 2, 'hall');
+  Bo.noRoof = 1;
+  L.res.push([px - B.half, pz - B.half, px + B.half, pz + B.half]);
+  {
+    // the ground before the doorway kept clear of anything set down at random, so the way in is open
+    const d = Bo.at(0, B.front - 2);
+    L.res.push([d[0] - 1.5, d[1] - 2, d[0] + 1.5, d[1] + 2]);
+  }
+  // the chairs, all facing the south wall (the building's own +z, turned: yaw pi); the sitters in some, the seed choosing which
+  const face = Bo.turn(0, 1),
+    yaw = K.r2(Math.atan2(face[0], face[1]));
+  const seats = [];
+  for (const rz of HALLP.rows) for (const sx of HALLP.seats) seats.push(Bo.at(sx, rz));
+  const sit = new Set();
+  while (sit.size < Math.min(HALLP.sit, seats.length)) sit.add(rng.int(seats.length));
+  L.chairs = [];
+  seats.forEach((c, i) => {
+    if (sit.has(i)) {
+      K.stood(c[0], c[1], yaw);
+      const Z = L.z[L.z.length - 1];
+      L.scenes.push({ k: 'chair', x: K.r2(c[0]), z: K.r2(c[1]), yaw, zx: Z[0], zz: Z[1] });
+    } else L.chairs.push([K.r2(c[0]), K.r2(c[1]), yaw]); // an empty chair
+  });
+  const kit = Bo.at(1.9, B.front + 0.9 + ringIn());
+  L.kit = [K.r2(kit[0]), K.r2(kit[1])];
+  L.hall = { x: px, z: pz, door: Bo.at(0, B.front - 0.6) };
+  delete Bo.at;
+  delete Bo.turn;
+  placeKitItems(M, rng, R, L, K);
+  for (let i = 0; i < 2; i++) {
+    const rot = rng.int(2),
+      hx = rot ? YC.cont.hz : YC.cont.hx,
+      hz = rot ? YC.cont.hx : YC.cont.hz,
+      p = K.spot(hx, hz, YGEN.gap, YGEN.startClear);
+    if (p) L.cov.push({ t: 'cont', x: p[0], z: p[1], rot, col: YCOL.cont[rng.int(YCOL.cont.length)] });
+  }
+  return placeFinish(M, rng, R, L, K, HALLP.zN, (ok) => {
+    // outside: one eating in the road
+    for (let k = 0; k < 60; k++) {
+      const x = K.r2(RD.x + rng.range(-RD.hw + 0.8, RD.hw - 0.8)),
+        z = K.r2(rng.range(-4, R - 3));
+      if (!ok(x, z, 1.6)) continue;
+      const yw = K.yawR();
+      K.stood(x, z, yw);
+      const Z = L.z[L.z.length - 1];
+      L.scenes.push({ k: 'eat', x: Z[0], z: Z[1], yaw: yw, zx: Z[0], zz: Z[1] });
+      break;
+    }
+  });
+}
 // a steel locker standing with its back to a wall, its door to (fx, fz): as the yard's locker (yard-items.js), shut on a latch he pries with the crowbar
 function placeLocker(g, ent, x, z, fx, fz, loot, n, nm) {
   const w = g.w,
@@ -432,6 +508,27 @@ function placeLocker(g, ent, x, z, fx, fz, loot, n, nm) {
 function placeItems(g, ent) {
   const L = g.M.lay;
   for (const q of L.stonesAt || []) stoneWallBuild(g, ent, q[0], q[1], q[2], q[3], q[4], q[5]);
+  for (const c of L.chairs || []) zsChairBuild(g, ent, c[0], c[1], Math.sin(c[2]), Math.cos(c[2])); // the hall's empty chairs
+  if (L.kit) {
+    // the surgeon's kit: a steel case on the floor at the hall's far wall, its things inside (my choice of them)
+    const w = g.w,
+      b = w.addBox(L.kit[0], 0.15, L.kit[1], 0.3, 0.15, 0.2, 9, { kind: K.CACHE, friction: 0.7, restitution: 0 }),
+      e = ent({
+        t: 'cache',
+        b,
+        st: ST.OK,
+        loot: 'aid',
+        n: 1,
+        nm: "Surgeon's kit",
+        items: [
+          { k: 'med', n: 2 },
+          { k: 'tool', t: 'bandage', u: TOOL.bandage.dur, n: 1 },
+          { k: 'tool', t: 'spray', u: TOOL.spray.dur, n: 1 },
+        ],
+      });
+    w.I[b * NI + IO.OW] = e.id;
+    g.s.surgKit = e.id;
+  }
   if (L.chem) {
     const q = L.chem.locker;
     g.s.chemLocker = placeLocker(g, ent, q[0], q[1], q[2], q[3], 'med', 3, 'Medicine locker').id;

@@ -40,8 +40,21 @@ const MISSIONS = {
     blurb:
       'You arrive bitten. The only medicine is in a locker in a chemist with its doorway bricked up. Get in before it turns you.',
   },
+  // (version 184) take: the surgeon's kit just inside the hall's doorway emptied into his pack and carried back to within 3 m of the jeep. unaware: most of the dead
+  // sitting in the hall's chairs, as the place lays them. The end says how many of them noticed him.
+  ward: {
+    name: 'Quiet Ward',
+    goal: 'take',
+    place: 'hall',
+    twist: ['unaware', 'parked'],
+    reward: { med: 2, kit: 'surgeon' },
+    fuel: 10,
+    need: 0,
+    blurb:
+      "Rows of the dead sit in a roofless hall. Take the surgeon's kit from its far end and get back to the jeep without waking them.",
+  },
 };
-const MISSION_ORDER = ['petrol', 'clear-road', 'medicine'];
+const MISSION_ORDER = ['petrol', 'clear-road', 'medicine', 'ward'];
 function missionOf(g) {
   return MISSIONS[(g.s && g.s.mission) || 'petrol'];
 }
@@ -73,7 +86,8 @@ function missionStart(g) {
   if (tw('onlyChem')) missionNoMed(g);
   if (tw('bitten')) {
     const o = op(g);
-    if (o && alive(o)) opBody(o), opInfect(g, o, OPB.sick, 'You were bitten on the way in, on the forearm, through the sleeve.');
+    if (o && alive(o))
+      (opBody(o), opInfect(g, o, OPB.sick, 'You were bitten on the way in, on the forearm, through the sleeve.'));
   }
   s.goal = { done: false, text: '' };
   missionAfter(g);
@@ -90,6 +104,12 @@ function missionStart(g) {
       g,
       'MOTH',
       "The chemist's is the one with its doorway bricked up and its roof gone. The medicine is in a locker against its back wall. Nothing else here has any left: it has all been taken. Get in through a wall, with the charge, the jeep or your shoulder, pry the locker, and take a dose before the bite turns you.",
+    );
+  else if (m.goal === 'take')
+    radio(
+      g,
+      'MOTH',
+      "The hall's roof is gone. The dead sit in rows of chairs facing its south wall, away from its one doorway at the north end. The surgeon's kit is on the floor just inside that doorway. Go round, in behind them, take what is in the kit, and walk it back to the jeep. Crouch, keep the wind off them, and let them sit.",
     );
   else if (!s.town) jeepBrief(g); // (version 179) in the town the frame's own brief says what petrol he needs
 }
@@ -121,6 +141,30 @@ function missionAfter(g) {
     s.goal.text = s.goal.done
       ? 'Drive out the north gap'
       : 'Barricades: ' + past + ' of ' + bars.length + ' behind the jeep';
+  } else if (m.goal === 'take') {
+    const k = s.ents[s.surgKit],
+      o = op(g),
+      left = k ? boxItems(k).length : 0;
+    if (k && !left) s.goal.taken = 1;
+    const woke = zEnts(g).filter((z) => z.noticed).length;
+    s.goal.woke = woke;
+    let near = false;
+    if (e && o) near = !!s.drive || Math.hypot(F[o.b * S] - F[e.b * S], F[o.b * S + 2] - F[e.b * S + 2]) < 3;
+    s.goal.done = !!(s.goal.taken && near && o && alive(o));
+    s.goal.text = s.goal.done
+      ? 'The kit is out'
+      : s.goal.taken
+        ? 'Back to the jeep with the kit'
+        : "Take the surgeon's kit from the hall's far end" + (woke ? ' (' + woke + ' awake)' : '');
+    if (s.goal.done && !s.town)
+      endMission(
+        g,
+        true,
+        "Back at the jeep with the surgeon's kit. " +
+          (woke
+            ? woke + (woke === 1 ? ' of the dead noticed you.' : ' of the dead noticed you.')
+            : 'None of the dead noticed you: a clean job.'),
+      );
   } else if (m.goal === 'cure') {
     const o = op(g);
     if (o && o.sickT != null) s.goal.bitten = 1;

@@ -52,8 +52,8 @@ const fs = require('fs');
       d0 = r.draw;
     G._seeAll = 1;
     r.draw = function (cam) {
-      cam.tx = 0;
-      cam.tz = 0;
+      cam.tx = window.__AT ? window.__AT[0] : 0;
+      cam.tz = window.__AT ? window.__AT[1] : 0;
       cam.zoom = +(window.__Z || 46);
       cam.update();
       return d0.apply(this, arguments);
@@ -63,6 +63,29 @@ const fs = require('fs');
   await p.evaluate((z) => (window.__Z = z), nm === 'phone' ? 62 : 40);
   await p.clock.runFor(600);
   await shot('4-map');
+  // the mission's own place up close: the hall, the chemist's, or the first barricade
+  const at = await p.evaluate(() => {
+    const L = G.app.A.g.M.lay;
+    return L.hall ? [L.hall.x, L.hall.z] : L.chem ? [L.chem.x, L.chem.z] : L.bars ? [G.app.A.g.M.road.x, L.bars[0].z] : null;
+  });
+  if (at) {
+    await p.evaluate(([a, z]) => {
+      // he is put 6 m south of it, so the drawing (which draws what is round him) takes it in
+      const g = G.app.A.g,
+        o = G.game.op(g),
+        S = G.core.S,
+        F = g.w.F,
+        dx = a[0] - F[o.b * S],
+        dz = a[1] - 6 - F[o.b * S + 2];
+      g.w.setPos(o.b, a[0], F[o.b * S + 1], a[1] - 6);
+      if (o.gun) g.w.setPos(o.gun.b, F[o.gun.b * S] + dx, F[o.gun.b * S + 1], F[o.gun.b * S + 2] + dz);
+      window.__AT = a;
+      window.__Z = z;
+    }, [at, nm === 'phone' ? 24 : 18]);
+    await p.clock.runFor(600);
+    await shot('6-place');
+    await p.evaluate(() => ((window.__AT = null), (window.__Z = 46)));
+  }
   await p.evaluate(() => {
     document.getElementById('menu').dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }));
   });

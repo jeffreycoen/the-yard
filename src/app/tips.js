@@ -47,6 +47,12 @@ function tourStops(g) {
     );
     return L;
   }
+  if (g.s.mission && Gm.missionOf(g).goal === 'take' && g.M.lay.hall) {
+    // (version 184) Quiet Ward: the hall, the kit, then back to him
+    L.push({ p: [g.M.lay.hall.x, g.M.lay.hall.z], dur: 2600, zoom: 0.8, txt: 'The hall. Its roof burnt off. The dead sit in rows inside.' });
+    L.push({ p: g.M.lay.kit, dur: 2000, zoom: 0.6, txt: "The surgeon's kit, just inside the doorway at the hall's far end." });
+    return L;
+  }
   if (g.s.mission && Gm.missionOf(g).goal === 'cure' && g.M.lay.chem) {
     // (version 179) Medicine Run: the chemist's, then back to him
     L.push({ p: [g.M.lay.chem.x, g.M.lay.chem.z], dur: 2600, zoom: 0.8, txt: "The chemist's: no way in, and the medicine locker against its back wall." });
