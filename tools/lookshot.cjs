@@ -19,7 +19,7 @@ const path = require('path');
     const errs = [];
     p.on('pageerror', (e) => errs.push(String(e)));
     p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
-    await p.goto('file://' + path.join(__dirname, '../src', 'index.html') + '?seed=' + seed + (lk ? '&look=' + lk : '') + (process.env.MODELS ? '&models=' + process.env.MODELS : ''));
+    await p.goto('file://' + path.join(__dirname, '../src', 'index.html') + '?seed=' + seed + (lk ? '&look=' + lk : '') + (process.env.MODELS ? '&models=' + process.env.MODELS : '') + (process.env.URLX || ''));
     await p.waitForSelector('#go', { timeout: 60000 });
     await p.click('#go');
     await p.waitForTimeout(300);

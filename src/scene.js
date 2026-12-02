@@ -1643,6 +1643,54 @@
     return by;
   }
   let DRAWT = 0; // (version 152) the time of the picture being drawn
+  // THE HILL'S SURFACE (realistic look): its height at every point from the same profile the earth is laid on (hills.js, hillProf): the level top, the slopes, and on
+  // the four corner pieces where two slopes meet, the curved surface that joins them. The earth under it is flat pieces: whole faces for the slopes, metre squares on
+  // the corners, each laid on that surface where it touches the middle of its square, so this drawn surface stands at most about 2 cm off the ground he walks on.
+  let hillDrawnT = -1;
+  function hillMesh(h) {
+    const key = [h.x, h.z, h.ux, h.uz, h.H, h.top, h.back, h.run, h.half, h.side].join(',');
+    if (RR._hill && RR._hill.key === key) return RR._hill.id;
+    const prof = (u, v) => {
+      const a = u < -h.top ? (h.H * (u + h.top + h.back)) / h.back : u < 0 ? h.H : h.H * (1 - u / h.run),
+        av = Math.abs(v),
+        tt = av < h.half ? 1 : 1 - (av - h.half) / h.side;
+      return Math.max(0, a * tt);
+    };
+    const uB = -h.top - h.back,
+      vS = h.half + h.side,
+      st = 0.25,
+      nu = Math.round((h.run - uB) / st),
+      nv = Math.round((2 * vS) / st),
+      pos = [],
+      nrm = [],
+      col = [],
+      idx = [];
+    // grid lines fall on every edge between faces (they are whole metres from the top edge), so each face stays flat between its lines and the creases stay sharp
+    for (let i = 0; i <= nu; i++)
+      for (let j = 0; j <= nv; j++) {
+        const u = uB + i * st,
+          v = -vS + j * st,
+          y = prof(u, v),
+          e = 0.01,
+          gu = (prof(u + e, v) - prof(u - e, v)) / (2 * e),
+          gv = (prof(u, v + e) - prof(u, v - e)) / (2 * e),
+          // normal: -grad in (u, v), turned into the world's x and z
+          nx = -gu * h.ux + gv * h.uz,
+          nz = -gu * h.uz - gv * h.ux,
+          l = Math.hypot(nx, 1, nz);
+        pos.push(h.x + u * h.ux - v * h.uz, y + 0.004, h.z + u * h.uz + v * h.ux);
+        nrm.push(nx / l, 1 / l, nz / l);
+        col.push(1, 1, 1, MAT.ROCK);
+      }
+    for (let i = 0; i < nu; i++)
+      for (let j = 0; j < nv; j++) {
+        const k = i * (nv + 1) + j;
+        idx.push(k, k + 1, k + nv + 2, k, k + nv + 2, k + nv + 1);
+      }
+    const id = RR.addMesh(new Float32Array(pos), new Float32Array(nrm), new Float32Array(col), new Uint32Array(idx));
+    RR._hill = { key, id };
+    return id;
+  }
   function drawBody(g, w, b, t, opt) {
     DRAWT = t;
     const F = w.F,
@@ -2781,6 +2829,14 @@
       }
       return;
     }
+    if (kind === K.HILL && REAL() && g.M && g.M.hill) {
+      // the mound as one continuous surface instead of its boxes, each drawn tilted on its own (gaps and steps showed between them from the low camera)
+      if (hillDrawnT < 0) {
+        hillDrawnT = 1;
+        RR.pushMesh(hillMesh(g.M.hill), 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0.42, 0.34, 0.27, MAT.ROCK, 1);
+      }
+      return;
+    }
     const km = KM[kind] || [MAT.PLAIN, [0.7, 0.7, 0.7]];
     let mat = km[0],
       col = km[1];
@@ -3627,6 +3683,7 @@
     const cull = !!(cam && cam.right && cam.up && cam.halfW > 0 && !(opt && opt.noCull)),
       cr = cull ? cam.right : null,
       cu = cull ? cam.up : null;
+    hillDrawnT = -1; // the hill surface goes in once each time the scene is filled
     for (let pass = 0; pass < 2; pass++) {
       for (let b = 0; b < w.n; b++) {
         const fl = I[b * NI + IO.FL];
