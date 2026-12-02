@@ -3,7 +3,7 @@
 // steps (the dead's physics, their touches, their thinking, the yard's own world), the page's work, building the scene, handing it to the graphics chip, the
 // ground marks and labels, and the wait until the next frame (the graphics chip and the screen). It keeps the last minute of play. Menu > Frame report shows it
 // as a page he can screenshot or copy. The game's own clocks (G.pf, game/base.js) only read the time; nothing the game decides reads them.
-const REC = { N: 3600, NF: 26, buf: null, i: 0, n: 0, cur: null, t0: 0, worst: [], gpu: null };
+const REC = { N: 3600, NF: 30, buf: null, i: 0, n: 0, cur: null, t0: 0, worst: [], gpu: null };
 // the fields of one frame's record
 const RF = {
   gap: 0,
@@ -32,6 +32,10 @@ const RF = {
   draws: 23,
   cpu: 24,
   frame: 25,
+  prev: 26, // (version 169) parts of the page's work: working out the shot ahead and its chance
+  use: 27, // what USE offers
+  slice: 28, // starting the next slice of time, and the 5 s save
+  voice: 29, // the dead's voices
 };
 function recOn() {
   const g = A.g;
@@ -221,6 +225,13 @@ function recText() {
   lines.push('   ' + 'game steps per frame'.padEnd(22) + f(mean(RF.steps)));
   row('Zombie route search', RF.zWork, 1);
   row('Page work', RF.page, 1);
+  for (const [nm, k] of [
+    ['the shot worked out ahead', RF.prev],
+    ['what USE offers', RF.use],
+    ['next slice, 5 s save', RF.slice],
+    ["the dead's voices", RF.voice],
+  ])
+    lines.push('   ' + nm.padEnd(22) + f(mean(k)) + '  (' + most(k).toFixed(0) + ')');
   row('Building the scene', RF.fill, 1);
   row('Handing it to the chip', RF.submit, 1);
   row('Fog, ground marks, cones', RF.marks, 0);
@@ -297,7 +308,20 @@ function recText() {
         Math.max(0, at(j, RF.gap) - at(j, RF.cpu)).toFixed(0) +
         ' · ' +
         at(j, RF.nNear).toFixed(0) +
-        (at(j, RF.zWork) > 4 ? ' · route search ' + at(j, RF.zWork).toFixed(0) : ''),
+        (at(j, RF.zWork) > 4 ? ' · route search ' + at(j, RF.zWork).toFixed(0) : '') +
+        (at(j, RF.page) > 4
+          ? ' · page ' +
+            at(j, RF.page).toFixed(0) +
+            ' (shot ' +
+            at(j, RF.prev).toFixed(0) +
+            ', use ' +
+            at(j, RF.use).toFixed(0) +
+            ', slice ' +
+            at(j, RF.slice).toFixed(0) +
+            ', voices ' +
+            at(j, RF.voice).toFixed(0) +
+            ')'
+          : ''),
     );
   return lines.join('\n');
 }

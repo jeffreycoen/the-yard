@@ -64,6 +64,8 @@ function zTick(g) {
     if (m && (e.riseLeft || (m._zwA && (m._zwA.rise || m._zwA.crawl)) || (!m.zwA && (Mx.mechFallen(m) || m._crawl))))
       e.downT = s.steps | 0;
   } /* (version 99) the last step it was on the ground or getting up: it is blind until ZSEE.blind seconds after (wind-scent.js zSight) */
+  for (const e of Z)
+    zCut(g, e, zOf(g, e)); /* (version 169) a zombie torn in pieces: what is cut from its head goes limp */
   for (const e of Z) {
     if (e.riseLeft) continue;
     const m = zOf(g, e);
@@ -157,6 +159,61 @@ function zTick(g) {
   for (const e of Z) if (!e.riseLeft) zDeadRest(g, e, zOf(g, e));
   mscale(0);
   if (PF.on) PF.zThink += pfNow() - pt1;
+}
+// (version 169) A ZOMBIE IN PIECES (Jeff: "part of this is the zombie bodies becoming dismembered and bouncing all around"; "should dismembered parts become
+// their own entities?"). A joint torn through or a weld broken can cut its body in two. The part still joined to the head keeps its muscles; every joint in a
+// part cut from the head goes limp, so a loose leg or arm falls and lies as meat. The six steadying rockets sit on its chest and steady the walk: once the chest
+// is cut from the legs or from the head nothing aims them, and they go off. Before, a body torn through at the waist by a grenade went on walking on its legs
+// with no head, and its rockets went on firing on the loose chest, throwing chest, head and arms about 4 to 7 m from the legs for as long as it lived.
+// A body whose legs (its middle) are cut from its head is down: nothing of it can carry it toward him for now.
+function zCut(g, e, m) {
+  if (!m || !m.links[16]) return;
+  const zw = g.s.zw;
+  if (!m._cutW) {
+    const own = new Set(m.links);
+    m._cutW = zw.welds.filter((w) => own.has(w.a) && own.has(w.b));
+  }
+  let sig = 0;
+  for (const j of m.joints) if (j.torn) sig++;
+  for (const w of m._cutW) if (w.broken) sig += 1000;
+  if (sig === (m._cutSig | 0)) return;
+  m._cutSig = sig;
+  const adj = new Map(),
+    tie = (a, b) => {
+      if (!adj.has(a)) adj.set(a, []);
+      if (!adj.has(b)) adj.set(b, []);
+      adj.get(a).push(b);
+      adj.get(b).push(a);
+    };
+  for (const j of m.joints) if (!j.torn) tie(j.a, j.b);
+  for (const w of m._cutW) if (!w.broken) tie(w.a, w.b);
+  const reach = (b0) => {
+      const R = new Set([b0]),
+        q = [b0];
+      while (q.length) for (const n of adj.get(q.pop()) || []) if (!R.has(n)) (R.add(n), q.push(n));
+      return R;
+    },
+    on = reach(m.links[16]);
+  m.chestSide = reach(
+    m.links[13],
+  ); /* the parts still joined to its chest, where its pockets are: the page outlines these, not a limb lying metres off */
+  for (const j of m.joints)
+    if (!on.has(j.a) || !on.has(j.b)) {
+      j.dead = 1;
+      j.hP = 0;
+      j.hN = 0;
+    }
+  const chest = m.waist ? m.waist.b : null;
+  if (!on.has(m.hull) || (chest && !on.has(chest))) {
+    m.thrustersOn = false;
+    for (const th of m.thrusters || []) th.cmd = th.cur = 0;
+  }
+  if (!on.has(m.hull) && e.st !== ST.DOWN) {
+    e.st = ST.DOWN;
+    e.act = null;
+    e.plan = null;
+    e.cause = 'cut';
+  }
 }
 // FROZEN (version 65): a zombie that has not yet seen, heard or smelt him is held by rule where it stands: its body is not stepped, its joints not solved,
 // its controller not run. Its links stay solid, so rounds, blows and bodies still meet it. It wakes into full physics when its senses pick him up,

@@ -64,7 +64,11 @@ function frame(t) {
     }
   }
   chainTick();
-  if ((A.ucN = (A.ucN | 0) + 1) % 6 === 0) useCard();
+  if ((A.ucN = (A.ucN | 0) + 1) % 6 === 0) {
+    const tu = performance.now();
+    useCard();
+    recAdd(RF.use, performance.now() - tu);
+  }
   const runsOn = () =>
     s.live === 2 &&
     !s.over &&
@@ -85,7 +89,8 @@ function frame(t) {
         ); /* while slices follow one another the last step's start is kept, so the picture goes on gliding between steps on screens faster than the game's 60 steps a second */
       const sv = stickVec(),
         o = Gm.op(g),
-        moving = sv || (o && o.stk);
+        moving = sv || (o && o.stk),
+        tsl = performance.now();
       if (
         Gm.cmd(g, s.live === 2 ? twinSlice(g, sv) : sv ? ['w', 6, sv[0], sv[1]] : ['w', moving ? 6 : Gm.LIVE.slice])
       ) {
@@ -101,6 +106,7 @@ function frame(t) {
           save();
         } /* (version 80) saved every 48 steps of game time, however long the slices are; (version 83) every 300 steps (5 s) in the two-stick game, whose record is three times longer now, and whenever the page is hidden (start.js) */
       } else A.play = false;
+      recAdd(RF.slice, performance.now() - tsl);
     }
   }
   // fixed-step resolution; the quiet tail of an action (everything nearly still) runs fast
@@ -296,6 +302,7 @@ function frame(t) {
       }
       /* a failed preview never stops the rest of the frame (the explosion was not drawn while one failed, version 65 fix) */ A.prevMs =
         performance.now() - t0;
+      recAdd(RF.prev, A.prevMs);
       A.prevKey = key;
       A.prevAt = t;
     }
@@ -331,7 +338,11 @@ function frame(t) {
       tx = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     if ($('turn').textContent !== tx) $('turn').textContent = tx;
   }
-  zVoices(g); // the zombies' voices, read from the game's state
+  {
+    const tv = performance.now();
+    zVoices(g); // the zombies' voices, read from the game's state
+    recAdd(RF.voice, performance.now() - tv);
+  }
   const pf1 = performance.now();
   draw(alpha, t, dt);
   const pfh = performance.now();

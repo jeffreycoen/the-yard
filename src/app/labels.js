@@ -147,6 +147,7 @@ function useMarks(put, k) {
       const m = Gm.zOf(g, e);
       if (!m) continue;
       for (const b of m.links) {
+        if (m.chestSide && !m.chestSide.has(b)) continue; /* (version 169) a limb torn off is not part of the body he searches */
         const x = b.pos.x / 4,
           y = b.pos.y / 4,
           z = b.pos.z / 4;
