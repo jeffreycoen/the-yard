@@ -2401,6 +2401,7 @@
       return;
     }
     if (kind === K.CRATE && e && e.t === 'stone' && e.roof) {
+      if (G._noRoof) return; // (version 158) tools/sceneshot.cjs: the roof left off to see the room
       // (version 144) a stone building's roof plate (stonewall.js): tarred boards, dark against the pale stone, a lighter lip round its edge
       part(0, 0, 0, hx, hy, hz, SOFT, [0.24, 0.22, 0.21], MAT.GEAR);
       part(0, 0, 0, hx + 0.01, hy * 0.6, hz + 0.01, BOXS, [0.36, 0.33, 0.3], MAT.GEAR, 0);

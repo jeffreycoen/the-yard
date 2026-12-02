@@ -77,6 +77,7 @@ function bldgSpec(nB, nS, nF, courses) {
     half: Math.max(W, zb + hz) + 0.9,
     W,
     back: r5(zb - hz), // the back wall's inner face
+    front: r5(zf - hz), // (version 158) the front walls' outer face
     walls: [
       { x: 0, z: r5(zb), ax: 1, az: 0, n: nB, courses },
       { x: -r5(xs), z: r5(zs), ax: 0, az: 1, n: nS, courses },
@@ -101,7 +102,13 @@ function ringIn() {
 let BLDG = null; // made the first time a map is laid out (the brick's size is set further on in the joined code)
 function bldgSpecs() {
   return (BLDG = BLDG || {
-    store: Object.assign(bldgSpec(19, 13, 3, 24), { nm: 'Kiosk', dead: [[-0.9, -0.2], [0.9, -0.2]] }), // (version 136) the dead 0.2 m nearer the middle, clear of the stone ring. 4.3 x 3.0 m, its shopfront open 2.7 m wide (the glass gone)
+    store: Object.assign(bldgSpec(19, 13, 3, 24), {
+      nm: 'Kiosk',
+      dead: [
+        [-0.9, -0.2],
+        [0.9, -0.2],
+      ],
+    }), // (version 136) the dead 0.2 m nearer the middle, clear of the stone ring. 4.3 x 3.0 m, its shopfront open 2.7 m wide (the glass gone)
     garage: Object.assign(bldgSpec(19, 19, 2, 24), { nm: 'Garage', dead: [[0.9, 0.3]] }), // 4.3 x 4.4 m, a 3.2 m opening
   });
 }
@@ -128,7 +135,7 @@ function yardLayout(M, rng, R) {
   const occ = [],
     S0 = M.start,
     RD = M.road,
-    L = { cov: [], z: [], res: [], bldgs: [], petrol: [] },
+    L = { cov: [], z: [], res: [], bldgs: [], petrol: [], scenes: [] },
     BLDG = bldgSpecs();
   /* res: ground kept clear of anything set down at random (the road, the forecourt, the station's buildings with the ground round them); it is not marked on the
      route map, so the dead can walk it */
@@ -230,10 +237,28 @@ function yardLayout(M, rng, R) {
       o.thin = [c[0] - hx + 0.05, c[1] - hz + 0.05, c[0] + hx - 0.05, c[1] + hz - 0.05];
       occ.push(o);
     }
-    for (const q of B.dead || []) {
+    (B.dead || []).forEach((q, i) => {
+      if (kind === 'store' && i === 0 && B.front != null) {
+        // (version 158) the first of the kiosk's dead sits on a chair outside, against the front wall beside the shopfront, facing the forecourt
+        // (zombie-scenes.js). Outside: the kiosk's ceiling is 1.68 m and the dead stand 1.78 m, so one getting up in there puts its head into the roof
+        const ch = at(-B.W + 0.45, B.front - 0.62),
+          d = turn(0.3, -0.95),
+          yw = yawR();
+        stood(ch[0], ch[1], yw);
+        const Z = L.z[L.z.length - 1];
+        L.scenes.push({
+          k: 'chair',
+          x: ch[0],
+          z: ch[1],
+          yaw: Math.round(Math.atan2(d[0], d[1]) * 1000) / 1000,
+          zx: Z[0],
+          zz: Z[1],
+        });
+        return;
+      }
       const c = at(q[0], q[1]);
       stood(c[0], c[1], yawR());
-    }
+    });
     return Bo;
   };
   L.walls = [];
@@ -247,7 +272,9 @@ function yardLayout(M, rng, R) {
       store = bldg(B, px, pz, sd > 0 ? 3 : 1, 'store');
       L.bldgs.push(store);
       L.res.push([px - B.half, pz - B.half, px + B.half, pz + B.half]);
-      L.petrol.push(store.at(0, B.back - 0.35 - ringIn())); /* (version 136) clear of the stone ring's inner face (stonewall.js) */
+      L.petrol.push(
+        store.at(0, B.back - 0.35 - ringIn()),
+      ); /* (version 136) clear of the stone ring's inner face (stonewall.js) */
     }
   }
   /* (version 104) the hill is found now, before the rest of the map, so it still has room (its own stream, as before); the dead go to its foot once all are placed */
@@ -448,7 +475,8 @@ function yardLayout(M, rng, R) {
       break;
     }
   }
-  L.zFixed = L.z.length; /* these keep their places; the rest are set down anywhere they fit, and the hill may move them to its foot */
+  L.zFixed =
+    L.z.length; /* these keep their places; the rest are set down anywhere they fit, and the hill may move them to its foot */
   /* the rest: far enough from him, apart from each other, clear of everything, and with a way to him */
   for (let k = 0; k < 900 && L.z.length < YGEN.zN; k++) {
     const x = rng.range(-R + 1.5, R - 1.5),
@@ -467,7 +495,12 @@ function yardLayout(M, rng, R) {
       Math.round(rng.range(-Math.PI, Math.PI) * 1000) / 1000,
     ]);
   }
-  if (L.hill) hillFoot(M, L, L.hill); /* (version 94) the mound and its log pile (hills.js); (version 104) found above, the dead moved to its foot now */
+  if (L.hill)
+    hillFoot(
+      M,
+      L,
+      L.hill,
+    ); /* (version 94) the mound and its log pile (hills.js); (version 104) found above, the dead moved to its foot now */
   L.z.sort(
     (a, b) => Math.hypot(a[0] - S0[0], a[1] - S0[1]) - Math.hypot(b[0] - S0[0], b[1] - S0[1]),
   ); /* the nearest first: the opening shot goes to it */
