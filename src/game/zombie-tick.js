@@ -61,9 +61,14 @@ function zTick(g) {
   for (const e of Z) if (e.riseLeft) zRiseStep(g, e); /* (version 74) one stood up by rule settles a part at a time */
   for (const e of Z) {
     const m = zOf(g, e);
-    if (m && (e.riseLeft || (m._zwA && (m._zwA.rise || m._zwA.crawl)) || (!m.zwA && (Mx.mechFallen(m) || m._crawl))))
+    if (
+      m &&
+      !m.half &&
+      (e.riseLeft || (m._zwA && (m._zwA.rise || m._zwA.crawl)) || (!m.zwA && (Mx.mechFallen(m) || m._crawl)))
+    )
       e.downT = s.steps | 0;
-  } /* (version 99) the last step it was on the ground or getting up: it is blind until ZSEE.blind seconds after (wind-scent.js zSight) */
+  } /* (version 99) the last step it was on the ground or getting up: it is blind until ZSEE.blind seconds after (wind-scent.js zSight). (version 172) Not the top half
+       of a body torn in two: the ground is where it lives now, and it looks out from there once the fall is ZSEE.blind seconds behind it */
   for (const e of Z)
     zCut(g, e, zOf(g, e)); /* (version 169) a zombie torn in pieces: what is cut from its head goes limp */
   for (const e of Z) {
@@ -194,6 +199,9 @@ function zCut(g, e, m) {
       return R;
     },
     on = reach(m.links[16]);
+  m.headSide = on;
+  if (m._zwA && (!on.has(m.hull) || !on.has(m.links[13])))
+    zwOff(g, e, m, 'cut'); /* (version 172) torn in two: no walk or crawl cycle poses it, its physics body takes over */
   m.chestSide = reach(
     m.links[13],
   ); /* the parts still joined to its chest, where its pockets are: the page outlines these, not a limb lying metres off */
@@ -209,10 +217,23 @@ function zCut(g, e, m) {
     for (const th of m.thrusters || []) th.cmd = th.cur = 0;
   }
   if (!on.has(m.hull) && e.st !== ST.DOWN) {
-    e.st = ST.DOWN;
-    e.act = null;
-    e.plan = null;
-    e.cause = 'cut';
+    const J = (n) => m.joints.find((j) => j.name === n),
+      arm = (S) => {
+        const a = J(S + 'armAb'),
+          b = J(S + 'armSwing');
+        return a && b && !a.torn && !b.torn && on.has(b.b);
+      };
+    /* (version 172) the half with its head, its chest and an arm still joined crawls toward him on that arm (zombie-crawl.js), its legs left behind; it
+       never tries to stand. With no arm left on the head's side, nothing of it can carry it, and it is down */
+    if (on.has(m.links[13]) && (arm('L') || arm('R'))) {
+      m.half = 1;
+      e.noRise = e.noRise || 'cut';
+    } else {
+      e.st = ST.DOWN;
+      e.act = null;
+      e.plan = null;
+      e.cause = 'cut';
+    }
   }
 }
 // FROZEN (version 65): a zombie that has not yet seen, heard or smelt him is held by rule where it stands: its body is not stepped, its joints not solved,
@@ -388,7 +409,8 @@ function zPre(g, e, mech) {
   const s = g.s,
     zw = s.zw;
   const a = e.act,
-    fallen = Mx.mechFallen(mech);
+    fallen =
+      Mx.mechFallen(mech) || !!mech.half; /* (version 172) the top half of a body torn in two is always on the ground */
   if (a) a.t++;
   zLegGain(mech);
   if (e.st !== ST.DOWN && !fallen) {

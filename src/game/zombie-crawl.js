@@ -60,7 +60,7 @@ function zCrawl(g, e, m) {
   const dt = (1 / 120) * MSUB,
     tor = m.links[13],
     R = tor.R,
-    pel = m.links[0],
+    pel = m.half ? m.links[13] : m.links[0], // (version 172) the top half of a body torn in two goes by its chest: its legs are not with it
     up = R[7],
     frontY = R[7],
     hx = R[3],
@@ -109,7 +109,7 @@ function zCrawl(g, e, m) {
       j.tauFF = 0;
     }
   };
-  if (R[7] > P.flip && c.back === 'crab') {
+  if (R[7] > P.flip && c.back === 'crab' && !m.half) {
     // THE CRAB WALK, belly up: hands planted behind the shoulders on straight arms, feet planted with the knees bent, hips held off the ground. A diagonal pair
     // (one hand, the other foot) lifts and steps toward the way it is going while the other pair pushes; it goes feet first or head first, whichever points nearer its prey. The pair changes when
     // the stepping arm has got there, or after P.cT. Every step has the same seeded wobble as the crawl.
