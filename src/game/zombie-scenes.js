@@ -39,6 +39,19 @@ const ZS = {
   roll: 0.12, // rad its pelvis tips to one side as it pushes up (one leg leads)
   shove: 0.35, // m/s the chair is shoved back by the backs of its legs as its weight leaves the seat
   back: 0.8, // s to ease from how its physics body lay into the scene
+  // (version 165) kneeling over a body, eating: knees on the ground, feet behind, trunk bowed low over the body's chest, hands on it
+  eat: {
+    at: 0.5, // m from its knees to the middle of the body's chest
+    feet: 0.42, // m behind its hips its feet lie
+    tilt: 0.3, // rad its pelvis rolls forward
+    bow: 1.35, // rad its trunk is bowed over the body, its head down at the chest
+    chew: [1.8, 0.2, 0.28], // s for one bite (dip in, tear back), rad it dips, rad it twists as it tears
+    stir: [0.4, 2.2, 1.4], // s: lifting its head to a sound, holding there, going back to eating
+    stirBow: 0.55,
+    rise: [0.35, 0.6, 0.7, 1.2, 0.45], // s: it stops chewing; its head comes up and round; one foot comes forward under it; it pushes up off that foot; it settles
+    step: 0.12, // m ahead of its hips that foot is set down
+    lift: 0.1, // m the foot is raised coming forward
+  },
 };
 // THE CHAIR: built where the layout put it (yard-layout.js L.scenes), facing (fx, fz)
 function zsChairBuild(g, ent, x, z, fx, fz) {
@@ -209,6 +222,24 @@ function zsPlace(g, ent) {
       return !z.scene && m && Math.hypot(m.hull.pos.x * MS - q.zx, m.hull.pos.z * MS - q.zz) < 1.2;
     });
     if (!e) continue;
+    if (q.k === 'eat') {
+      const by = q.yaw - C.fm.PI / 2, // the body lies across in front of it, head to its left
+        fx = C.fm.sin(q.yaw),
+        fz = C.fm.cos(q.yaw),
+        lx = C.fm.cos(q.yaw),
+        lz = -C.fm.sin(q.yaw),
+        cx = q.x + fx * ZS.eat.at,
+        cz = q.z + fz * ZS.eat.at;
+      mscale(0);
+      const fe = spawnZ(g, cx - lx * 0.3, cz - lz * 0.3, by, 1);
+      mscale(1);
+      const fm = zOf(g, fe);
+      zsLie(g, fe, fm, by);
+      e.scene = { k: 'eat', food: fe.id, x: q.x, z: q.z, yaw: q.yaw };
+      if (!zsBeginEat(g, e, zOf(g, e))) e.scene = null;
+      else mechSync(g, zOf(g, e));
+      continue;
+    }
     if (q.k === 'chair') {
       const ce = zsChairBuild(g, ent, q.x, q.z, C.fm.sin(q.yaw), C.fm.cos(q.yaw));
       e.scene = { k: 'chair', chair: ce.id };
@@ -291,6 +322,7 @@ function zsStep(g, e, m, first) {
       m.links[i].v.x += -C.fm.sin(A.yaw) * 1.5; /* tools/sceneshot.cjs HIT: a shove to the chest, handed to physics */
     return;
   }
+  if (S1.k === 'eat') return zsEatStep(g, e, m, first);
   const o = op(g),
     st = S1.seat;
   // what it notices: him (it gets up), or a sound that is not his (it lifts its head toward it and settles)
@@ -451,6 +483,36 @@ function zsStep(g, e, m, first) {
         ang[sd + n] = A.keep[sd + n] + (ang[sd + n] - A.keep[sd + n]) * hands;
     }
   }
+  zsApply(g, m, root, rq, ang, first);
+  A.ang = ang;
+  // up: standing over its feet, into the walk cycle as one that has stood up
+  if (S1.ph === 'rise' && S1.t >= ZS.rise.reduce((a, b) => a + b, 0)) {
+    for (const b of L) {
+      b._av = { x: 0, y: 0, z: 0 };
+      b._aw = { x: 0, y: 0, z: 0 };
+    }
+    zsStood(g, e, m);
+  }
+}
+// stood up out of a scene: still, over its feet, into the walk cycle as one that has stood up
+function zsStood(g, e, m) {
+  for (const b of m.links) {
+    b._av = { x: 0, y: 0, z: 0 };
+    b._aw = { x: 0, y: 0, z: 0 };
+  }
+  m._zwA.scene.sit = 0;
+  m._zwA.scene.done = 1;
+  zwOff(g, e, m, 'stood up');
+  if (zwCan(g, e, m, 1)) zwOn(g, e, m);
+}
+// the pose worked out for this step put on the body: nothing of it below the ground, eased in from the pose it had when it came from its physics body,
+// and each link given the speed that took it there (handed to physics, it goes on with those)
+function zsApply(g, m, root, rq, ang, first) {
+  const zw = g.s.zw,
+    A = m._zwA,
+    L = m.links,
+    dt = first ? 0 : DT,
+    dtm = (MSUB * 1) / 120;
   let out = zwFK(m, root, rq, ang, [], null, zw.welds);
   // nothing of it below the floor
   let low = 0;
@@ -500,17 +562,6 @@ function zsStep(g, e, m, first) {
     b._aw = { x: b.w.x, y: b.w.y, z: b.w.z };
   }
   A.ang = ang;
-  // up: standing over its feet, into the walk cycle as one that has stood up
-  if (S1.ph === 'rise' && S1.t >= ZS.rise.reduce((a, b) => a + b, 0)) {
-    for (const b of L) {
-      b._av = { x: 0, y: 0, z: 0 };
-      b._aw = { x: 0, y: 0, z: 0 };
-    }
-    S1.sit = 0;
-    S1.done = 1;
-    zwOff(g, e, m, 'stood up');
-    if (zwCan(g, e, m, 1)) zwOn(g, e, m);
-  }
 }
 // (from zwCheck) lying still in its physics body: still in its chair, it takes up the scene again from the pose it has, or gets up out of it if it knows of him
 function zsResume(g, e, m) {
@@ -530,4 +581,308 @@ function zsResume(g, e, m) {
     return false;
   }
   return zsBegin(g, e, m, e.noticed ? 'rise' : 'sit', ZS.back);
+}
+
+// (version 165) A BODY ON THE GROUND for one of the dead to eat: one of the dead's bodies, dead, laid on its back where it is (posed once, held still as a dead
+// body at rest is: solid to rounds and bodies, let go into physics by a hit or a touch, zombie-tick.js zDeadRest). It carries a kit like the others.
+function zsLie(g, e, m, yaw) {
+  const zw = g.s.zw,
+    L = m.links,
+    rq = zwQM(zwQ({ x: 0, y: 1, z: 0 }, yaw), zwQ({ x: 1, y: 0, z: 0 }, -C.fm.PI / 2)),
+    ang = {};
+  for (const j of m.joints) ang[j.name] = 0;
+  ang.Lknee = ang.Rknee = 0.15;
+  ang.LarmAb = 0.35;
+  ang.RarmAb = -0.5;
+  ang.Lelbow = -0.4;
+  ang.Relbow = -0.2;
+  ang.LhipRoll = 0.08;
+  ang.RhipRoll = -0.12;
+  let root = { x: L[0].pos.x, y: zwGround(zw, L[0].pos.x, L[0].pos.z) + 1, z: L[0].pos.z },
+    out = zwFK(m, root, rq, ang, [], null, zw.welds),
+    low = 1e9;
+  for (let i = 0; i < L.length; i++)
+    low = Math.min(low, out[i].p.y - zwDown(L[i], out[i].q) - zwGround(zw, out[i].p.x, out[i].p.z));
+  root = { x: root.x, y: root.y - low + 0.004 / MS, z: root.z };
+  out = zwFK(m, root, rq, ang, [], null, zw.welds);
+  for (let i = 0; i < L.length; i++) {
+    const b = L[i];
+    b.pos = { x: out[i].p.x, y: out[i].p.y, z: out[i].p.z };
+    b.q = { w: out[i].q.w, x: out[i].q.x, y: out[i].q.y, z: out[i].q.z };
+    b.v.x = b.v.y = b.v.z = b.w.x = b.w.y = b.w.z = 0;
+    Mx.lib.qToR(b.q, b.R);
+    Mx.lib.invInertiaWorld(b.R, b.invIb, b.invIw);
+    b.frozen = 1;
+    b._zm = m;
+  }
+  for (const j of m.joints) {
+    j.angle = ang[j.name];
+    j.target = ang[j.name];
+  }
+  m.state.mode = 'FALLEN';
+  m.frozen = 1;
+  e.st = ST.DOWN;
+  e.food = 1;
+  mechSync(g, m);
+}
+function zsBeginEat(g, e, m) {
+  const sc = e.scene,
+    E = ZS.eat,
+    fx = C.fm.sin(sc.yaw),
+    fz = C.fm.cos(sc.yaw),
+    hx = (m.geom.hipX || 0.45) * 0.95,
+    x = sc.x / MS,
+    z = sc.z / MS;
+  if (!m._stand || !g.s.ents[sc.food]) return false;
+  const prints = {};
+  for (const sd of ['L', 'R']) {
+    const sx = sd === 'L' ? 1 : -1;
+    prints[sd] = { x: x - fx * (E.feet / MS) + fz * sx * hx, z: z - fz * (E.feet / MS) - fx * sx * hx, yaw: sc.yaw };
+  }
+  const want = {};
+  for (const sd of ['L', 'R']) want[sd] = new Set(ZWLEG[sd]);
+  m._zwA = {
+    x,
+    z,
+    h: m._stand.h,
+    yaw: sc.yaw,
+    t: 0,
+    prints,
+    u: { L: [0, -0.3, 1.8], R: [0, -0.3, 1.8] },
+    fy: { L: 0.02, R: 0.02 },
+    keep: Object.assign({}, m._stand.keep),
+    want,
+    root: null,
+    rq: null,
+    from: null,
+    bt: 0,
+    bT: 0,
+    ph: 0,
+    scene: {
+      k: 'eat',
+      ph: 'eat',
+      t: 0,
+      own: [],
+      food: sc.food,
+      know: e.know,
+      stir: null,
+      aU: { L: null, R: null },
+      tw: 0,
+      sit: 1,
+      cur: null,
+    },
+  };
+  m.zwA = 1;
+  m.frozen = 1;
+  for (const b of m.links) {
+    b.frozen = 1;
+    b._zm = m;
+  }
+  e.zsN = (e.zsN | 0) + 1;
+  zsStep(g, e, m, 1);
+  return true;
+}
+// a number from 0 to 1 that is the same each time for the same zombie and bite: each bite a little different, never random
+function zsVary(id, n, k) {
+  const v = Math.sin(id * 12.9898 + n * 78.233 + k * 37.719) * 43758.5453;
+  return v - Math.floor(v);
+}
+function zsEatStep(g, e, m, first) {
+  const zw = g.s.zw,
+    A = m._zwA,
+    S1 = A.scene,
+    L = m.links,
+    E = ZS.eat,
+    dt = first ? 0 : DT,
+    o = op(g),
+    fx = C.fm.sin(A.yaw),
+    fz = C.fm.cos(A.yaw);
+  if (S1.ph === 'eat') {
+    if (e.noticed) {
+      S1.ph = 'rise';
+      S1.t = 0;
+      S1.from = Object.assign({ tw: S1.tw }, S1.cur || { tilt: E.tilt, bow: E.bow, pull: 0 });
+      S1.lead = e.id & 1 ? 'R' : 'L';
+      S1.p0 = Object.assign({}, A.prints[S1.lead]);
+    } else if (e.know && e.know !== S1.know) {
+      S1.know = e.know;
+      S1.stir = { t: 0, x: e.know[0], z: e.know[1] };
+    }
+  }
+  let tilt = E.tilt,
+    bow = E.bow,
+    tw = 0,
+    pull = 0, // 0..1 its hands drawn back toward it, tearing
+    up = 0, // 0 kneeling, 1 stood over its feet
+    hands = 1;
+  if (S1.ph === 'eat') {
+    // biting: the head goes down into the body, then tears back with a twist and a pull of both hands; each bite its own length and strength
+    const P = E.chew[0],
+      ts = (g.s.steps | 0) / 60 + (e.id | 0) * 0.7,
+      n = Math.floor(ts / P),
+      ph = (ts / P) % 1,
+      a = 0.6 + 0.6 * zsVary(e.id, n, 1),
+      sg = zsVary(e.id, n, 2) < 0.5 ? -1 : 1,
+      dip = ph < 0.25 ? zsSm(ph / 0.25) : ph < 0.4 ? 1 : 1 - zsSm((ph - 0.4) / 0.35),
+      tear = ph < 0.35 ? 0 : ph < 0.5 ? zsSm((ph - 0.35) / 0.15) : 1 - zsSm((ph - 0.5) / 0.4);
+    bow += E.chew[1] * a * dip - 0.12 * tear;
+    tw = sg * E.chew[2] * a * tear;
+    pull = tear;
+    if (S1.stir) {
+      const R = S1.stir,
+        [p, q2, c] = E.stir;
+      R.t += dt;
+      const k = R.t < p ? zsSm(R.t / p) : R.t < p + q2 ? 1 : 1 - zsSm((R.t - p - q2) / c);
+      bow += (E.stirBow - bow) * k;
+      tilt += (0 - tilt) * k;
+      tw += (zsTurnTo(A, R.x, R.z) - tw) * k;
+      pull *= 1 - k;
+      hands = 1 - 0.6 * k;
+      if (R.t > p + q2 + c) S1.stir = null;
+    }
+  } else {
+    const [t0, t1, t2, t3, t4] = E.rise,
+      t = S1.t,
+      F0 = S1.from,
+      tt = o ? zsTurnTo(A, px(g, o.b), pz(g, o.b)) : 0;
+    tilt = F0.tilt;
+    bow = F0.bow;
+    tw = F0.tw;
+    if (t > t0) {
+      const k = zsSm((t - t0) / t1);
+      bow = F0.bow + (0.45 - F0.bow) * k;
+      tilt = F0.tilt * (1 - k);
+      tw = F0.tw + (tt * 0.7 - F0.tw) * k;
+      hands = 1 - k;
+    }
+    if (t > t0 + t1) {
+      // one foot brought forward under it: down on one knee
+      const k = Math.min(1, (t - t0 - t1) / t2),
+        ks = zsSm(k),
+        P0 = S1.p0,
+        sx = S1.lead === 'L' ? 1 : -1,
+        hx = (m.geom.hipX || 0.45) * 0.95,
+        P1 = { x: A.x + fx * (E.step / MS) + fz * sx * hx, z: A.z + fz * (E.step / MS) - fx * sx * hx, yaw: A.yaw };
+      A.prints[S1.lead] = { x: P0.x + (P1.x - P0.x) * ks, z: P0.z + (P1.z - P0.z) * ks, yaw: A.yaw };
+      A.fy[S1.lead] = 0.02 + (E.lift / MS) * C.fm.sin(C.fm.PI * k);
+      bow = 0.45 + 0.25 * ks;
+      tw = tt * 0.7 * (1 - 0.4 * ks);
+      hands = 0;
+    }
+    if (t > t0 + t1 + t2) {
+      // it pushes up off the forward foot, the hips rising and coming over the feet
+      const f = (t - t0 - t1 - t2) / t3;
+      up = zsSm(f);
+      bow = 0.7 + ((A.keep.waistBow || 0) - 0.7) * zsSm(f * 1.3 - 0.3);
+      tw = tt * 0.42 * (1 - zsSm(f));
+    }
+    if (t > t0 + t1 + t2 + t3) {
+      up = 1;
+      bow = A.keep.waistBow || 0;
+      tw = 0;
+      tilt = 0.05 * C.fm.sin(C.fm.PI * Math.min(1, (t - t0 - t1 - t2 - t3) / t4));
+    }
+    S1.sit = up < 0.3 ? 1 : 0;
+  }
+  S1.cur = { tilt, bow, pull };
+  S1.tw = tw;
+  const ang = Object.assign({}, A.keep);
+  if (ang.waistBow != null) ang.waistBow = Math.max(-0.28, Math.min(1.55, bow));
+  if (ang.waist != null) ang.waist = Math.max(-0.85, Math.min(0.85, tw));
+  const rq = zwQM(zwQ({ x: 0, y: 1, z: 0 }, A.yaw), zwQ({ x: 1, y: 0, z: 0 }, tilt));
+  const legs = (root) => {
+    A.root = root;
+    A.rq = rq;
+    for (const sd of ['L', 'R']) {
+      const P = A.prints[sd];
+      ang[sd + 'hipYaw'] = 0;
+      zwLegIK(m, ang, sd, { x: P.x, y: zwGround(zw, P.x, P.z) + A.fy[sd], z: P.z }, zw.welds);
+    }
+  };
+  // kneeling: thigh upright, shin flat on the ground behind, the top of the foot down; the root set so the knees rest on the ground (a shin's half
+  // thickness up). Set straight from the angles: there is one kneel, and the leg solver found a straight-legged lean as readily
+  const kneel = S1.ph === 'eat' || S1.t <= E.rise[0] + E.rise[1];
+  let root;
+  if (kneel) {
+    const kneeA = 1.5,
+      set = (ank) => {
+        for (const sd of ['L', 'R']) {
+          ang[sd + 'hipYaw'] = 0;
+          ang[sd + 'hipRoll'] = 0;
+          ang[sd + 'hipPitch'] = Math.max(-1.23, -tilt);
+          ang[sd + 'knee'] = kneeA;
+          ang[sd + 'anklePitch'] = ank;
+          ang[sd + 'ankleRoll'] = 0;
+        }
+      };
+    const gy = zwGround(zw, A.x, A.z),
+      r0 = { x: A.x, y: gy + 2, z: A.z };
+    if (A.kAnk == null) {
+      let best = -1e9;
+      for (const ank of [-1.4, 0, 1.4]) {
+        set(ank);
+        const out = zwFK(m, r0, rq, ang, [], null, zw.welds);
+        const lo = Math.min(...[6, 12].map((i) => out[i].p.y - zwDown(L[i], out[i].q)));
+        if (lo > best) {
+          best = lo;
+          A.kAnk = ank;
+        }
+      } /* the way the foot lies flattest along the ground behind */
+    }
+    set(A.kAnk);
+    const out = zwFK(m, r0, rq, ang, [], null, zw.welds);
+    let low = 1e9;
+    for (const sd of ['L', 'R']) {
+      const i = ZWLEG[sd][3],
+        r = zwRot(out[i].q, zwJ(m, sd + 'knee').rB);
+      low = Math.min(low, out[i].p.y + r.y - L[i].hz - zwGround(zw, out[i].p.x + r.x, out[i].p.z + r.z));
+    }
+    root = { x: A.x, y: r0.y - low + 0.006 / MS, z: A.z };
+    A.kneelY = root.y;
+    A.root = root;
+    A.rq = rq;
+  } else {
+    if (!S1.ik) {
+      S1.ik = 1;
+      for (const sd of ['L', 'R']) {
+        const f = L[ZWLEG[sd][5]];
+        A.prints[sd] = { x: f.pos.x, z: f.pos.z, yaw: A.yaw };
+        A.fy[sd] = Math.max(0.02, f.pos.y - zwGround(zw, f.pos.x, f.pos.z));
+        A.u[sd] = [A.ang[sd + 'hipRoll'], A.ang[sd + 'hipPitch'], A.ang[sd + 'knee']];
+      }
+      S1.p0 = Object.assign({}, A.prints[S1.lead]);
+    } /* off its knees: from here its feet are set where they lie and the legs reach them */
+    const mid = { x: (A.prints.L.x + A.prints.R.x) / 2, z: (A.prints.L.z + A.prints.R.z) / 2 };
+    root = {
+      x: A.x + (mid.x - A.x) * up,
+      y: A.kneelY + (zwGround(zw, A.x, A.z) + A.h - A.kneelY) * up,
+      z: A.z + (mid.z - A.z) * up,
+    };
+    legs(root);
+  }
+  // its hands on the body's chest, either side of the middle; tearing, they pull back toward it
+  const fe = g.s.ents[S1.food],
+    fm = fe && zOf(g, fe);
+  if (hands > 0 && fm) {
+    const ch = fm.links[13],
+      top = ch.pos.y + zwDown(ch, ch.q);
+    for (const sd of ['L', 'R']) {
+      const sx = sd === 'L' ? 1 : -1,
+        lx = C.fm.cos(A.yaw) * sx,
+        lz = -C.fm.sin(A.yaw) * sx,
+        back = (0.04 + 0.08 * pull) / MS,
+        T = {
+          x: ch.pos.x + lx * (0.13 / MS) - fx * back,
+          y: top + L[ZWARM[sd][2]].hx,
+          z: ch.pos.z + lz * (0.13 / MS) - fz * back,
+        };
+      if (!S1.aU[sd]) S1.aU[sd] = [ang[sd + 'armAb'] || 0, -0.9, -0.6];
+      const u = S1.aU[sd];
+      zsArmIK(m, ang, sd, T, zw.welds, u);
+      for (const n of ['armAb', 'armSwing', 'elbow'])
+        ang[sd + n] = A.keep[sd + n] + (ang[sd + n] - A.keep[sd + n]) * hands;
+    }
+  }
+  zsApply(g, m, root, rq, ang, first);
+  if (S1.ph === 'rise' && S1.t >= E.rise.reduce((a, b) => a + b, 0)) zsStood(g, e, m);
 }

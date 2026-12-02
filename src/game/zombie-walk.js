@@ -1092,8 +1092,12 @@ function zwTouch(g, zw) {
       [c.b, c.a],
     ]) {
       if (!p || !q || !p._zm || !p._zm.zwA || q._zm === p._zm) continue;
-      if (p._zm._zwA && p._zm._zwA.scene && q.ext != null && p._zm._zwA.scene.own.includes(q.ext))
-        continue; /* (version 158) the chair it sits in */
+      if (
+        p._zm._zwA &&
+        p._zm._zwA.scene &&
+        ((q.ext != null && p._zm._zwA.scene.own.includes(q.ext)) || (q._zm && q._zm.eid === p._zm._zwA.scene.food))
+      )
+        continue; /* (version 158) the chair it sits in; (version 165) the body it eats */
       const e = g.s.ents[p._zm.eid];
       if (!e) continue;
       const o = op(g);
