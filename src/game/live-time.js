@@ -145,7 +145,9 @@ function applyWait(g, n, sx, sz, ax, az, fv, fq0, fq1, fp, fy, fr, hx, hz) {
         } /* the aim set down on a rig's rope where it is made fast: the shot is laid on the rope there, not on the ground under it (rigs.js) */
       }
     }
-    if (!isG || gunOnLine(g, o, P.fy != null ? P.fr / 100 || 10 : 0) || (s.steps | 0) - P.t0 >= GUNB.wait) {
+    // (version 173) only a FOCUS shot at a called part waits for the bore to settle on its line (GUNB.tolF); ATTACK goes as soon as the rifle is near it, as before
+    // version 162 (that wait, on every shot, held ATTACK back up to 1.5 s and landed no more heads)
+    if (!isG || gunOnLine(g, o, P.fy != null && P.fp >= 1 && P.fp <= 6 ? P.fr / 100 || 10 : 0) || (s.steps | 0) - P.t0 >= GUNB.wait) {
       s.pf = null;
       fv = P.fv;
       fq0 = P.fq0;

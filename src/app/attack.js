@@ -52,7 +52,7 @@ function twinVerb(g) {
   } /* (version 108) 4: the third ready weapon, the silenced rifle */
   return k.ready[i] ? VERB.W1 + i : k.ready[1 - i] ? VERB.W1 + 1 - i : 0;
 }
-// the spot aimed at, in the world: the locked figure's middle, else the ground under the reticle (the top of whatever is there). Returned as the line from the
+// the spot aimed at, in the world: the locked figure's head, else a standing zombie's chest under the reticle, else the top of whatever is there. Returned as the line from the
 // rifle's muzzle: [up or down (hundred-thousandths of a radian), range (cm), direction across the ground x and z (ten-thousandths)], or null without a held rifle
 function aimSpot(g, dir) {
   const o = Gm.op(g);
@@ -62,19 +62,34 @@ function aimSpot(g, dir) {
     lk = A.lock != null ? g.s.ents[A.lock] : null,
     ob = o.b * S;
   let tx, ty, tz;
+  // (version 173) a tagged zombie: its head, where its head is now. An untagged zombie under the reticle: its chest, at the spot under the reticle. Anything
+  // else: the top of what is there. No snap either way: the reticle stays where it is put, and the round flies by its own line, sway and wind
+  // (Jeff picked "Head when tagged"; before, a tag aimed at the middle of the body and a zombie under the reticle at the crown of its head, so rounds went over)
+  const part = (e, seg) => {
+    const zm = e && e.t === 'zdead' ? Gm.zOf(g, e) : null,
+      cr = zm ? Gm.zCr(zm) : null,
+      L = cr ? cr.links.find((b) => b.seg === seg && !(cr.lost && cr.lost[b.nm])) : null;
+    return L ? [L.pos.x / 4, L.pos.y / 4, L.pos.z / 4] : null;
+  };
   if (lk) {
-    tx = F[lk.b * S];
-    ty = F[lk.b * S + 1];
-    tz = F[lk.b * S + 2];
+    const hp = part(lk, 'head');
+    tx = hp ? hp[0] : F[lk.b * S];
+    ty = hp ? hp[1] : F[lk.b * S + 1];
+    tz = hp ? hp[2] : F[lk.b * S + 2];
   } else {
     const R = A.ret && Math.hypot(A.ret[0], A.ret[1]) > 0.5 ? A.ret : [dir[0] * 12, dir[1] * 12];
     tx = F[ob] + R[0];
     tz = F[ob + 2] + R[1];
     const hb = w.raycastSolid(tx, 6, tz, 0, -1, 0, 6, o.b);
     ty = hb >= 0 ? 6 - w.rayT : 0;
+    const ze = hb >= 0 ? g.s.ents[w.I[hb * NI + IO.OW]] : null,
+      cp = ze && Gm.alive(ze) && ze.st !== ST.DOWN ? part(ze, 'chest') : null;
+    if (cp) ty = cp[1];
   }
+  // (version 173) the line is taken from his eye at the scope (Gm.GUNB.eyeH above the bore's shoulder pocket), as FOCUS takes it: the game tips the bore up to
+  // cross it at the range. Before, it was taken from the pocket and, since version 162, landed 7.5 cm high
   const m0 = Gm.gunMuzzle(g, o, heldId(g)),
-    m = [m0[0] - m0[3] * 1.2, m0[1] - m0[4] * 1.2, m0[2] - m0[5] * 1.2],
+    m = [m0[0] - m0[3] * 1.2, m0[1] - m0[4] * 1.2 + Gm.GUNB.eyeH, m0[2] - m0[5] * 1.2],
     hx = tx - m[0],
     hz = tz - m[2],
     hl = Math.hypot(hx, hz);
