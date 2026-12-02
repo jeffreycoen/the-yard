@@ -7,10 +7,10 @@
 // The version 16 body that moved by search (crawl, getting up, rounds through flesh and bone, part health, nerves) is kept in src/pre-mech/.
 const ZPART = [0, 16, 13, 15, 9, 14, 3]; // its links for the picker: hull, head, torso, right arm, right thigh, left arm, left thigh
 const ZD = {
-  farIT: 8, // (version 165) 12 before; Jeff's card "Use fewer physics passes for zombies more than 6 m away?": about 40% less physics time for the dead
+  farIT: 8, // (version 166) 12 before; Jeff's card "Use fewer physics passes for zombies more than 6 m away?": about 40% less physics time for the dead
   farD: 6,
   nearIT: 0, // solver passes for a body standing within farD of him (0: the full 20)
-  downIT: 6, // (version 165) 10 before, with farIT. (version 99) solver passes for a body on the ground, near or far: its joints carry little weight lying down, so ten passes hold it as twenty did (my number; about a fifth cheaper per body measured)
+  downIT: 6, // (version 166) 10 before, with farIT. (version 99) solver passes for a body on the ground, near or far: its joints carry little weight lying down, so ten passes hold it as twenty did (my number; about a fifth cheaper per body measured)
   more: 11,
   right: 1,
   retry: 8,
