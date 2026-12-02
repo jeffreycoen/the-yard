@@ -86,6 +86,7 @@ function carryTake(g) {
     e = jeepOf(g),
     cp = (v) => JSON.parse(JSON.stringify(v));
   const c = {
+    know: s.know ? cp(s.know) : null,
     kit: cp(s.kit),
     loot: cp(s.loot),
     load: o ? o.load | 0 : 0,
@@ -113,6 +114,7 @@ function carryApply(g, c) {
     e = jeepOf(g),
     cp = (v) => JSON.parse(JSON.stringify(v));
   if (c.kit) s.kit = cp(c.kit);
+  if (c.know) s.know = cp(c.know); /* what he has learned to make and read */
   if (c.loot) s.loot = cp(c.loot);
   if (o) {
     o.load = c.load | 0;
