@@ -21,6 +21,7 @@ const PLACEW = {
   main: 'Main street: shops along the road. Medicine, food, tools.',
   farm: 'A farm off the road: a barn, a yard, the dead in the fields.',
   hall: 'A hall with its roof fallen in, the dead still in their beds.',
+  open: 'Open ground inside its walls: the road and nothing else, for now.',
 };
 // THE ROLL: the Yard first; the road next or with the station before it; past the road, the rest in any order
 function townRoll(seed) {
@@ -35,18 +36,21 @@ function townRoll(seed) {
       }
       return a;
     };
-  const before = rk.f() < 0.5 ? ['station'] : [],
-    after = shuf(['main', 'farm', 'hall'].concat(before.length ? [] : ['station']));
-  if (rk.f() < TOWN.extra) after.splice(1 + rk.int(after.length), 0, rk.int(2) ? 'main' : 'farm');
-  const kinds = ['yard'].concat(before, ['road'], after),
-    seen = {};
+  // (version 188) Jeff 12:08 UTC 2026-12-02: "let's make 9 areas in a square please". Three across and three up, place i in column i % 3 (west to east)
+  // and row i / 3 (south to north). Home is the middle of the south row and the choked road is the place north of it, the middle of the square (my
+  // choices). The station, main street, the farm and the hall fall on four of the other seven by the seed, and the three left are open ground (his choice
+  // on the card "Fill the three extra places of the nine with what?": "Open ground for now").
+  const rest = shuf(['station', 'main', 'farm', 'hall', 'open', 'open', 'open']),
+    kinds = [];
+  for (let i = 0; i < 9; i++) kinds.push(i === 1 ? 'yard' : i === 4 ? 'road' : rest.pop());
+  const seen = {};
   const places = kinds.map((k, i) => {
     const first = !seen[k];
     seen[k] = 1;
     return { k, i, done: 0, gone: 0, first: first ? 1 : 0 };
   });
-  const rx = Math.round(rk.range(-ROAD.off, ROAD.off) * 10) / 10; /* (version 187) the one road through the whole town: how far off the middle it runs */
-  return { v: 2, seed, rx, places, at: 0, visits: 0, deaths: 0, shelves: null };
+  const rx = Math.round(rk.range(-ROAD.off, ROAD.off) * 10) / 10; /* the road runs south to north through every column, the same distance off each place's middle */
+  return { v: 3, seed, rx, cols: 3, places, at: 1, visits: 0, deaths: 0, shelves: null };
 }
 // the mission offered at place i, from the missions' table (missions.js), or null: only the first place of a kind has one, until it is done
 function townMissions() {
@@ -55,7 +59,7 @@ function townMissions() {
 }
 function townMission(T, i) {
   const P = T.places[i];
-  if (!P || !P.first || P.done || P.k === 'yard') return null;
+  if (!P || !P.first || P.done || P.k === 'yard' || P.k === 'open') return null;
   return townMissions().find((m) => m.place === P.k) || null;
 }
 // can he get there from where he is: the road must be cleared before anything past it, and the jeep needs the petrol for the trip

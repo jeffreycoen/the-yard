@@ -23,6 +23,7 @@ function yardItems(g, ent) {
   const w = g.w,
     R = YARD / 2;
   const L = g.M.lay;
+  if (L.open) return; /* (version 188) open ground: nothing is set down */
   if (L.home) return homeItems(g, ent); /* (version 176) the Yard, his home: shelves, a bench and the jeep (home.js) */
   {
     const b = w.addBox(L.tool[0], 0.15, L.tool[1], 0.3, 0.15, 0.16, 9, {

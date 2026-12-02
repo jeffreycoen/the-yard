@@ -303,6 +303,7 @@ G.game = {
   townRoll,
   SEC,
   secView,
+  secOff,
   secEnter,
   secStep,
   townCan,

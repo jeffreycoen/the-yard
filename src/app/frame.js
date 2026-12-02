@@ -344,7 +344,7 @@ function frame(t) {
     recAdd(RF.voice, performance.now() - tv);
   }
   const pf1 = performance.now();
-  if (s.secs && A.org !== s.org) townShiftPage(); /* (version 187) the whole town: the world moved on by a place (start.js) */
+  if (s.secs && (A.org !== s.org || (A.orgX || 0) !== (s.orgX || 0))) townShiftPage(); /* (version 187) the whole town: the world moved on by a place (start.js) */
   if (s.secs) Gm.secView(g, 1); /* every thing of every place under its own kind while the frame is drawn (game/sectors.js) */
   try {
     draw(alpha, t, dt);

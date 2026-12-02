@@ -543,31 +543,36 @@
   // (the yard, version 187) THE WHOLE TOWN IN ONE WORLD. The town's places lie end to end along one road, and the game's own rules for a place are written about
   // its middle. So the world's middle is kept at the place he is in: when he goes on into the next, everything in the world is moved back by one place's
   // length, all at once and by the same amount, so nothing moves against anything else. shiftZ does that move.
-  W.shiftZ = function (dz) {
+  W.shiftZ = function (dz, dx) {
     const F = this.F,
       AB = this.AB;
+    dx = dx || 0; // (version 188) the town is a square of places: east and west as well
     for (let i = 0; i < this.n; i++) {
       F[i * S + PZ] += dz;
       AB[i * 6 + 2] += dz;
       AB[i * 6 + 5] += dz;
+      F[i * S + PX] += dx;
+      AB[i * 6] += dx;
+      AB[i * 6 + 3] += dx;
     }
-    for (let k = 0; k < this.nprev; k++) this.PPOS[k * 3 + 2] += dz;
+    for (let k = 0; k < this.nprev; k++) (this.PPOS[k * 3 + 2] += dz), (this.PPOS[k * 3] += dx);
   };
   // PHYSICS ONLY IN AN AREA AROUND HIM (Jeff: "we only run physics in a known area around the player (unless otherwise influenced)"). Every body whose box
   // lies wholly outside z0..z1 is set aside: put to sleep as it is (its speed kept for when the area comes back to it), left out of the sweep for touching
   // pairs, not seen by rays, and not woken by anything. Bodies inside are as they were. The game moves the area with him and widens it to hold whatever
   // is awake and moving out of it (sectors.js), so a thing thrown, driven or blown out of the area takes the area with it.
-  W.setBand = function (z0, z1) {
+  W.setBand = function (z0, z1, x0, x1) {
+    if (x0 === undefined) (x0 = -1e9), (x1 = 1e9);
     const I = this.I,
       F = this.F,
       AB = this.AB;
     let no = 0;
-    this.band = [z0, z1];
+    this.band = [z0, z1, x0, x1];
     for (let i = 0; i < this.n; i++) {
       const oi = i * NI,
         fl = I[oi + FL];
       if (!(fl & F_ACTIVE)) continue;
-      const far = AB[i * 6 + 5] < z0 || AB[i * 6 + 2] > z1;
+      const far = AB[i * 6 + 5] < z0 || AB[i * 6 + 2] > z1 || AB[i * 6 + 3] < x0 || AB[i * 6] > x1;
       if (far) {
         if (!(fl & F_FAR)) {
           if (!(fl & (F_STATIC | F_SLEEP))) I[oi + SC] = -7777; // it was awake: marked, to be woken as it was when the area comes back

@@ -8,6 +8,7 @@ const PLACES = {
   main: (M, rng, R) => mainLayout(M, rng, R),
   hall: (M, rng, R) => hallLayout(M, rng, R),
   farm: (M, rng, R) => farmLayout(M, rng, R),
+  open: (M, rng, R) => openLayout(M, rng, R), // (version 188) open ground: the road and nothing else
   yard: (M, rng, R) => (typeof homeLayout === 'function' ? homeLayout : yardLayout)(M, rng, R), // home.js, the town's frame
 };
 const PLACEN = {
@@ -17,7 +18,18 @@ const PLACEN = {
   main: 'Main street',
   farm: 'The farm',
   hall: 'The hall',
+  open: 'Open ground',
 };
+// OPEN GROUND (version 188; Jeff chose "Open ground for now" for the three places of the nine that have no recipe yet): the walls, the road, bare ground.
+function openLayout(M, rng, R) {
+  const RD = M.road,
+    L = { open: 1, cov: [], z: [], res: [], bldgs: [], petrol: [], scenes: [], walls: [], zFixed: 0 };
+  L.road = { x: RD.x, hw: RD.hw };
+  L.res.push([RD.x - RD.hw, -R, RD.x + RD.hw, R]);
+  L.jeep = [Math.round((RD.x + ROAD.jeep[0]) * 100) / 100, Math.round((-R + ROAD.jeep[1]) * 100) / 100, 0];
+  L.exit = [RD.x, R];
+  return L;
+}
 // THE ROAD: the road north out of the station, closed in two places by barricades someone put up and left: a stone wall across the tarmac, and containers and
 // stone wall from there to the map's walls either side, with gaps between them a person can slip through and the jeep cannot (it is 1.96 m across its wheels).
 // The dead are thick on it. bars: how far up the map each barricade stands, give or take jit. gap: the gaps a person slips through (the route map needs one

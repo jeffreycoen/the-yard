@@ -6,7 +6,7 @@ const TOWNK = 'yard.town';
 function townLoad() {
   try {
     const T = JSON.parse(localStorage.getItem(TOWNK) || 'null');
-    return T && T.v === 2 && T.places ? T : null; /* a town saved before version 187 was a set of separate trips: it is let go */
+    return T && T.v === 3 && T.places && T.cols ? T : null; /* a town saved before version 188 was a row of places or a set of separate trips: it is let go */
   } catch (e) {
     return null;
   }
@@ -24,6 +24,7 @@ function townOpts(T) {
   return {
     town: {
       kinds: T.places.map((P) => P.k),
+      cols: T.cols,
       places: T.places,
       rx: T.rx,
       carry: { fuel: Gm.TOWN.fuel0 },
@@ -47,7 +48,7 @@ function townStart(T) {
     el.style.display = 'flex';
     el.dataset.k = 'town';
     el.querySelector('.card').innerHTML =
-      '<h1>THE YARD</h1><p>Building the town: ' + T.places.length + ' places along one road. This takes a few seconds, once.</p>';
+      '<h1>THE YARD</h1><p>Building the town: ' + T.places.length + ' places in a square. This takes a few seconds, once.</p>';
   }
   /* the card is on the screen before the building begins */
   setTimeout(() => {
@@ -117,45 +118,47 @@ function townCss() {
     '.tmap .tdet p{margin:4px 0}.tmap .tdet b{color:var(--acc)}.tmap .tnote{color:var(--warn);font-size:13px;margin:6px 0}';
   document.head.appendChild(st);
 }
-// THE MAP: the town's places along its road, north at the top, the Yard at the bottom. It only shows: he goes by the road. Tap a place to read what is asked there.
+// THE MAP (version 188): the town's nine places in their square, north at the top, home in the middle of the bottom row. It only shows: he goes on foot or
+// in the jeep. Tap a place to read what is asked there.
 function townMap(T, note) {
   townCss();
+  if (!$('towncss2')) {
+    const st = document.createElement('style');
+    st.id = 'towncss2';
+    st.textContent =
+      '.tmap .tgr{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:8px 0}' +
+      '.tmap button.tsq{display:block;min-height:74px;padding:6px 5px;border-radius:10px;border:1px solid var(--line);background:#132232;color:var(--ink);text-align:left;font-size:13px;line-height:1.2;overflow:hidden}' +
+      '.tmap button.tsq.here{border-color:var(--acc);background:#1b3147}.tmap button.tsq.done{border-color:#6fae6a}.tmap button.tsq.open{opacity:.6}' +
+      '.tmap button.tsq.sel{outline:2px solid var(--acc)}.tmap button.tsq b{display:block;font-size:13px}.tmap button.tsq span{display:block;font-size:11px;color:var(--dim);margin-top:3px}';
+    document.head.appendChild(st);
+  }
   const g = A.g,
     s = g && g.s,
-    at = s && s.town ? s.town.at : 0,
+    at = s && s.town ? s.town.at : T.at || 0,
+    cN = T.cols || 1,
+    rN = Math.ceil(T.places.length / cN),
     done = (i) => !!(s && s.secs && s.secs[i] && s.secs[i].paid),
-    rows = T.places
-      .map((P, i) => {
-        const m = Gm.townMission(T, i),
-          here = i === at,
-          cls = ['tpl', here ? 'here' : '', done(i) ? 'done' : '', A.townSel === i ? 'sel' : ''].join(' ').trim(),
-          right = here ? 'you are here' : Math.abs(i - at) * Gm.SEC.P + ' m ' + (i > at ? 'north' : 'south'),
-          sub = m ? (m.name || m.id) + (done(i) ? ': done' : '') : P.k === 'yard' ? 'Home: your shelves' : 'Nothing asked here: look around';
-        return (
-          '<button class="' +
-          cls +
-          '" data-i="' +
-          i +
-          '"><span class="tr">' +
-          right +
-          '</span><span class="tnm">' +
-          (Gm.PLACEN[P.k] || P.k) +
-          (done(i) ? ' ✓' : '') +
-          '</span><span class="tms">' +
-          sub +
-          '</span></button>'
-        );
-      })
-      .reverse()
-      .join('');
+    cell = (P, i) => {
+      const m = Gm.townMission(T, i),
+        here = i === at,
+        cls = ['tsq', here ? 'here' : '', done(i) ? 'done' : '', P.k === 'open' ? 'open' : '', A.townSel === i ? 'sel' : ''].filter(Boolean).join(' '),
+        sub = here ? 'you are here' : m ? (m.name || m.id) + (done(i) ? ': done' : '') : P.k === 'yard' ? 'home' : '';
+      return '<button class="' + cls + '" data-i="' + i + '"><b>' + (Gm.PLACEN[P.k] || P.k) + (done(i) ? ' ✓' : '') + '</b><span>' + sub + '</span></button>';
+    };
+  let rows = '';
+  for (let r = rN - 1; r >= 0; r--) for (let c = 0; c < cN; c++) rows += cell(T.places[r * cN + c], r * cN + c);
   let det = '';
   if (A.townSel != null) {
     const i = A.townSel,
       P = T.places[i],
-      m = Gm.townMission(T, i);
+      m = Gm.townMission(T, i),
+      dc = (i % cN) - (at % cN),
+      dr = ((i / cN) | 0) - ((at / cN) | 0),
+      way = [dr ? Math.abs(dr) + (dr > 0 ? ' north' : ' south') : '', dc ? Math.abs(dc) + (dc > 0 ? ' east' : ' west') : ''].filter(Boolean).join(', ');
     det =
       '<div class="tdet"><p>' +
       (Gm.PLACEW[P.k] || '') +
+      (way ? ' From where you are: ' + way + '.' : '') +
       '</p>' +
       (m
         ? '<p><b>' +
@@ -169,18 +172,18 @@ function townMap(T, note) {
   }
   const e = g ? Gm.jeepOf(g) : null,
     m = modal(
-      '<div class="tmap"><h1>THE TOWN</h1><p class="tstat">One road, south to north. Walk or drive it: nothing is loaded between places.' +
+      '<div class="tmap"><h1>THE TOWN</h1><p class="tstat">Nine places in a square, all one map. The road runs south to north through each; gaps in the side walls lead east and west.' +
         (e ? '<br>Petrol in the tank: ' + e.fuel.toFixed(1) + ' L' : '') +
         '</p>' +
         (note ? '<p class="tnote">' + note + '</p>' : '') +
-        '<p class="sub">North is at the top. Tap a place to read about it.</p><div class="trd">' +
+        '<p class="sub">North is at the top. Tap a place to read about it.</p><div class="tgr">' +
         rows +
         '</div>' +
         det +
         '<button class="opt" id="tx">Close</button></div>',
     );
   m.querySelector('.card').classList.add('tmapc');
-  m.querySelectorAll('button.tpl').forEach((b) => {
+  m.querySelectorAll('button.tsq').forEach((b) => {
     b.onclick = () => {
       const i = +b.dataset.i;
       A.townSel = A.townSel === i ? null : i;
@@ -227,14 +230,14 @@ function townBriefCard() {
     s = g.s,
     T = townLoad(),
     e = Gm.jeepOf(g),
-    names = (T ? T.places : []).slice(1).map((P) => (Gm.PLACEN[P.k] || P.k).toLowerCase());
+    names = (T ? T.places : []).filter((P) => P.k !== 'yard' && P.k !== 'open').map((P) => (Gm.PLACEN[P.k] || P.k).toLowerCase());
   const body =
     '<p>' +
     (Gm.PLACEW.yard || '') +
-    '</p><p>The town lies north along the one road: ' +
+    '</p><p>The town is nine places in a square, and home is the middle of its south side. Round you: ' +
     names.join(', ') +
-    '. It is all one map. Walk or drive out of the north gap and you are on the road to the next place; nothing is loaded and nothing is made again. What you break stays broken and who you kill stays dead.</p>' +
-    '<p>Each place asks one thing of you, in any order. One stretch of the road is barricaded and thick with the dead: the jeep cannot pass it until it is cleared, though you can on foot.</p>' +
+    ', and open ground between. It is all one map. The road runs north out of each place into the next, and a gap in a side wall leads east or west; nothing is loaded and nothing is made again. What you break stays broken and who you kill stays dead.</p>' +
+    '<p>Each place asks one thing of you, in any order. The place north of home is barricaded and thick with the dead: the jeep cannot pass it until it is cleared, though you can on foot.</p>' +
     '<p>If you die the town is lost and a new one is made.</p>' +
     '<p class="sub">In the tank: ' +
     (e ? e.fuel.toFixed(1) : '0') +
@@ -264,7 +267,7 @@ function townGoal(g, short) {
   const s = g.s,
     Sc = s.secs && s.secs[s.sec];
   if (s.goal && !s.goal.done && s.goal.text) return s.goal.text;
-  if (s.town.home) return short ? 'Home · the town is north' : 'Home. The town is north along the road.';
-  if (Sc && Sc.paid) return short ? 'Done here' : 'Done here. The road goes on.';
+  if (s.town.home) return short ? 'Home · the town is all round' : 'Home. The town lies north, east and west.';
+  if (Sc && Sc.paid) return short ? 'Done here' : 'Done here.';
   return short ? (Gm.PLACEN[s.town.k] || 'The town') : (Gm.PLACEN[s.town.k] || 'The town') + '. Nothing is asked of you here.';
 }

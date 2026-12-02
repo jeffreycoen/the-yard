@@ -11,7 +11,7 @@ console.log('town', seed, T.places.map((p) => p.k + (Gm.townMission(T, p.i) ? '*
 const t0 = Date.now();
 const g = Gm.newGame(seed, {
     yard: 1,
-    town: { kinds: T.places.map((p) => p.k), places: T.places, rx: T.rx, carry: { fuel: 5 }, shelves: [[{ k: 'mat', m: 'petrol', n: 4 }]] },
+    town: { kinds: T.places.map((p) => p.k), cols: T.cols, places: T.places, rx: T.rx, carry: { fuel: 5 }, shelves: [[{ k: 'mat', m: 'petrol', n: 4 }]] },
   }),
   s = g.s,
   w = g.w,

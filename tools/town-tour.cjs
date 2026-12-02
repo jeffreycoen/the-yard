@@ -9,7 +9,7 @@ const seed = +process.argv[2] || 4242,
   stay = +process.argv[3] || 8;
 const T = Gm.townRoll(seed);
 console.log('town', seed, T.places.map((p) => p.k).join(' > '));
-const g = Gm.newGame(seed, { yard: 1, town: { kinds: T.places.map((p) => p.k), places: T.places, rx: T.rx, carry: { fuel: 40 } } }),
+const g = Gm.newGame(seed, { yard: 1, town: { kinds: T.places.map((p) => p.k), cols: T.cols, places: T.places, rx: T.rx, carry: { fuel: 40 } } }),
   s = g.s,
   w = g.w,
   F = w.F,

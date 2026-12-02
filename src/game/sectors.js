@@ -20,6 +20,7 @@ const SEC = {
   jcap: 14000,
   far: 32, // one of the dead that is after him is held where it is once it is this far from him along the road, and let go again within SEC.near
   near: 28,
+  gw: 2.2, // (version 188) half the width of the gap in a side wall to the place east or west, and of the lane between
   hys: 1.5, // he is in the next place once he is this far past the middle of the road between them, so standing on the line does not flick back and forth
 };
 // what of the game's sheet belongs to one place, and is changed as he goes from one into the next
@@ -39,18 +40,20 @@ function secPut(s, st) {
   }
 }
 // MOVING THE WORLD by dz along the road: every body of the yard's world and of the dead's, and every place the game has written down for later
-function secShift(g, dz) {
+function secShift(g, dz, dx) {
   const s = g.s,
     zw = s.zw;
-  if (!dz) return;
-  g.w.shiftZ(dz);
+  dx = dx || 0;
+  if (!dz && !dx) return;
+  g.w.shiftZ(dz, dx);
   if (zw) {
     mscale(1);
     const d = dz / MS,
+      e2 = dx / MS,
       sh = (p) => {
-        if (p && typeof p.z === 'number') p.z += d;
+        if (p && typeof p.z === 'number') (p.z += d), (p.x += e2);
       };
-    for (const b of zw.bodies) b.pos.z += d;
+    for (const b of zw.bodies) (b.pos.z += d), (b.pos.x += e2);
     for (const m of zw.mechs || []) {
       const st = m.state || {};
       sh(st.pelvis);
@@ -61,38 +64,50 @@ function secShift(g, dz) {
       if (st.prints) (sh(st.prints.L), sh(st.prints.R));
       if (st.poise) sh(st.poise.gTgt);
       sh(m.mslTarget);
-      if (m._zwA) secDeep(m._zwA, d, 0);
+      if (m._zwA) secDeep(m._zwA, d, 0, e2);
     }
     zw.warm.clear();
     mscale(0);
   }
   s.org = (s.org || 0) - dz; // how far north of the Yard's middle the world's middle now lies
-  for (const Wd of s.stones || []) Wd.z += dz;
-  for (const W of s.walls || []) if (typeof W.z === 'number') W.z += dz;
-  for (const q of s.noise || []) q[1] += dz;
-  for (const q of s.scent || []) q[1] += dz;
-  for (const q of s.fires || []) q[1] += dz;
-  for (const q of s.pools || []) q.z += dz;
-  for (const q of s.fx || []) if (q && q.p) q.p[2] += dz;
+  s.orgX = (s.orgX || 0) - dx; // and how far east of it
+  for (const Wd of s.stones || []) (Wd.z += dz), (Wd.x += dx);
+  for (const W of s.walls || []) if (typeof W.z === 'number') (W.z += dz), (W.x += dx);
+  for (const q of s.noise || []) (q[1] += dz), (q[0] += dx);
+  for (const q of s.scent || []) (q[1] += dz), (q[0] += dx);
+  for (const q of s.fires || []) (q[1] += dz), (q[0] += dx);
+  for (const q of s.pools || []) (q.z += dz), (q.x += dx);
+  for (const q of s.fx || []) if (q && q.p) (q.p[2] += dz), (q.p[0] += dx);
   s.walk = null; // a walk to a tapped spot ends at the line
   for (const e of s.ents) {
     if (e.t !== 'zdead' || e.zfar) continue; // those held in other places keep what they have, written about their own place's middle
-    for (const k of ['know', 'lk', 'goal', 'wander', 'inv', 'home']) if (Array.isArray(e[k]) && e[k].length >= 2) e[k][1] += dz;
-    if (Array.isArray(e.wp)) (e.wp[1] += dz), (e.wp[3] += dz);
+    secNotes(e, dx, dz);
+    if (Array.isArray(e.wp)) (e.wp[1] += dz), (e.wp[3] += dz), (e.wp[0] += dx), (e.wp[2] += dx);
   }
 }
+// the spots one of the dead has written down (where it last knew him, where it is going), moved with the world or put about another place's middle
+function secNotes(e, dx, dz, but) {
+  for (const k of ['know', 'lk', 'goal', 'wander', 'inv', 'home'])
+    if (k !== but && Array.isArray(e[k]) && e[k].length >= 2) (e[k][0] += dx), (e[k][1] += dz);
+}
+// (version 188) THE TOWN IS A SQUARE of places, s.town.cols across: place j stands in column j % cols (west to east) and row j / cols (south to north).
+// secOff: how far place j's middle lies east and north of place k's
+function secOff(s, j, k) {
+  const c = (s.town && s.town.cols) || 1;
+  return [((j % c) - (k % c)) * SEC.P, (((j / c) | 0) - ((k / c) | 0)) * SEC.P];
+}
 // the scripted walk's own notes (zombie-walk.js): every point in them, wherever it is kept. A point is a thing with an x and a z and no w (a turn has a w)
-function secDeep(o, d, depth) {
+function secDeep(o, d, depth, dx) {
   if (!o || typeof o !== 'object' || depth > 5) return;
   if (Array.isArray(o)) {
-    for (const v of o) secDeep(v, d, depth + 1);
+    for (const v of o) secDeep(v, d, depth + 1, dx);
     return;
   }
-  if (typeof o.x === 'number' && typeof o.z === 'number' && o.w === undefined) o.z += d;
+  if (typeof o.x === 'number' && typeof o.z === 'number' && o.w === undefined) (o.z += d), (o.x += dx);
   for (const k in o) {
     if (k === 'keep' || k === 'u' || k === 'fy' || k === 'want') continue;
     const v = o[k];
-    if (v && typeof v === 'object') secDeep(v, d, depth + 1);
+    if (v && typeof v === 'object') secDeep(v, d, depth + 1, dx);
   }
 }
 // THE TOWN'S START: every place built in turn, each about the world's middle as a place always is, the world moved on by one place before the next
@@ -110,33 +125,47 @@ function townGame(seed, opts) {
       return o;
     };
   s.yard = 1;
-  s.town = { at: 0, k: kinds[0], homeL: 0, home: 1, n, whole: 1 };
+  const cols = T.cols || 1,
+    rows = Math.ceil(n / cols),
+    hj = Math.max(0, kinds.indexOf('yard')),
+    ord = [hj].concat(kinds.map((k, i) => i).filter((i) => i !== hj)), // home is built first: he, his rifle and the jeep are there
+    gaps = cols > 1 ? secGaps(seed, T, kinds, cols, rows) : null;
+  s.town = { at: hj, k: kinds[hj], homeL: 0, home: 1, n, whole: 1, cols, hj };
   s.townShelves = T.shelves || [];
-  s.secs = [];
-  s.sec = 0;
+  s.secs = new Array(n).fill(null);
+  s.sec = hj;
   s.org = 0;
+  s.orgX = 0;
   s.secBuild = 1;
   mscale(1);
   s.zw = Mx.makeWorld(1e9, 1e9); // the dead's one world, as wide as the town
   Mx.bindField(s.zw);
   mscale(0);
-  for (let j = 0; j < n; j++) {
-    if (j) secShift(g, -SEC.P);
-    const sd = secSeed(seed, j),
+  for (let q = 0; q < n; q++) {
+    const j = ord[q];
+    if (q) {
+      const d = secOff(s, j, ord[q - 1]);
+      secShift(g, -d[1], -d[0]);
+    }
+    const cx = j % cols,
+      rz = (j / cols) | 0,
+      sd = secSeed(seed, j),
       b0 = w.n,
       e0 = s.ents.length,
       j0 = w.nj,
       z0 = (s.zw.mechs || []).length;
-    w.setBand(-SEC.P / 2 - 0.01, SEC.P / 2 + 0.01); // while it is built and settles, only this place is there
-    const M = buildMap(sd, true, kinds[j], { w, rx: T.rx, half: SEC.P / 2, capS: j === 0, capN: j === n - 1 }).M;
+    w.setBand(-SEC.P / 2 - 0.01, SEC.P / 2 + 0.01, cols > 1 ? -SEC.P / 2 - 0.01 : undefined, SEC.P / 2 + 0.01); // while it is built and settles, only this place is there
+    const tw = { w, rx: T.rx, half: SEC.P / 2, capS: rz === 0, capN: rz === rows - 1 };
+    if (gaps) (tw.hx = SEC.P / 2), (tw.gapW = cx > 0 ? gaps[j - 1] : null), (tw.gapE = cx < cols - 1 ? gaps[j] : null);
+    const M = buildMap(sd, true, kinds[j], tw).M;
     g.M = M;
     M.sec = j;
-    if (j) M.noJeep = 1; // one jeep: his, at home
+    if (j !== hj) M.noJeep = 1; // one jeep: his, at home
     secPut(s, {});
     s.seed = sd; // each place lays its own things from its own seed
     delete s.zw.field.hill;
     Mx.bindField(s.zw);
-    if (j === 0) {
+    if (j === hj) {
       const sn = spawnOp(g, M.start[0], M.start[1]);
       sn.cls = 'sniper';
       sn.name = 'Rook';
@@ -157,12 +186,12 @@ function townGame(seed, opts) {
           if (ze && !zwIdle(g, ze, s.zw.mechs[i])) zFreeze(g, ze, true);
         }
     }
-    if (j === 0) {
+    if (j === hj) {
       s.wind0 = windSeed(seed);
       buildGun(g, op(g));
     }
     yardItems(g, ent);
-    if (j === 0) yardKit(s);
+    if (j === hj) yardKit(s);
     const mi = townMission({ places: T.places }, j);
     if (mi) {
       s.mission = mi.id;
@@ -171,7 +200,7 @@ function townGame(seed, opts) {
       delete s.secE0;
     }
     for (let i = 0; i < 400; i++) if (w.step() === 0 && i > 5) break;
-    for (let q = j0; q < w.nj; q++) w.JF[q * 12 + 10] = -30; // as newGame: welds made before the count was set back are old enough to break
+    for (let q2 = j0; q2 < w.nj; q2++) w.JF[q2 * 12 + 10] = -30; // as newGame: welds made before the count was set back are old enough to break
     const je = jeepOf(g);
     for (let i = e0; i < s.ents.length; i++) {
       const e = s.ents[i];
@@ -181,27 +210,37 @@ function townGame(seed, opts) {
         secFar(e, s.zw.mechs[e.mi]); // held, until he is in its place (secEnter)
       }
     }
-    s.secs.push({ k: kinds[j], seed: sd, M, b0, b1: w.n, e0, e1: s.ents.length, st: secTake(s), hill: s.zw.field.hill || null, seen: j === 0 ? 1 : 0, mis: mi ? mi.id : null, paid: 0 });
+    s.secs[j] = { k: kinds[j], seed: sd, M, b0, b1: w.n, e0, e1: s.ents.length, st: secTake(s), hill: s.zw.field.hill || null, seen: j === hj ? 1 : 0, mis: mi ? mi.id : null, paid: 0 };
   }
   if (!s.zw.mechs) s.zw.mechs = [];
-  secShift(g, SEC.P * (n - 1));
+  {
+    const d = secOff(s, ord[n - 1], hj);
+    secShift(g, d[1], d[0]);
+  }
   delete s.secBuild;
   s.kit.tools.charge = Math.max(1, ...s.secs.map((q) => (q.mis && MISSIONS[q.mis].charges) || 0)); // the charges the town's missions ask for, his from the start
   s.seed = seed;
   s.sec = -1;
-  secEnter(g, 0, 1);
+  secEnter(g, hj, 1);
   w.stepCount = 0;
   s.arrived = 1; // no drive-in: the town begins with him at home beside the jeep
   if (T.carry) carryApply(g, T.carry);
   radio(
     g,
     'MOTH',
-    'Home. The town lies north along the road, one place after another: ' +
-      kinds
-        .slice(1)
-        .map((k) => PLACEN[k] || k)
-        .join(', ') +
-      '. Walk or drive, it is all one road. Leave what you will not need on the shelves.',
+    cols > 1
+      ? 'Home. The town is a square of nine places round you: ' +
+          kinds
+            .filter((k) => k !== 'yard' && k !== 'open')
+            .map((k) => (PLACEN[k] || k).toLowerCase())
+            .join(', ') +
+          ', and open ground between. The road runs north; gaps in the side walls lead east and west. Leave what you will not need on the shelves.'
+      : 'Home. The town lies north along the road, one place after another: ' +
+          kinds
+            .slice(1)
+            .map((k) => PLACEN[k] || k)
+            .join(', ') +
+          '. Walk or drive, it is all one road. Leave what you will not need on the shelves.',
   );
   planEnemies(g);
   barkScan(g);
@@ -234,7 +273,8 @@ function secEnter(g, j, first) {
       if (secLoose(e, m)) e.sec = null;
       else secFar(e, m);
     }
-    secShift(g, (was - j) * SEC.P);
+    const d = secOff(s, was, j);
+    secShift(g, d[1], d[0]);
   }
   const Sc = s.secs[j];
   s.sec = j;
@@ -242,7 +282,7 @@ function secEnter(g, j, first) {
   secPut(s, Sc.st);
   s.town.at = j;
   s.town.k = Sc.k;
-  s.town.home = j === 0 ? 1 : 0;
+  s.town.home = Sc.k === 'yard' ? 1 : 0;
   mscale(1);
   if (Sc.hill) s.zw.field.hill = Object.assign({}, Sc.hill);
   else delete s.zw.field.hill;
@@ -291,28 +331,37 @@ function secBand(g, force) {
     w = g.w,
     F = w.F,
     I = w.I,
-    base = SEC.P / 2 + SEC.pad;
+    base = SEC.P / 2 + SEC.pad,
+    grid = (s.town.cols || 1) > 1;
   let z0 = -base,
-    z1 = base;
+    z1 = base,
+    x0 = -base,
+    x1 = base;
+  const take = (x, z) => {
+    if (z - 6 < z0) z0 = z - 6;
+    if (z + 6 > z1) z1 = z + 6;
+    if (x - 6 < x0) x0 = x - 6;
+    if (x + 6 > x1) x1 = x + 6;
+  };
   for (let k = 0; k < w.nOrder; k++) {
     const i = w.order[k],
       fl = I[i * NI + IO.FL];
     if ((fl & (FL.F_ACTIVE | FL.F_STATIC | FL.F_SLEEP)) !== FL.F_ACTIVE) continue;
-    const z = F[i * S + O.PZ];
-    if (z - 6 < z0) z0 = z - 6;
-    if (z + 6 > z1) z1 = z + 6;
+    take(F[i * S + O.PX], F[i * S + O.PZ]);
   }
   for (const m of s.zw.mechs) {
     if (m.zfar || m.frozen) continue; // one of the dead on its feet and after him takes the band with it too
-    const z = m.hull.pos.z * 0.25;
-    if (z - 6 < z0) z0 = z - 6;
-    if (z + 6 > z1) z1 = z + 6;
+    take(m.hull.pos.x * 0.25, m.hull.pos.z * 0.25);
   }
   z0 = Math.max(z0, -base - SEC.out);
   z1 = Math.min(z1, base + SEC.out);
-  const B = w.band;
-  if (!force && B && Math.abs(B[0] - z0) < 3 && Math.abs(B[1] - z1) < 3 && z0 >= B[0] - 0.01 && z1 <= B[1] + 0.01 && (s.steps | 0) % 120) return;
-  w.setBand(z0, z1);
+  x0 = Math.max(x0, -base - SEC.out);
+  x1 = Math.min(x1, base + SEC.out);
+  if (!grid) (x0 = -1e9), (x1 = 1e9); // a town along one road: the band runs right across
+  const B = w.band,
+    same = (a, b, lo) => Math.abs(a - b) < 3 && (lo ? b >= a - 0.01 : b <= a + 0.01);
+  if (!force && B && same(B[0], z0, 1) && same(B[1], z1, 0) && (!grid || (same(B[2], x0, 1) && same(B[3], x1, 0))) && (s.steps | 0) % 120) return;
+  w.setBand(z0, z1, x0, x1);
 }
 // once a step, after the world's: which place he is in, the band, the dead of other places that something has reached, and a mission met
 function secStep(g) {
@@ -324,9 +373,14 @@ function secStep(g) {
     b = s.drive && e ? e.b : o ? o.b : -1;
   if (b >= 0) {
     const z = w.F[b * S + O.PZ],
-      lim = SEC.P / 2 + SEC.hys;
-    if (z > lim && s.sec < s.secs.length - 1) secEnter(g, s.sec + 1);
-    else if (z < -lim && s.sec > 0) secEnter(g, s.sec - 1);
+      x = w.F[b * S + O.PX],
+      lim = SEC.P / 2 + SEC.hys,
+      c = s.town.cols || 1,
+      cx = s.sec % c;
+    if (z > lim && s.sec + c < s.secs.length) secEnter(g, s.sec + c);
+    else if (z < -lim && s.sec - c >= 0) secEnter(g, s.sec - c);
+    else if (x > lim && cx < c - 1) secEnter(g, s.sec + 1);
+    else if (x < -lim && cx > 0) secEnter(g, s.sec - 1);
   }
   secBand(g, 0);
   // the dead of other places: any that something has reached is let go, and is no place's from then on
@@ -341,8 +395,8 @@ function secStep(g) {
     if (ze.zheld) continue; // held for being far behind him: let go by nearness only (below)
     if (ze.zsig !== secSig(ze, m)) {
       // something has reached it: a sound it could hear, a round, a blast, a body against it
-      const dz = (ze.sec - s.sec) * SEC.P; // what it has written down is about its own place's middle: put about this one's
-      for (const k of ['know', 'lk', 'goal', 'wander', 'inv', 'home']) if (Array.isArray(ze[k]) && ze[k].length >= 2 && k !== 'know') ze[k][1] += dz;
+      const d = secOff(s, ze.sec, s.sec); // what it has written down is about its own place's middle: put about this one's
+      secNotes(ze, d[0], d[1], 'know');
       ze.zfar = 0;
       m.zfar = 0;
       ze.sec = null;
@@ -350,20 +404,29 @@ function secStep(g) {
   }
   // THE DEAD THAT ARE AFTER HIM and have fallen far behind are outside the area: held as they are, and let go as they were when he is near again
   if (b >= 0 && (s.steps | 0) % 20 === 0) {
-    const hz = w.F[b * S + O.PZ];
+    const hz = w.F[b * S + O.PZ],
+      hx = w.F[b * S + O.PX],
+      c = s.town.cols || 1,
+      rows = Math.ceil(s.secs.length / c);
     for (const m of s.zw.mechs) {
       const ze = s.ents[m.eid];
       if (!ze || ze.t !== 'zdead') continue;
-      const d = Math.abs(m.hull.pos.z * 0.25 - hz);
+      const mz = m.hull.pos.z * 0.25,
+        mx = m.hull.pos.x * 0.25,
+        d = Math.max(Math.abs(mz - hz), c > 1 ? Math.abs(mx - hx) : 0);
       if (!ze.zfar && d > SEC.far && (ze.sec == null || ze.sec !== s.sec)) {
-        const k = Math.max(0, Math.min(s.secs.length - 1, s.sec + Math.round((m.hull.pos.z * 0.25) / SEC.P)));
-        for (const f of ['know', 'lk', 'goal', 'wander', 'inv', 'home']) if (Array.isArray(ze[f]) && ze[f].length >= 2) ze[f][1] -= (k - s.sec) * SEC.P;
+        const kr = Math.max(0, Math.min(rows - 1, ((s.sec / c) | 0) + Math.round(mz / SEC.P))),
+          kc = Math.max(0, Math.min(c - 1, (s.sec % c) + (c > 1 ? Math.round(mx / SEC.P) : 0))),
+          k = Math.min(s.secs.length - 1, kr * c + kc),
+          o2 = secOff(s, k, s.sec);
+        secNotes(ze, -o2[0], -o2[1]);
         ze.sec = k;
         secFar(ze, m);
         ze.zheld = 1;
         if (!m.frozen) secHold(m, 1);
       } else if (ze.zheld && d < SEC.near) {
-        for (const f of ['know', 'lk', 'goal', 'wander', 'inv', 'home']) if (Array.isArray(ze[f]) && ze[f].length >= 2) ze[f][1] += (ze.sec - s.sec) * SEC.P;
+        const o2 = secOff(s, ze.sec, s.sec);
+        secNotes(ze, o2[0], o2[1]);
         ze.zfar = m.zfar = 0;
         ze.zheld = 0;
         ze.sec = null;
@@ -405,4 +468,42 @@ function secView(g, on) {
     if (on && is) e.t = e.t.slice(1);
     else if (!on && !is) e.t = '~' + e.t;
   }
+}
+// (version 188) THE WAYS EAST AND WEST. Each place is walled; the road goes through the north and south walls. Between two places side by side a gap is
+// left in the wall they share (SEC.gw either side of its middle), with a short walled lane across the ground between them. Where along the wall: each place
+// is laid out once beforehand, as it will be, and the gap goes where the ground is clear furthest in from the wall on both sides (best of all, right to
+// the road), nearest the middle of the wall among the equal. gaps[j]: where the gap between place j and the one east of it lies, north of their middles.
+function secGaps(seed, T, kinds, cols, rows) {
+  const R = YARD / 2,
+    n = kinds.length,
+    navs = [],
+    gaps = new Array(n).fill(null);
+  for (let j = 0; j < n; j++) {
+    const w = new World(SEC.cap, SEC.jcap),
+      rz = (j / cols) | 0;
+    navs.push(buildMap(secSeed(seed, j), true, kinds[j], { w, rx: T.rx, half: SEC.P / 2, hx: SEC.P / 2, capS: rz === 0, capN: rz === rows - 1 }).M.nav);
+  }
+  // how far in from its wall on side sd (-1 west, 1 east) the ground of a place is clear, in a lane about z, as a part of the way to the road
+  const run = (nav, sd, z) => {
+    const need = Math.max(1, Math.floor(R - 1 - Math.abs(sd * (T.rx + sd * ROAD.hw))));
+    let k = 0;
+    for (; k < need; k++) {
+      const x = sd * (R - 1 - k);
+      let hit = 0;
+      for (let dz = -2; dz <= 2; dz++) if (nav[cellOf(x, z + dz)]) hit = 1;
+      if (hit) break;
+    }
+    return k / need;
+  };
+  for (let j = 0; j < n; j++) {
+    if (j % cols === cols - 1 || j + 1 >= n) continue;
+    let best = -1,
+      bz = 0;
+    for (let z = -R + 4.5; z <= R - 4.5; z += 1) {
+      const sc = Math.min(run(navs[j], 1, z), run(navs[j + 1], -1, z));
+      if (sc > best + 1e-9 || (Math.abs(sc - best) < 1e-9 && Math.abs(z) < Math.abs(bz))) (best = sc), (bz = z);
+    }
+    gaps[j] = bz;
+  }
+  return gaps;
 }

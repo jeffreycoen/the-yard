@@ -38,7 +38,7 @@ function boot1() {
       log = sv.log;
       opts = sv.opts || {};
     }
-    if (opts.town && !opts.town.kinds) {
+    if (opts.town && !(opts.town.kinds && opts.town.cols)) {
       seed = 0;
       log = [];
       opts = {};
@@ -184,6 +184,7 @@ function startReady(g, brief) {
   A.heldSent = null;
   A.prevF = new Float64Array(A.g.w.F.length);
   A.prevF.set(A.g.w.F);
+  A.orgX = A.g.s.orgX || 0;
   A.org = A.g.s.org || 0; /* (version 187) the whole town: where the world's middle lies along the road (townShiftPage) */
   const p = opPos();
   A.cam.tx = p[0];
@@ -453,12 +454,16 @@ function prevSet() {
 // the game has moved the whole world along the road, he having gone on into the next place (game/sectors.js): the view, the picture's memory and its marks go with it
 function townShiftPage() {
   const g = A.g,
-    dz = A.org - g.s.org;
+    dz = A.org - g.s.org,
+    dx = (A.orgX || 0) - (g.s.orgX || 0);
   A.org = g.s.org;
+  A.orgX = g.s.orgX || 0;
   A.cam.tz += dz;
   if (A.cam.fz != null) A.cam.fz += dz;
+  A.cam.tx += dx;
+  if (A.cam.fx != null) A.cam.fx += dx;
   A.prevF.set(g.w.F);
-  SCN.shift(A.sc, g, dz);
+  SCN.shift(A.sc, g, dz, dx);
   A.trails.length = 0;
   A.routes = {};
   A.cam.update();

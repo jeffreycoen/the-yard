@@ -73,7 +73,7 @@ function showBrief() {
           Gm.JEEP.need +
           ' litres of petrol, pour it into the tank, and drive out through the gate in the north wall. The jerry cans are marked in red on the map.</p>') +
         '<p><b>How it plays.</b> Everything happens in real time. The left stick moves you and the right stick aims; ATTACK fires. USE searches, opens and climbs into whatever is next to you. The dead see in a cone in front of them and hear every shot, so crouch, hide, or pick your fights. Treat your wounds before you bleed out, bring what you find back to the jeep, where you can make things at the trunk, and do not stay long: more of them wander in.</p>' +
-        '<p class="sub">Everything else, and the switches: Menu, How to play.</p><button class="big" id="go">Begin</button><button class="opt" id="tnw">Or start a town: the Yard, the road and the places along it</button><button class="opt" id="hp">How to play</button>',
+        '<p class="sub">Everything else, and the switches: Menu, How to play.</p><button class="big" id="go">Begin</button><button class="opt" id="tnw">Or start a town: the Yard and eight places round it, in a square</button><button class="opt" id="hp">How to play</button>',
     );
   m.querySelector('#go').onclick = () => {
     const fr = s0intro();

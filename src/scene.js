@@ -2856,12 +2856,14 @@
     }
     if (kind === K.HILL && REAL() && g.s.secs) {
       // (version 187) in the whole town a mound belongs to the place it stands in, drawn where that place lies along the road
-      const j = g.s.sec + Math.round(CF[b * S + 2] / Gm.SEC.P),
+      const cN = g.s.town.cols || 1,
+        jc = (g.s.sec % cN) + (cN > 1 ? Math.round(CF[b * S] / Gm.SEC.P) : 0),
+        j = jc < 0 || jc >= cN ? -1 : (((g.s.sec / cN) | 0) + Math.round(CF[b * S + 2] / Gm.SEC.P)) * cN + jc,
         Mj = g.s.secs[j] && g.s.secs[j].M;
       if (Mj && Mj.hill) {
         if (!(hillDrawnT & (1 << j))) {
           hillDrawnT = (hillDrawnT < 0 ? 0 : hillDrawnT) | (1 << j);
-          RR.pushMesh(hillMesh(Mj.hill), 0, 0, (j - g.s.sec) * Gm.SEC.P, 0, 0, 0, 1, 1, 1, 1, 0.42, 0.34, 0.27, MAT.ROCK, 1);
+          RR.pushMesh(hillMesh(Mj.hill), Gm.secOff(g.s, j, g.s.sec)[0], 0, Gm.secOff(g.s, j, g.s.sec)[1], 0, 0, 0, 1, 1, 1, 1, 0.42, 0.34, 0.27, MAT.ROCK, 1);
         }
         return;
       }
@@ -3152,13 +3154,16 @@
         cur = g.s.sec;
       build.sub = 1;
       try {
-        for (let j = Math.max(0, cur - 1); j <= Math.min(g.s.secs.length - 1, cur + 1); j++) {
-          const oz = (j - cur) * Gm.SEC.P;
+        for (let j = 0; j < g.s.secs.length; j++) {
+          const off = Gm.secOff(g.s, j, cur),
+            oz = off[1],
+            ox = off[0];
+          if (Math.abs(oz) > Gm.SEC.P + 1 || Math.abs(ox) > Gm.SEC.P + 1) continue; /* (version 188) the places round him, up to eight of them */
           g.M = g.s.secs[j].M;
           build.lamps = j === cur;
           const B = build(g);
-          for (const d of B.decor) (d[2] += oz), D.push(d);
-          for (const l of B.lamps) (j === cur || (l[2] += oz), L.push(l));
+          for (const d of B.decor) (d[2] += oz), (d[0] += ox), D.push(d);
+          for (const l of B.lamps) (j === cur || ((l[2] += oz), (l[0] += ox)), L.push(l));
         }
       } finally {
         g.M = M0;
@@ -3288,7 +3293,7 @@
         I = g.w.I;
       for (let b = 0; b < g.w.n; b++) {
         if (I[b * NI + IO.KD] !== K.WALL || !(I[b * NI + IO.FL] & FL.F_STATIC)) continue;
-        if (g.s.secs && (!build.lamps || Math.abs(F[b * S + 2]) > 1.5 * Gm.SEC.P)) continue; /* in the town: the walls of the three places round him, once */
+        if (g.s.secs && (!build.lamps || Math.abs(F[b * S + 2]) > 1.5 * Gm.SEC.P || ((g.s.town.cols || 1) > 1 && Math.abs(F[b * S]) > 1.5 * Gm.SEC.P))) continue; /* in the town: the walls of the three places round him, once */
         const o = b * S,
           hx = F[o + O.HX],
           hy = F[o + O.HY],
@@ -3716,10 +3721,11 @@
 
   // (version 187) the whole town's world has been moved along the road by dz (game/sectors.js): what the page itself keeps of places goes with it
   const DRAWFAR = 70; // m along the road from the view: further than this nothing of the town is drawn (my number)
-  function shift(SC, g, dz) {
-    for (const p of parts) p.z += dz;
-    for (const f of flashes) if (f.z != null) f.z += dz;
-    for (const k of ['scorch', 'marks', 'splat', 'tracks']) for (const q of SC[k] || []) if (Array.isArray(q)) q[1] += dz;
+  function shift(SC, g, dz, dx) {
+    dx = dx || 0;
+    for (const p of parts) (p.z += dz), (p.x += dx);
+    for (const f of flashes) if (f.z != null) (f.z += dz), (f.x += dx);
+    for (const k of ['scorch', 'marks', 'splat', 'tracks']) for (const q of SC[k] || []) if (Array.isArray(q)) (q[1] += dz), (q[0] += dx);
     LASTP.clear();
     const B = build(g);
     SC.decor = B.decor;
@@ -3757,12 +3763,15 @@
       pv = cull && cam.persp ? viewCone(cam) : null;
     hillDrawnT = -1; // the hill surface goes in once each time the scene is filled
     const far = g.s.secs && cam ? DRAWFAR : 0,
+      farX = far && (g.s.town.cols || 1) > 1,
+      camX = cam ? cam.tx : 0,
       camZ = cam ? cam.tz : 0;
     for (let pass = 0; pass < 2; pass++) {
       for (let b = 0; b < w.n; b++) {
         const fl = I[b * NI + IO.FL];
         if (!(fl & FL.F_ACTIVE)) continue;
-        if (far && (F[b * S + 2] - camZ > far || camZ - F[b * S + 2] > far) && F[b * S + O.HZ] < 10) continue; /* (version 187) the whole town: nothing further along the road than DRAWFAR is drawn */
+        if (far && (F[b * S + 2] - camZ > far || camZ - F[b * S + 2] > far) && F[b * S + O.HZ] < 10) continue;
+        if (farX && (F[b * S] - camX > far || camX - F[b * S] > far) && F[b * S + O.HX] < 10) continue; /* (version 187) the whole town: nothing further along the road than DRAWFAR is drawn */
         const isOp = I[b * NI + IO.KD] === K.OP;
         if ((pass === 0) !== isOp) continue;
         setBody(F, prevF, alpha, b, fl & FL.F_STATIC);

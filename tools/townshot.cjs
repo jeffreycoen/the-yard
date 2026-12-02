@@ -1,4 +1,4 @@
-// browser: a new town from the opening card, the Yard, then the jeep put near the north gap moving north so it goes on into the next place, and on again.
+// browser: a new town from the opening card, its map, the Yard, then he is set at the east gap, in the place east of home, and in the place north of that.
 // args: outdir phone|desktop dsf [version label]
 const { chromium } = require('playwright');
 const path = require('path');
@@ -18,42 +18,54 @@ const path = require('path');
   const shot = (n) => p.screenshot({ path: out + '/' + v + '-' + nm + '-' + n + '.png' });
   await p.goto('file://' + path.join(__dirname, '../src', 'index.html') + (process.env.Q || ''));
   await p.waitForSelector('#tnw', { timeout: 60000 });
-  await p.click('#tnw');
+  await p.click('#tnw', { noWaitAfter: true, timeout: 600000 });
   const t0 = Date.now();
   await p.waitForFunction(() => G.app.A.g && G.app.A.g.s.secs && document.querySelector('#go'), null, { timeout: 600000 });
   console.log('town built in the browser in', Date.now() - t0, 'ms');
   await p.waitForTimeout(500);
   await shot('1-card');
   console.log('town', await p.evaluate(() => JSON.stringify(G.app.A.g.s.secs.map((q) => q.k))));
+  // the map of the square, from the card
+  await p.click('#tmv');
+  await p.waitForTimeout(400);
+  await shot('1b-map');
+  await p.click('#tx');
+  await p.waitForTimeout(300);
   await p.click('#go');
   await p.waitForTimeout(4000);
   await shot('2-home');
-  // the jeep with him in it, set on the road near the north gap moving north at 8 m/s, as if driven there (the drive itself is checked in node by town-test.cjs)
-  const hop = () =>
-    p.evaluate(() => {
-      const g = G.app.A.g,
-        Gm = G.game,
-        e = Gm.jeepOf(g),
-        w = g.w,
-        F = w.F,
-        S = G.core.S;
-      if (!g.s.drive) Gm.jeepSeatNow(g, e);
-      const dz = 23 - F[e.b * S + 2],
-        dx = g.M.road.x - F[e.b * S];
-      for (const b of [e.b, e.scr].concat(e.wh, [Gm.op(g).b])) {
-        w.setPos(b, F[b * S] + dx, F[b * S + 1], F[b * S + 2] + dz);
-        w.setVel(b, 0, 0, 8);
-      }
-      const gun = Gm.op(g).gun;
-      if (gun) w.setPos(gun.b, F[gun.b * S] + dx, F[gun.b * S + 1], F[gun.b * S + 2] + dz);
-    });
-  for (let k = 1; k <= (+process.env.HOPS || 2); k++) {
-    await hop();
-    await p.waitForFunction((k) => G.app.A.g.s.sec === k, k, { timeout: 600000 });
-    await p.waitForTimeout(3000);
-    console.log('in place', k, await p.evaluate(() => JSON.stringify({ k: G.app.A.g.s.town.k, z: G.app.A.g.w.F[G.game.jeepOf(G.app.A.g).b * G.core.S + 2].toFixed(1), area: G.app.A.g.w.nOrder, live: G.game.zEnts(G.app.A.g).length, fps: document.getElementById('fps') && document.getElementById('fps').textContent })));
-    await shot(2 + k + '-place' + k);
-  }
+  // he is set down on foot at a spot (a test's liberty; the walk through every gap is checked in node by town-walk.cjs)
+  const put = (x, z) =>
+    p.evaluate(
+      ([x, z]) => {
+        const g = G.app.A.g,
+          o = G.game.op(g),
+          w = g.w,
+          F = w.F,
+          S = G.core.S,
+          dx = x - F[o.b * S],
+          dz = z - F[o.b * S + 2];
+        for (const b of [o.b].concat(o.gun ? [o.gun.b] : [])) (w.setPos(b, F[b * S] + dx, F[b * S + 1], F[b * S + 2] + dz), w.setVel(b, 0, 0, 0));
+      },
+      [x, z],
+    );
+  const gap = (sx) => p.evaluate((sx) => ((G.app.A.g.M.sideGaps || []).find((v) => v[0] === sx) || [])[1], sx);
+  const info = async (n) =>
+    console.log(n, await p.evaluate(() => JSON.stringify({ sec: G.app.A.g.s.sec + 1, k: G.app.A.g.s.town.k, area: G.app.A.g.w.nOrder, live: G.game.zEnts(G.app.A.g).length, fps: document.getElementById('fps') && document.getElementById('fps').textContent })));
+  const gz = await gap(1);
+  await put(16, gz);
+  await p.waitForTimeout(3000);
+  await shot('3-east-gap');
+  await put(26.5, gz);
+  await p.waitForFunction(() => G.app.A.g.s.sec === 2, null, { timeout: 600000 });
+  await p.waitForTimeout(3000);
+  await info('east of home');
+  await shot('4-east-place');
+  await put(await p.evaluate(() => G.app.A.g.M.road.x), 26.5);
+  await p.waitForFunction(() => G.app.A.g.s.sec === 5, null, { timeout: 600000 });
+  await p.waitForTimeout(3000);
+  await info('north of that');
+  await shot('5-north-place');
   console.log('errors', errs.length ? errs.join('\n') : 'none');
   await b.close();
 })();

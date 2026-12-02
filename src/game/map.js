@@ -27,7 +27,7 @@ function buildMap(seed, yard, place, tw) {
     ents.push(o);
     return o;
   };
-  w.addBox(0, -1, 0, HW, 1, tw ? tw.half : HH, 0, { kind: K.GROUND, friction: 0.8, noSight: false });
+  w.addBox(0, -1, 0, tw && tw.hx ? tw.hx : HW, 1, tw ? tw.half : HH, 0, { kind: K.GROUND, friction: 0.8, noSight: false });
   const wall = (x, z, hx, hz, hy, kind, opt) => {
     hy = hy || 1.5;
     const b = w.addBox(x, hy, z, hx, hy, hz, 0, Object.assign({ kind: kind || K.WALL, friction: 0.6 }, opt || {}));
@@ -54,8 +54,19 @@ function buildMap(seed, yard, place, tw) {
       wall((-R - 0.5 + a) / 2, zz, (a + R + 0.5) / 2, 0.25, 1.1);
       wall((b + R + 0.5) / 2, zz, (R + 0.5 - b) / 2, 0.25, 1.1);
     }
-    wall(-R - 0.25, 0, 0.25, R, 1.1);
-    wall(R + 0.25, 0, 0.25, R, 1.1);
+    for (const sx of [-1, 1]) {
+      const gz = tw ? (sx < 0 ? tw.gapW : tw.gapE) : null;
+      if (gz == null) {
+        wall(sx * (R + 0.25), 0, 0.25, R, 1.1);
+        continue;
+      }
+      /* (version 188) the town is a square of places: a gap in this wall to the place beside it, and a short walled lane over the ground between (sectors.js) */
+      const gw = SEC.gw;
+      wall(sx * (R + 0.25), (-R + gz - gw) / 2, 0.25, (gz - gw + R) / 2, 1.1);
+      wall(sx * (R + 0.25), (gz + gw + R) / 2, 0.25, (R - gz - gw) / 2, 1.1);
+      for (const sg of [-1, 1]) wall((sx * (R + 0.5 + tw.hx)) / 2, gz + sg * (gw + 0.25), (tw.hx - R - 0.5) / 2, 0.25, 1.1);
+      (M.sideGaps || (M.sideGaps = [])).push([sx, gz]);
+    }
     /* (version 123) OUTSIDE THE GAPS the road runs on between walls to where the ground ends (HH), and is closed there by a line of concrete road barriers, 0.9 m
        high: before, the jeep (or he on foot) went out through either gap, on along the road, and off the edge of the world, and fell. Static, as the yard's own
        walls are: they are where the map ends. */
