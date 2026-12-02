@@ -212,7 +212,7 @@ function recText() {
     lines.push(
       'Game time ran at ' +
         Math.min(100, (100 * st) / (sec * 60)).toFixed(0) +
-        '% of real time (version 170: it slows when physics is heavy)',
+        '% of real time (version 171: it slows when physics is heavy)',
     );
   }
   lines.push('');
