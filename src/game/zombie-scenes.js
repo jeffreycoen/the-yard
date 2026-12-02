@@ -257,6 +257,13 @@ function zsPlace(g, ent) {
       else mechSync(g, zOf(g, e));
       continue;
     }
+    if (q.k === 'bench') {
+      const ce = zsBenchBuild(g, ent, q);
+      e.scene = { k: 'bench', x: q.x, z: q.z, yaw: q.yaw, counter: q.counter, ce: ce.id };
+      if (!zsBeginTill(g, e, zOf(g, e))) e.scene = null;
+      else mechSync(g, zOf(g, e));
+      continue;
+    }
     if (q.k === 'till') {
       const ce = zsTillBuild(g, ent, q);
       e.scene = { k: 'till', x: q.x, z: q.z, yaw: q.yaw, counter: q.counter, ce: ce.id };
@@ -383,7 +390,7 @@ function zsStep(g, e, m, first) {
   if (S1.k === 'work') return zsWorkStep(g, e, m, first);
   if (S1.k === 'prone') return zsProneStep(g, e, m, first);
   if (S1.k === 'door') return zsDoorStep(g, e, m, first);
-  if (S1.k === 'till') return zsTillStep(g, e, m, first);
+  if (S1.k === 'till' || S1.k === 'bench') return zsTillStep(g, e, m, first);
   const o = op(g),
     st = S1.seat;
   // what it notices: him (it gets up), or a sound that is not his (it lifts its head toward it and settles)
@@ -1637,7 +1644,7 @@ function zsDoorStep(g, e, m, first) {
 // the counter, its head comes round, and it walks (round the counter, or into it: then physics). A hit or touch hands it to physics.
 // The counter and the till are real bodies: a counter 1.0 m long, 0.5 m deep, its top at 0.92 m, 60 kg; a till 0.36 x 0.14 x 0.32 m, 7 kg, on it.
 ZS.till = {
-  ahead: 0.5, // m from where it stands to the counter's middle
+  ahead: 0.6, // m from where it stands to the counter's middle (its knees clear of it)
   ctr: { hx: 0.5, hy: 0.46, hz: 0.25, kg: 60, col: [0.36, 0.27, 0.2] },
   reg: { hx: 0.18, hy: 0.07, hz: 0.16, kg: 7, col: [0.16, 0.16, 0.17], at: -0.27 }, // at: m along the counter to its right
   stoop: 0.5, // rad its trunk is bowed, under the ceiling
@@ -1721,7 +1728,7 @@ function zsBeginTill(g, e, m) {
     bT: 0,
     ph: 0,
     scene: {
-      k: 'till',
+      k: sc.k,
       ph: 'serve',
       t: 0,
       own: ce.parts.slice(),
@@ -1750,7 +1757,7 @@ function zsTillStep(g, e, m, first) {
   const zw = g.s.zw,
     A = m._zwA,
     S1 = A.scene,
-    T = ZS.till,
+    T = S1.k === 'bench' ? ZS.bench : ZS.till,
     dt = first ? 0 : DT,
     o = op(g),
     fx = C.fm.sin(A.yaw),
@@ -1768,7 +1775,7 @@ function zsTillStep(g, e, m, first) {
     }
   }
   const gy = zwGround(zw, A.x, A.z),
-    fh = m.links[ZWARM.L[2]].hx * MS + 0.01,
+    fh = Math.max(m.links[ZWARM.L[2]].hx, m.links[ZWARM.L[2]].hz) * MS + 0.015,
     top = 2 * T.ctr.hy,
     cx = S1.counter[0],
     cz = S1.counter[1],
@@ -1780,9 +1787,69 @@ function zsTillStep(g, e, m, first) {
     bow = T.stoop,
     hands = null,
     w = 1;
-  const restL = on(0.36, -T.ctr.hz + 0.1, 0),
+  const restL = S1.k === 'bench' ? on(T.reg.at + 0.17, -0.04, 0) : on(0.36, -T.ctr.hz + 0.1, 0),
     restR = on(-0.05, -T.ctr.hz + 0.08, 0);
-  if (S1.ph === 'serve') {
+  if (S1.ph === 'serve' && S1.k === 'bench') {
+    // (version 181) the mechanic's round: the wrench, the hammer, a reach along the bench, its head hung
+    const TT0 = T.times.map((t, i) =>
+        i === 6 ? t * (0.5 + 1.2 * v(1)) : i === 1 || i === 3 ? t * (0.7 + 0.6 * v(i + 1)) : t,
+      ),
+      TT = TT0.reduce((a, b) => a + b, 0);
+    if (!S1.stir) S1.rt += dt;
+    if (S1.rt >= TT) {
+      S1.rt -= TT;
+      S1.n++;
+    }
+    const t = S1.rt,
+      c = [0];
+    for (const x of TT0) c.push(c[c.length - 1] + x);
+    const seg = Math.max(0, c.findIndex((x, i) => i > 0 && t < x) - 1),
+      k = zsSm((t - c[seg]) / TT0[seg]),
+      u = (t - c[seg]) / TT0[seg],
+      vt = 2 * T.reg.hy,
+      wa = on(T.reg.at - 0.13, -0.1, vt + 0.02), // the wrench on the work in the vise
+      wb = on(T.reg.at - 0.2, -0.17, vt + 0.06), // the end of a pull
+      ham = on(-0.45, 0.06, 0), // where the hammer lies
+      hit = on(T.reg.at - 0.02, -0.02, vt + 0.03), // where it strikes
+      far = on(-0.62, 0.14 + 0.06 * v(7), 0); // along the bench for another tool
+    let R = restR;
+    if (seg === 0) R = lerp(restR, wa, k);
+    else if (seg === 1) {
+      // short pulls on the wrench, each out and back
+      const pulls = 4 + ((v(3) * 3) | 0),
+        f = (u * pulls) % 1;
+      R = lerp(wa, wb, f < 0.55 ? zsSm(f / 0.55) : 1 - zsSm((f - 0.55) / 0.45));
+    } else if (seg === 2) {
+      R = lerp(wa, ham, k);
+      R.y += (0.1 / MS) * C.fm.sin(C.fm.PI * k);
+    } else if (seg === 3) {
+      // beating on the work: raised slowly, brought down fast
+      const blows = 3 + ((v(4) * 3) | 0),
+        f = (u * blows) % 1,
+        up = f < 0.7 ? zsSm(f / 0.7) : f < 0.82 ? 1 - (f - 0.7) / 0.12 : 0;
+      R = { x: hit.x - fx * (0.06 / MS) * up, y: hit.y + (0.3 / MS) * up, z: hit.z - fz * (0.06 / MS) * up };
+      if (u < 0.12) R = lerp(ham, R, zsSm(u / 0.12));
+    } else if (seg === 4) {
+      R = lerp(hit, far, k);
+      R.y += (0.08 / MS) * C.fm.sin(C.fm.PI * k);
+    } else if (seg === 5) {
+      R = lerp(far, restR, k);
+      R.y += (0.06 / MS) * C.fm.sin(C.fm.PI * k);
+    } else {
+      // its head hung over the bench
+      bow = T.stoop + 0.12 + 0.04 * C.fm.sin((t - c[6]) * 1.7);
+    }
+    tw = seg === 2 || seg === 4 ? -0.2 : seg === 5 ? -0.1 : 0;
+    hands = { L: restL, R };
+    if (S1.stir) {
+      const Q = S1.stir;
+      Q.t += dt;
+      const kk = Q.t < 0.5 ? zsSm(Q.t / 0.5) : Q.t < 2.5 ? 1 : 1 - zsSm((Q.t - 2.5) / 1.0);
+      tw += (zsTurnTo(A, Q.x, Q.z) - tw) * kk;
+      bow += (T.stoop - 0.15 - bow) * kk;
+      if (Q.t > 3.5) S1.stir = null;
+    }
+  } else if (S1.ph === 'serve') {
     const TT0 = T.times.map((t, i) => (i === 7 ? t * (0.5 + 1.2 * v(1)) : i === 5 ? t * (0.6 + 0.8 * v(2)) : t)),
       TT = TT0.reduce((a, b) => a + b, 0);
     if (!S1.stir) S1.rt += dt;
@@ -1798,7 +1865,7 @@ function zsTillStep(g, e, m, first) {
       pick = on(0.12 + 0.08 * (v(3) - 0.5), 0.02 + 0.08 * v(4), 0),
       over = on(T.reg.at + 0.1, -T.reg.hz - 0.06, 0.14),
       put = on(-0.02, 0.14 + 0.06 * v(5), 0),
-      keys = on(T.reg.at, -T.reg.hz * 0.4, 2 * T.reg.hy + 0.01);
+      keys = on(T.reg.at, -T.reg.hz * 0.4, 2 * T.reg.hy + 0.025);
     let R = restR;
     if (seg === 0) R = lerp(restR, pick, k);
     else if (seg === 1) R = { x: pick.x, y: pick.y - (0.02 / MS) * C.fm.sin(C.fm.PI * k), z: pick.z };
@@ -1869,4 +1936,62 @@ function zsTillStep(g, e, m, first) {
     }
   zsApply(g, m, root, rq, ang, first);
   if (S1.ph === 'out' && S1.t >= T.out[0] + T.out[1] + T.out[2]) zsStood(g, e, m);
+}
+
+// (version 181) THE MECHANIC: one of the dead still at the garage's workbench, stooped under the low roof, its left hand holding down something on the
+// bench that is not there. Round after round its right hand works a wrench (short pulls, each back and forth), then takes up a hammer and beats on the
+// work, then reaches along the bench for another tool and back; between rounds it stands with its head hung over the bench. Each round a little
+// different. A sound that is not his: it stops, its head turns toward it a while. Once it has noticed him: it stops dead, its hands come off the bench,
+// its head comes round, and it walks. A hit or touch hands it to physics. The bench is a real body: 1.4 m long, 0.55 m deep, its top at 0.9 m, 45 kg.
+ZS.bench = {
+  ahead: 0.6, // m from where it stands to the bench's middle (its knees clear of it)
+  x: -0.2, // m across the garage (its own frame) the bench's middle stands
+  ctr: { hx: 0.7, hy: 0.45, hz: 0.275, kg: 45, col: [0.3, 0.3, 0.28] },
+  reg: { hx: 0.08, hy: 0.06, hz: 0.09, kg: 9, col: [0.2, 0.26, 0.32], at: 0.1 }, // at: m along the bench to its left
+  stoop: 0.55,
+  sink: 0.05,
+  times: [0.5, 2.6, 0.6, 1.8, 0.7, 1.2, 2.0], // s: to the wrench, pulling, to the hammer, beating, reaching along, back, hanging its head
+  out: [0.3, 0.6, 0.4],
+};
+function zsBenchBuild(g, ent, sc) {
+  const w = g.w,
+    T = ZS.bench,
+    fx = C.fm.sin(sc.yaw),
+    fz = C.fm.cos(sc.yaw),
+    q = yawQ(fx, fz),
+    lx = C.fm.cos(sc.yaw),
+    lz = -C.fm.sin(sc.yaw),
+    [cx, cz] = sc.counter,
+    e = ent({ t: 'bench', st: ST.OK, col: T.ctr.col, parts: [] });
+  const c = w.addBox(cx, T.ctr.hy, cz, T.ctr.hx, T.ctr.hy, T.ctr.hz, T.ctr.kg, {
+    kind: K.CRATE,
+    friction: 0.6,
+    restitution: 0.05,
+    angDamp: 0.2,
+    q,
+  });
+  w.I[c * NI + IO.OW] = e.id;
+  e.b = c;
+  e.parts.push(c);
+  const r = w.addBox(
+    cx + lx * T.reg.at,
+    2 * T.ctr.hy + T.reg.hy,
+    cz + lz * T.reg.at,
+    T.reg.hx,
+    T.reg.hy,
+    T.reg.hz,
+    T.reg.kg,
+    {
+      kind: K.CRATE,
+      friction: 0.6,
+      restitution: 0.05,
+      angDamp: 0.2,
+      q,
+    },
+  );
+  const re = ent({ t: 'vise', st: ST.OK, col: T.reg.col, b: r });
+  w.I[r * NI + IO.OW] = re.id;
+  e.parts.push(r);
+  for (const b of e.parts) w.I[b * NI + IO.FL] |= FL.F_SLEEP;
+  return e;
 }
