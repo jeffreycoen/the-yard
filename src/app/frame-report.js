@@ -206,6 +206,15 @@ function recText() {
     'Frames a second: ' + (n / sec).toFixed(0) + ' average, ' + (1000 / p90).toFixed(0) + ' in the slowest tenth',
   );
   lines.push('Frames slower than 30 a second: ' + ((100 * slow) / n).toFixed(0) + '%');
+  {
+    let st = 0;
+    for (let j = 0; j < n; j++) st += at(j, RF.steps);
+    lines.push(
+      'Game time ran at ' +
+        Math.min(100, (100 * st) / (sec * 60)).toFixed(0) +
+        '% of real time (version 170: it slows when physics is heavy)',
+    );
+  }
   lines.push('');
   const f = (x) => (x < 10 ? x.toFixed(1) : x.toFixed(0)).padStart(5);
   const row = (name, k, worst) =>

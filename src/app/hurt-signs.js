@@ -112,4 +112,4 @@ function sickShow(g) {
     c._t = txt;
   }
 }
-const FRAMEB = 30; // ms of game steps a frame may spend before it lets the rest go (version 71). The steps themselves are the same; only how many run per frame changes
+const FRAMEB = 16; // ms of game steps a frame may spend before it lets the rest go (version 71; 30 before version 170, Jeff's card "Let game time slow a little when physics is heavy, for smoother frames?": heavy moments now play a little slower instead of the picture dropping to 19 frames a second). The steps themselves are the same; only how many run per frame changes
