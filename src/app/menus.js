@@ -73,7 +73,9 @@ function showMenu() {
   const m = modal(
     '<h2>Menu</h2><button class="opt" id="mlk">Interface: ' + LOOKN[LOOK] + ' (tap for the next)</button><button class="opt" id="mb">How to play</button><button class="opt" id="mr">Restart this map</button><button class="opt" id="mn">New mission (new map)</button><button class="opt" id="mcam">Camera: ' +
       (A.chase ? 'behind him (chase)' : 'overhead') +
-      ' (tap to change)</button><button class="opt" id="ms">Sound: ' +
+      ' (tap to change)</button><button class="opt" id="mres">Picture sharpness: ' +
+      RESN[resScale()] +
+      ' (tap for the next)</button><button class="opt" id="ms">Sound: ' +
       (AU.on ? 'on' : 'off') +
       '</button><button class="opt" id="mj">Rocket flames: ' +
       (A.jets ? 'shown' : 'hidden') +
@@ -98,6 +100,16 @@ function showMenu() {
     m.querySelector('#mlk').textContent = 'Interface: ' + LOOKN[LOOK] + ' (tap for the next)';
   }; /* (version 131) today's look, Quiet or Field kit (looks.js) */
   m.querySelector('#mb').onclick = showHelp;
+  m.querySelector('#mres').onclick = () => {
+    const K = [1, 0.75, 0.5],
+      k = K[(K.indexOf(resScale()) + 1) % K.length];
+    try {
+      localStorage.setItem('yard.res', String(k));
+    } catch (e) {}
+    resize();
+    recClear();
+    m.querySelector('#mres').textContent = 'Picture sharpness: ' + RESN[resScale()] + ' (tap for the next)';
+  }; /* (version 168) start.js resize; the frame report starts again, so it shows the new sharpness alone */
   m.querySelector('#mcam').onclick = () => {
     chaseSet(!A.chase);
     hideModal();

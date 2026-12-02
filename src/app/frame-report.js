@@ -168,7 +168,9 @@ function recText() {
       ' · interface ' +
       (typeof LOOKN !== 'undefined' ? LOOKN[LOOK] : '?') +
       (A.fog ? ' · fog of war' : '') +
-      (A.lampsOff ? ' · lamps off' : ''),
+      (A.lampsOff ? ' · lamps off' : '') +
+      ' · sharpness ' +
+      RESN[resScale()],
   );
   if (n < 30) {
     lines.push('');

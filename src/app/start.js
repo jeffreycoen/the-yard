@@ -355,6 +355,8 @@ function snapSave(force) {
   if (!g || !g.s || !g.s.yard || A.snapBusy || A.snapOff) return;
   if (!force && (g.s.steps | 0) - (A.snapAt | 0) < 900)
     return; /* every 15 s of game time, and whenever the page is hidden or closed: taking it costs a phone a moment, so not at every 5 s save */
+  if (!force && G.pf.nPhys > 0 && (g.s.steps | 0) - (A.snapAt | 0) < 3600)
+    return; /* (version 168) not while any of the dead is in full physics (a fight), unless a minute has gone by: taking it and storing it held his phone's picture still for about a tenth of a second (frame report, version 165) */
   A.snapAt = g.s.steps | 0;
   let rec;
   try {
@@ -387,8 +389,18 @@ if (typeof document !== 'undefined')
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && A.g && A.g.s && A.g.s.yard) save(true);
   }); /* (version 83) the game is saved as the page is hidden or closed, so the longer gap between timed saves loses nothing */
+// (version 168) PICTURE SHARPNESS, in the menu: the picture drawn at the screen's own sharpness (up to 2 points a pixel), or at three quarters or half of
+// that, for the graphics chip to fill fewer points; the browser stretches it to the screen. Kept in this browser (yard.res).
+const RESN = { 1: 'full', 0.75: 'three quarters', 0.5: 'half' };
+function resScale() {
+  let k = 1;
+  try {
+    k = +(new URLSearchParams(location.search).get('res') || localStorage.getItem('yard.res') || 1);
+  } catch (e) {}
+  return RESN[k] ? k : 1;
+}
 function resize() {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(2, window.devicePixelRatio || 1) * resScale();
   const w = window.innerWidth,
     h = window.innerHeight;
   A.cv.width = Math.round(w * dpr);
