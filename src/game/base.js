@@ -9,6 +9,20 @@ const C = G.core,
   IO = C.IO,
   FL = C.FLAG;
 const DT = C.DT;
+// (version 163) THE FRAME RECORDER's clock (page: app/frame-report.js). Only read while PF.on is set, and nothing the game decides reads it, so play is unchanged.
+const PF = (G.pf = G.pf || {
+  on: 0,
+  zPhys: 0,
+  zTouch: 0,
+  zThink: 0,
+  yard: 0,
+  nPhys: 0,
+  nNear: 0,
+  nDown: 0,
+  nScript: 0,
+  nHeld: 0,
+});
+const pfNow = typeof performance !== 'undefined' ? () => performance.now() : () => 0;
 
 // ---- kinds (stored in the body's kind slot) ----
 const K = {

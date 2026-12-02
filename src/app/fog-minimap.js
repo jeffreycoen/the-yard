@@ -278,6 +278,8 @@ G.app = {
   stickVec,
   twinSlice0,
   chaseSet,
+  showRec,
+  recText,
   showHelp,
   tagEnt,
   showBrief,
