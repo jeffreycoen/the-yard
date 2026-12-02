@@ -274,6 +274,9 @@ function statsText() {
   );
 }
 G.app = {
+  stickVec,
+  twinSlice0,
+  chaseSet,
   showHelp,
   tagEnt,
   showBrief,

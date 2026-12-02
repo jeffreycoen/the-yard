@@ -2,6 +2,7 @@
 (function (G) {
   'use strict';
   const PITCH = 0.72; // radians above the horizon (fixed)
+  const CHASE_FAR = 60; // (version 158) the chase camera: how far round the point it looks at things are drawn, in metres
   function Camera() {
     this.tx = 0;
     this.tz = -20;
@@ -11,11 +12,17 @@
     this.h = 800;
     this.minZoom = 3;
     this.maxZoom = 40;
+    this.persp = 0; // (version 158) 1: the chase camera (a lens with perspective; see update)
+    this.ty = 0;
+    this.dist = 6;
+    this.fov = 1.0;
+    this.cpitch = 0.4;
     this.update();
   }
   Camera.prototype.update = function () {
-    const cp = Math.cos(PITCH),
-      sp = Math.sin(PITCH),
+    const pt = this.persp ? this.cpitch : PITCH,
+      cp = Math.cos(pt),
+      sp = Math.sin(pt),
       sy = Math.sin(this.yaw),
       cy = Math.cos(this.yaw);
     this.back = [sy * cp, sp, cy * cp];
@@ -25,8 +32,17 @@
     this.up = [b[1] * r[2] - b[2] * r[1], b[2] * r[0] - b[0] * r[2], b[0] * r[1] - b[1] * r[0]];
     this.halfH = this.zoom;
     this.halfW = (this.zoom * this.w) / this.h;
+    if (this.persp) {
+      // (version 158) THE CHASE CAMERA: a lens with perspective, set this.dist behind and above the point it looks at (tx, ty, tz). zoom is the half height of
+      // the view at that point, so sizes in metres per pixel read as before there; halfW and halfH are wide, so the cutting of what is off the screen
+      // (made for the flat view) leaves everything within CHASE_FAR of the point drawn
+      this.ten = Math.tan(this.fov / 2);
+      this.zoom = this.dist * this.ten;
+      this.halfH = this.halfW = CHASE_FAR;
+    }
   };
   Camera.prototype.viewProj = function (out) {
+    if (this.persp) return this.viewProjP(out);
     // column-major 4x4: ortho of the camera frame centered at target
     const r = this.right,
       u = this.up,
@@ -57,8 +73,60 @@
     out[15] = 1;
     return out;
   };
+  Camera.prototype.eyeAt = function () {
+    // the chase camera's eye, from the point it looks at as it is now (so a shake of tx, tz moves it too)
+    const b = this.back;
+    return [this.tx + b[0] * this.dist, this.ty + b[1] * this.dist, this.tz + b[2] * this.dist];
+  };
+  Camera.prototype.viewProjP = function (out) {
+    // (version 158) the chase camera's lens: looking along -back from the eye, fov high, near 0.15 m, far 250 m
+    const r = this.right,
+      u = this.up,
+      b = this.back,
+      e = this.eyeAt(),
+      f = 1 / this.ten,
+      fa = f * (this.h / this.w),
+      n = 0.15,
+      fr = 250,
+      A2 = (fr + n) / (n - fr),
+      B2 = (2 * fr * n) / (n - fr),
+      re = r[0] * e[0] + r[1] * e[1] + r[2] * e[2],
+      ue = u[0] * e[0] + u[1] * e[1] + u[2] * e[2],
+      be = b[0] * e[0] + b[1] * e[1] + b[2] * e[2];
+    out[0] = r[0] * fa;
+    out[4] = r[1] * fa;
+    out[8] = r[2] * fa;
+    out[12] = -re * fa;
+    out[1] = u[0] * f;
+    out[5] = u[1] * f;
+    out[9] = u[2] * f;
+    out[13] = -ue * f;
+    out[2] = b[0] * A2;
+    out[6] = b[1] * A2;
+    out[10] = b[2] * A2;
+    out[14] = -be * A2 + B2;
+    out[3] = -b[0];
+    out[7] = -b[1];
+    out[11] = -b[2];
+    out[15] = be;
+    return out;
+  };
   Camera.prototype.project = function (x, y, z) {
     // world -> screen pixels
+    if (this.persp) {
+      const e = this.eyeAt(),
+        dx = x - e[0],
+        dy = y - e[1],
+        dz = z - e[2],
+        r = this.right,
+        u = this.up,
+        b = this.back,
+        zv = -(b[0] * dx + b[1] * dy + b[2] * dz);
+      if (zv < 0.05) return [-1e5, -1e5]; // behind the lens: off the screen
+      const nx = (r[0] * dx + r[1] * dy + r[2] * dz) / (zv * this.ten * (this.w / this.h)),
+        ny = (u[0] * dx + u[1] * dy + u[2] * dz) / (zv * this.ten);
+      return [(nx + 1) * 0.5 * this.w, (1 - ny) * 0.5 * this.h];
+    }
     const dx = x - this.tx,
       dy = y,
       dz = z - this.tz;
@@ -73,6 +141,20 @@
     h = h || 0;
     const nx = (sx / this.w) * 2 - 1,
       ny = 1 - (sy / this.h) * 2;
+    if (this.persp) {
+      // (version 158) along the ray from the eye through that pixel to the plane; above the horizon, the point CHASE_FAR out along the ground that way
+      const r = this.right,
+        u = this.up,
+        b = this.back,
+        e = this.eyeAt(),
+        kx = nx * this.ten * (this.w / this.h),
+        ky = ny * this.ten,
+        d = [r[0] * kx + u[0] * ky - b[0], r[1] * kx + u[1] * ky - b[1], r[2] * kx + u[2] * ky - b[2]];
+      let t = d[1] < -1e-4 ? (h - e[1]) / d[1] : 1e9;
+      const fl = Math.hypot(d[0], d[2]) || 1;
+      if (t * fl > CHASE_FAR * 2) t = (CHASE_FAR * 2) / fl;
+      return [e[0] + d[0] * t, h, e[2] + d[2] * t];
+    }
     const r = this.right,
       u = this.up,
       b = this.back;

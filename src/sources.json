@@ -81,6 +81,7 @@
       "focus.js",
       "input.js",
       "intro-camera.js",
+      "chase-camera.js",
       "commands-ui.js",
       "hud.js",
       "tips.js",

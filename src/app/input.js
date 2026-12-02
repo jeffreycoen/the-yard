@@ -288,8 +288,14 @@ function setupInput() {
         return;
       }
     }
-    if (e.key === 'q') A.cam.rotateAt(-0.12, A.cam.w / 2, A.cam.h / 2);
-    if (e.key === 'e') A.cam.rotateAt(0.12, A.cam.w / 2, A.cam.h / 2);
+    if (e.key === 'q') {
+      if (chaseOn()) A.chaseYaw -= 0.12;
+      else A.cam.rotateAt(-0.12, A.cam.w / 2, A.cam.h / 2);
+    }
+    if (e.key === 'e') {
+      if (chaseOn()) A.chaseYaw += 0.12;
+      else A.cam.rotateAt(0.12, A.cam.w / 2, A.cam.h / 2);
+    }
     if (e.key === 'Enter') {
       if (e.shiftKey) chainAdd();
       else if (A.aim) confirmAim();
@@ -361,6 +367,11 @@ try {
 } catch (e) {
   A.lampsOff = false;
 }
+try {
+  A.chase = new URLSearchParams(location.search).get('cam') === 'chase' || localStorage.getItem('yard.chase') === '1';
+} catch (e) {
+  A.chase = false;
+} /* (version 158) the chase camera: off unless picked in the menu (or ?cam=chase) */
 try {
   A.fog = localStorage.getItem('yard.fog') === '1';
 } catch (e) {

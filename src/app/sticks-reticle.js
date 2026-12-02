@@ -30,6 +30,11 @@ function stickVec() {
     if (dx || dy) r = KEYS.shift ? 1 : 0.5;
   }
   if (!r || (!dx && !dy)) return null;
+  if (chaseOn()) {
+    const l0 = Math.hypot(dx, dy),
+      v = chaseStick(dx / l0, dy / l0);
+    return [Math.round(v[0] * r * 100), Math.round(v[1] * r * 100)];
+  } /* (version 158) the chase camera: as seen from behind him */
   const c = A.cam,
     a = c.unproject(c.w / 2, c.h / 2, 0),
     l = Math.hypot(dx, dy),
@@ -157,7 +162,13 @@ function retStep(g, dt) {
     const t = twinTarget(g, null);
     A.ret = t ? [w.F[t.b * S] - ox, w.F[t.b * S + 2] - oz] : [0, 6];
   }
-  if (A.aimS) {
+  if (chaseOn()) {
+    chaseAim(dt, heldId(g) === 'snp' ? RET.scope : RET.r); /* (version 158) the chase camera: the right stick turns the view and the aim with it */
+    if (A.mouseAim) {
+      const m = c.unproject(A.mouseAim[0], A.mouseAim[1], 0);
+      A.ret = [m[0] - ox, m[2] - oz];
+    }
+  } else if (A.aimS) {
     const a = c.unproject(c.w / 2, c.h / 2, 0),
       l = Math.hypot(A.aimS[0], A.aimS[1]) || 1,
       b = c.unproject(c.w / 2 + (A.aimS[0] / l) * 60, c.h / 2 + (A.aimS[1] / l) * 60, 0),
@@ -207,6 +218,7 @@ function retStep(g, dt) {
     }
   } /* (version 122) a tag holds the aim on it, whatever Rook or it does, until the aim stick is pushed (past RET.untag of its throw) or the mouse is moved
        (more than RET.untagPx), it dies, or it is tapped again. Out of sight, behind a wall, fallen or far off, it holds. Before: the stick or mouse had to pull it more than 4 m away. */
+  if (chaseOn() && A.tagHold && A.tag != null) chaseTag(dt); // (version 158) a held tag swings the chase camera round onto it
   A.lock =
     A.tagHold && A.tag != null
       ? A.tag

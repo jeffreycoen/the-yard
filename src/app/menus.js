@@ -71,7 +71,9 @@ function startReplay(seed, log, want) {
 }
 function showMenu() {
   const m = modal(
-    '<h2>Menu</h2><button class="opt" id="mlk">Interface: ' + LOOKN[LOOK] + ' (tap for the next)</button><button class="opt" id="mb">How to play</button><button class="opt" id="mr">Restart this map</button><button class="opt" id="mn">New mission (new map)</button><button class="opt" id="ms">Sound: ' +
+    '<h2>Menu</h2><button class="opt" id="mlk">Interface: ' + LOOKN[LOOK] + ' (tap for the next)</button><button class="opt" id="mb">How to play</button><button class="opt" id="mr">Restart this map</button><button class="opt" id="mn">New mission (new map)</button><button class="opt" id="mcam">Camera: ' +
+      (A.chase ? 'behind him (chase)' : 'overhead') +
+      ' (tap to change)</button><button class="opt" id="ms">Sound: ' +
       (AU.on ? 'on' : 'off') +
       '</button><button class="opt" id="mj">Rocket flames: ' +
       (A.jets ? 'shown' : 'hidden') +
@@ -95,6 +97,10 @@ function showMenu() {
     m.querySelector('#mlk').textContent = 'Interface: ' + LOOKN[LOOK] + ' (tap for the next)';
   }; /* (version 131) today's look, Quiet or Field kit (looks.js) */
   m.querySelector('#mb').onclick = showHelp;
+  m.querySelector('#mcam').onclick = () => {
+    chaseSet(!A.chase);
+    hideModal();
+  }; /* (version 158) the chase camera (chase-camera.js) */
   m.querySelector('#md').onclick = () => {
     A.debug = !A.debug;
     $('stats').style.display = A.debug ? 'block' : 'none';

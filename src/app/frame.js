@@ -202,6 +202,10 @@ function frame(t) {
     sickShow(g);
   }
   if (!A.replay && (A.arr || s.arrive)) arriveFrame(g); // (version 128) the jeep driving in (tips.js)
+  if (A.cam.persp && !chaseOn()) {
+    A.cam.persp = 0;
+    A.cam.update();
+  } /* (version 158) the chase camera's lens only in play: the opening shots, replays and the overhead view are flat */
   if (A.intro) introCam();
   else if (s.live === 2 && !A.replay && Gm.alive(Gm.op(g))) {
     if (!A.focus && !A.mg) retStep(g, dt);

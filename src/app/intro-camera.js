@@ -98,6 +98,7 @@ function camOnRook(al) {
     k = al == null ? 1 : al,
     o = b * S,
     p = P && k < 1 ? [P[o] + (F[o] - P[o]) * k, P[o + 2] + (F[o + 2] - P[o + 2]) * k] : [F[o], F[o + 2]];
+  if (chaseOn()) return chaseCam(p); // (version 158) the chase camera (chase-camera.js)
   // (version 155) the view stays on him, his chest at the middle of the screen, whatever is in his hands (Jeff: "camera doesn't always stay centered on player").
   // Before, with the silenced rifle held the view slid 0.6 of the way toward the reticle and stayed there after the stick was let go, so he sat off to one side.
   const c = camAt(p);

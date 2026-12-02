@@ -116,6 +116,7 @@ function twinSlice0(g, sv) {
     A.fire ||
     A.fireHeld ||
     A.focus ||
+    chaseOn() /* (version 158) with the chase camera he always faces the aim, so the left stick steps him sideways */ ||
     A.slow ||
     (A.fq && A.fq.length) ||
     performance.now() - (A.readyT || -1e9) < 1200 ||
