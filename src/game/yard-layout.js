@@ -256,6 +256,24 @@ function yardLayout(M, rng, R) {
         });
         return;
       }
+      if (kind === 'store' && i === 1 && B.front != null) {
+        // (version 176) the second is still the cashier: behind a counter by the shopfront, facing the way customers come in (zombie-scenes.js)
+        const c = at(q[0], q[1]),
+          d = turn(0, -1),
+          cc = at(q[0], q[1] - ZS.till.ahead),
+          yw = yawR();
+        L.z.push([c[0], c[1], yw]);
+        L.scenes.push({
+          k: 'till',
+          x: c[0],
+          z: c[1],
+          yaw: Math.round(Math.atan2(d[0], d[1]) * 1000) / 1000,
+          zx: c[0],
+          zz: c[1],
+          counter: [cc[0], cc[1]],
+        });
+        return;
+      }
       const c = at(q[0], q[1]);
       stood(c[0], c[1], yawR());
     });

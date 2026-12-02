@@ -257,6 +257,13 @@ function zsPlace(g, ent) {
       else mechSync(g, zOf(g, e));
       continue;
     }
+    if (q.k === 'till') {
+      const ce = zsTillBuild(g, ent, q);
+      e.scene = { k: 'till', x: q.x, z: q.z, yaw: q.yaw, counter: q.counter, ce: ce.id };
+      if (!zsBeginTill(g, e, zOf(g, e))) e.scene = null;
+      else mechSync(g, zOf(g, e));
+      continue;
+    }
     if (q.k === 'door') {
       e.scene = { k: 'door', x: q.x, z: q.z, yaw: q.yaw, face: q.face };
       if (!zsBeginDoor(g, e, zOf(g, e))) e.scene = null;
@@ -376,6 +383,7 @@ function zsStep(g, e, m, first) {
   if (S1.k === 'work') return zsWorkStep(g, e, m, first);
   if (S1.k === 'prone') return zsProneStep(g, e, m, first);
   if (S1.k === 'door') return zsDoorStep(g, e, m, first);
+  if (S1.k === 'till') return zsTillStep(g, e, m, first);
   const o = op(g),
     st = S1.seat;
   // what it notices: him (it gets up), or a sound that is not his (it lifts its head toward it and settles)
@@ -1620,4 +1628,245 @@ function zsDoorStep(g, e, m, first) {
     }
   zsApply(g, m, root, rq, ang, first);
   if (S1.ph === 'out' && S1.t >= D.out[0] + D.out[1] + D.out[2]) zsStood(g, e, m);
+}
+
+// (version 176) THE CASHIER: one of the dead still behind the kiosk's counter, stooped under the low ceiling (1.68 m, lower than it stands), its left
+// hand leaning on the counter. Round after round it serves no one: its right hand takes up something that is not there from the counter, passes it over
+// the till, puts it down, presses the till's keys, comes back to the counter's edge, and it waits, looking at the doorway, its head nodding. Each round a
+// little different. A sound that is not his: it stops and its head turns toward it a while. Once it has noticed him: it stops dead, its hands come off
+// the counter, its head comes round, and it walks (round the counter, or into it: then physics). A hit or touch hands it to physics.
+// The counter and the till are real bodies: a counter 1.0 m long, 0.5 m deep, its top at 0.92 m, 60 kg; a till 0.36 x 0.14 x 0.32 m, 7 kg, on it.
+ZS.till = {
+  ahead: 0.5, // m from where it stands to the counter's middle
+  ctr: { hx: 0.5, hy: 0.46, hz: 0.25, kg: 60, col: [0.36, 0.27, 0.2] },
+  reg: { hx: 0.18, hy: 0.07, hz: 0.16, kg: 7, col: [0.16, 0.16, 0.17], at: -0.27 }, // at: m along the counter to its right
+  stoop: 0.5, // rad its trunk is bowed, under the ceiling
+  sink: 0.05, // m its hips are lower than standing, knees a little bent
+  times: [0.8, 0.35, 1.2, 0.35, 0.6, 1.1, 0.6, 2.6], // s: reach, take up, pass over the till, put down, to the keys, press, back to the edge, wait
+  out: [0.3, 0.6, 0.4],
+};
+function zsTillBuild(g, ent, sc) {
+  const w = g.w,
+    T = ZS.till,
+    fx = C.fm.sin(sc.yaw),
+    fz = C.fm.cos(sc.yaw),
+    q = yawQ(fx, fz),
+    lx = C.fm.cos(sc.yaw),
+    lz = -C.fm.sin(sc.yaw),
+    [cx, cz] = sc.counter,
+    e = ent({ t: 'counter', st: ST.OK, col: T.ctr.col, parts: [] });
+  const c = w.addBox(cx, T.ctr.hy, cz, T.ctr.hx, T.ctr.hy, T.ctr.hz, T.ctr.kg, {
+    kind: K.CRATE,
+    friction: 0.6,
+    restitution: 0.05,
+    angDamp: 0.2,
+    q,
+  });
+  w.I[c * NI + IO.OW] = e.id;
+  e.b = c;
+  e.parts.push(c);
+  const r = w.addBox(
+    cx - lx * T.reg.at,
+    2 * T.ctr.hy + T.reg.hy,
+    cz - lz * T.reg.at,
+    T.reg.hx,
+    T.reg.hy,
+    T.reg.hz,
+    T.reg.kg,
+    {
+      kind: K.CRATE,
+      friction: 0.6,
+      restitution: 0.05,
+      angDamp: 0.2,
+      q,
+    },
+  );
+  const re = ent({ t: 'till', st: ST.OK, col: T.reg.col, b: r });
+  w.I[r * NI + IO.OW] = re.id;
+  e.parts.push(r);
+  for (const b of e.parts) w.I[b * NI + IO.FL] |= FL.F_SLEEP;
+  return e;
+}
+function zsBeginTill(g, e, m) {
+  const sc = e.scene,
+    fx = C.fm.sin(sc.yaw),
+    fz = C.fm.cos(sc.yaw),
+    hx = (m.geom.hipX || 0.45) * 0.95,
+    x = sc.x / MS,
+    z = sc.z / MS,
+    ce = g.s.ents[sc.ce];
+  if (!m._stand || !ce) return false;
+  const prints = {};
+  for (const sd of ['L', 'R']) {
+    const sx = sd === 'L' ? 1 : -1;
+    prints[sd] = { x: x + fz * sx * hx, z: z - fx * sx * hx, yaw: sc.yaw };
+  }
+  const want = {};
+  for (const sd of ['L', 'R']) want[sd] = new Set(ZWLEG[sd]);
+  m._zwA = {
+    x,
+    z,
+    h: m._stand.h,
+    yaw: sc.yaw,
+    t: 0,
+    prints,
+    u: { L: [0, -0.2, 0.3], R: [0, -0.2, 0.3] },
+    fy: { L: 0.02, R: 0.02 },
+    keep: Object.assign({}, m._stand.keep),
+    want,
+    root: null,
+    rq: null,
+    from: null,
+    bt: 0,
+    bT: 0,
+    ph: 0,
+    scene: {
+      k: 'till',
+      ph: 'serve',
+      t: 0,
+      own: ce.parts.slice(),
+      counter: sc.counter,
+      know: e.know,
+      stir: null,
+      aU: { L: null, R: null },
+      tw: 0,
+      sit: 0,
+      n: 0,
+      rt: 0,
+      cur: null,
+    },
+  };
+  m.zwA = 1;
+  m.frozen = 1;
+  for (const b of m.links) {
+    b.frozen = 1;
+    b._zm = m;
+  }
+  e.zsN = (e.zsN | 0) + 1;
+  zsStep(g, e, m, 1);
+  return true;
+}
+function zsTillStep(g, e, m, first) {
+  const zw = g.s.zw,
+    A = m._zwA,
+    S1 = A.scene,
+    T = ZS.till,
+    dt = first ? 0 : DT,
+    o = op(g),
+    fx = C.fm.sin(A.yaw),
+    fz = C.fm.cos(A.yaw),
+    lx = C.fm.cos(A.yaw), // its left
+    lz = -C.fm.sin(A.yaw);
+  if (S1.ph === 'serve') {
+    if (e.noticed) {
+      S1.ph = 'out';
+      S1.t = 0;
+      S1.from = { tw: S1.tw, hands: S1.hands, bow: S1.bow };
+    } else if (e.know && e.know !== S1.know) {
+      S1.know = e.know;
+      S1.stir = { t: 0, x: e.know[0], z: e.know[1] };
+    }
+  }
+  const gy = zwGround(zw, A.x, A.z),
+    fh = m.links[ZWARM.L[2]].hx * MS + 0.01,
+    top = 2 * T.ctr.hy,
+    cx = S1.counter[0],
+    cz = S1.counter[1],
+    on = (l, f, h) => ({ x: (cx + lx * l + fx * f) / MS, y: gy + (top + fh + h) / MS, z: (cz + lz * l + fz * f) / MS }),
+    n = S1.n,
+    v = (k) => zsVary(e.id, n, k),
+    lerp = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
+  let tw = 0,
+    bow = T.stoop,
+    hands = null,
+    w = 1;
+  const restL = on(0.36, -T.ctr.hz + 0.1, 0),
+    restR = on(-0.05, -T.ctr.hz + 0.08, 0);
+  if (S1.ph === 'serve') {
+    const TT0 = T.times.map((t, i) => (i === 7 ? t * (0.5 + 1.2 * v(1)) : i === 5 ? t * (0.6 + 0.8 * v(2)) : t)),
+      TT = TT0.reduce((a, b) => a + b, 0);
+    if (!S1.stir) S1.rt += dt;
+    if (S1.rt >= TT) {
+      S1.rt -= TT;
+      S1.n++;
+    }
+    const t = S1.rt,
+      c = [0];
+    for (const x of TT0) c.push(c[c.length - 1] + x);
+    const seg = Math.max(0, c.findIndex((x, i) => i > 0 && t < x) - 1),
+      k = zsSm((t - c[seg]) / TT0[seg]),
+      pick = on(0.12 + 0.08 * (v(3) - 0.5), 0.02 + 0.08 * v(4), 0),
+      over = on(T.reg.at + 0.1, -T.reg.hz - 0.06, 0.14),
+      put = on(-0.02, 0.14 + 0.06 * v(5), 0),
+      keys = on(T.reg.at, -T.reg.hz * 0.4, 2 * T.reg.hy + 0.01);
+    let R = restR;
+    if (seg === 0) R = lerp(restR, pick, k);
+    else if (seg === 1) R = { x: pick.x, y: pick.y - (0.02 / MS) * C.fm.sin(C.fm.PI * k), z: pick.z };
+    else if (seg === 2) {
+      R = k < 0.5 ? lerp(pick, over, k * 2) : lerp(over, put, k * 2 - 1);
+      R.y += (0.06 / MS) * C.fm.sin(C.fm.PI * k);
+    } else if (seg === 3) R = { x: put.x, y: put.y + (0.02 / MS) * (1 - k), z: put.z };
+    else if (seg === 4) {
+      R = lerp(put, keys, k);
+      R.y += (0.08 / MS) * C.fm.sin(C.fm.PI * k);
+    } else if (seg === 5) {
+      const taps = 3 + ((v(6) * 3) | 0),
+        f = (((t - c[5]) / TT0[5]) * taps) % 1;
+      R = {
+        x: keys.x + lx * ((0.03 / MS) * (((((t - c[5]) / TT0[5]) * taps) | 0) % 2)),
+        y: keys.y + (0.035 / MS) * Math.max(0, C.fm.sin(C.fm.PI * f * 2 - 0.3)),
+        z: keys.z + lz * 0,
+      };
+    } else if (seg === 6) {
+      R = lerp(keys, restR, k);
+      R.y += (0.05 / MS) * C.fm.sin(C.fm.PI * k);
+    } else {
+      // waiting, looking at the doorway, its head nodding a little
+      bow = T.stoop - 0.08 + 0.05 * C.fm.sin((t - c[7]) * 2.1);
+    }
+    tw = seg >= 0 && seg <= 3 ? -0.12 : seg <= 5 ? -0.22 : 0;
+    hands = { L: restL, R };
+    if (S1.stir) {
+      const Q = S1.stir;
+      Q.t += dt;
+      const kk = Q.t < 0.5 ? zsSm(Q.t / 0.5) : Q.t < 2.5 ? 1 : 1 - zsSm((Q.t - 2.5) / 1.0);
+      tw += (zsTurnTo(A, Q.x, Q.z) - tw) * kk;
+      bow += (T.stoop - 0.15 - bow) * kk;
+      if (Q.t > 3.5) S1.stir = null;
+    }
+  } else {
+    const [o0, o1] = T.out,
+      t = S1.t,
+      F0 = S1.from,
+      tt = o ? zsTurnTo(A, px(g, o.b), pz(g, o.b)) : 0,
+      k = zsSm((t - o0) / o1);
+    hands = F0.hands;
+    w = t < o0 ? 1 : 1 - k;
+    tw = t < o0 ? F0.tw : F0.tw + (tt * 0.8 - F0.tw) * k;
+    bow = F0.bow;
+  }
+  S1.tw = tw;
+  S1.hands = hands;
+  S1.bow = bow;
+  const root = { x: A.x, y: gy + A.h - T.sink / MS, z: A.z },
+    rq = zwQ({ x: 0, y: 1, z: 0 }, A.yaw),
+    ang = Object.assign({}, A.keep);
+  if (ang.waist != null) ang.waist = Math.max(-0.85, Math.min(0.85, tw));
+  if (ang.waistBow != null) ang.waistBow = Math.max(-0.28, Math.min(1.55, bow));
+  A.root = root;
+  A.rq = rq;
+  for (const sd of ['L', 'R']) {
+    const Pp = A.prints[sd];
+    ang[sd + 'hipYaw'] = 0;
+    zwLegIK(m, ang, sd, { x: Pp.x, y: zwGround(zw, Pp.x, Pp.z) + A.fy[sd], z: Pp.z }, zw.welds);
+  }
+  if (w > 0 && hands)
+    for (const sd of ['L', 'R']) {
+      if (!S1.aU[sd]) S1.aU[sd] = zsArmSeed(m, ang, sd, hands[sd], zw.welds);
+      zsArmIK(m, ang, sd, hands[sd], zw.welds, S1.aU[sd]);
+      for (const nn of ['armAb', 'armSwing', 'elbow'])
+        ang[sd + nn] = A.keep[sd + nn] + (ang[sd + nn] - A.keep[sd + nn]) * w;
+    }
+  zsApply(g, m, root, rq, ang, first);
+  if (S1.ph === 'out' && S1.t >= T.out[0] + T.out[1] + T.out[2]) zsStood(g, e, m);
 }
