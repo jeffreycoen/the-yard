@@ -53,8 +53,21 @@ const MISSIONS = {
     blurb:
       "Rows of the dead sit in a roofless hall. Take the surgeon's kit from its far end and get back to the jeep without waking them.",
   },
+  // (version 185) crush: at least `need` of the dead put down within BELL.after seconds of a charge going off at the barn (killed, or too hurt to stand), counted among
+  // those up and within 2 m of its walls when it went off. bell: the barn's bell (places.js) calls the dead that hear it.
+  barn: {
+    name: 'Bell and Barn',
+    goal: 'crush',
+    place: 'farm',
+    twist: ['bell', 'parked'],
+    reward: { food: 4, opens: 'farm' },
+    fuel: 10,
+    need: 3,
+    charges: 1,
+    blurb: 'Ring the bell in the barn to call the dead to it, then bring the barn down on them with your one charge. Three of them, at least.',
+  },
 };
-const MISSION_ORDER = ['petrol', 'clear-road', 'medicine', 'ward'];
+const MISSION_ORDER = ['petrol', 'clear-road', 'medicine', 'ward', 'barn'];
 function missionOf(g) {
   return MISSIONS[(g.s && g.s.mission) || 'petrol'];
 }
@@ -104,6 +117,12 @@ function missionStart(g) {
       g,
       'MOTH',
       "The chemist's is the one with its doorway bricked up and its roof gone. The medicine is in a locker against its back wall. Nothing else here has any left: it has all been taken. Get in through a wall, with the charge, the jeep or your shoulder, pry the locker, and take a dose before the bite turns you.",
+    );
+  else if (m.goal === 'crush')
+    radio(
+      g,
+      'MOTH',
+      'The barn is stone and empty, with a bell on a stand in the middle of its floor. Swing it and it rings on for half a minute, and every one of the dead in earshot comes to it. You have one charge. Set it against the barn while they are round it and get well clear: it will bring the barn down. I want three of them under it.',
     );
   else if (m.goal === 'take')
     radio(
@@ -176,6 +195,46 @@ function missionAfter(g) {
         : 'Find the medicine';
     if (s.goal.done && !s.town)
       endMission(g, true, "The medicine is in and the bite is clean. You got into the chemist's and out alive.");
+  } else if (m.goal === 'crush') {
+    const G0 = s.goal,
+      B = L.barn,
+      ch = s.charges || [];
+    const Wd = (s.stones || []).find((W) => W.bldg && Math.hypot(W.x - B.x, W.z - B.z) < 0.5),
+      half = Wd ? Wd.span[0] + 0.25 : 3.7,
+      near = (z, m) => Math.abs(px(g, z.b) - B.x) < half + m && Math.abs(pz(g, z.b) - B.z) < half + m,
+      down = (z) => z.st === ST.DOWN || !!z.noRise;
+    // a charge set at the barn is watched; the step it is gone from s.charges it has gone off (masonry.js chargeStep)
+    if (G0.at == null) {
+      G0.armed = G0.armed || [];
+      for (const id of G0.armed)
+        if (ch.indexOf(id) < 0) {
+          G0.at = s.steps | 0;
+          G0.under = G0.near || []; // those up by the barn the step before it went off
+          break;
+        }
+      for (const id of ch) if (G0.armed.indexOf(id) < 0 && near(s.ents[id], 1.5)) G0.armed.push(id);
+      if (G0.at == null && G0.armed.length)
+        G0.near = zEnts(g)
+          .filter((z) => !down(z) && near(z, 2))
+          .map((z) => z.id);
+    }
+    if (G0.at == null) {
+      const inside = zEnts(g).filter((z) => !down(z) && near(z, -0.3)).length;
+      G0.text = 'In the barn: ' + inside + ' of the dead. Bring it down on ' + m.need;
+    } else {
+      const fin = (s.steps | 0) - G0.at >= BELL.after * 60;
+      if (!G0.fin) G0.n = G0.under.filter((id) => down(s.ents[id])).length; // counted until BELL.after seconds after the burst, then held
+      if (G0.n >= m.need) G0.done = true;
+      G0.text = G0.done
+        ? s.town
+          ? 'The barn is down on ' + G0.n + ' of them'
+          : 'Drive out the north gap: the barn is down on ' + G0.n + ' of them'
+        : 'The barn is down on ' + G0.n + ' of them' + (fin ? ', not ' + m.need : '');
+      if (fin && !G0.fin) {
+        G0.fin = 1;
+        if (!G0.done && !s.town) endMission(g, false, 'The barn came down on ' + G0.n + ' of the dead, not ' + m.need + '.');
+      }
+    }
   } else if (m.goal === 'fetch') {
     const need = jeepNeed(g);
     s.goal.done = !!e && e.fuel >= need;
@@ -188,6 +247,7 @@ function missionAfter(g) {
 function missionWin(g, e) {
   const m = missionOf(g);
   if (m.goal === 'open') return 'Out of the north gap in the jeep, past both barricades: the road north is open.';
+  if (m.goal === 'crush') return 'Out of the north gap in the jeep. The barn came down on ' + (g.s.goal.n | 0) + ' of the dead.';
   return (
     'Out through the north gate in the jeep with ' + e.fuel.toFixed(1) + ' litres in the tank: enough to get home.'
   );

@@ -93,6 +93,18 @@ const SFX = {
     tone(4300, 2600, 0.25, 'sine', 0.06, 0.04);
   } /* (version 81) a window going */,
   dash: () => tone(160, 90, 0.12, 'triangle', 0.06),
+  bell: () => {
+    // (version 185) the barn's iron bell: a struck partial set (hum, prime, tierce, quint, nominal) ringing down over three seconds
+    for (const [f, v, d] of [
+      [196, 0.09, 3.2],
+      [392, 0.12, 2.6],
+      [466, 0.07, 2.2],
+      [587, 0.05, 1.8],
+      [784, 0.06, 1.4],
+    ])
+      tone(f, f * 0.995, d, 'sine', v);
+    noiseBurst(0.03, 0.12, 3000);
+  },
   pick: () => {
     tone(660, 660, 0.08, 'sine', 0.08);
     tone(990, 990, 0.12, 'sine', 0.08, 0.09);

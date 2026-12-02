@@ -62,7 +62,7 @@ function stoneWallBuild(g, ent, x, z, ax, az, n, h) {
 // and a roof would hide the room, so the bare rafters the brick shed had lie across the top. walls: the brick walls the layout set down (back, two sides, two
 // fronts beside the doorway), read for where the building and its doorway are. Sizes beyond coldsnap's are my choice.
 const SBLDG = { hcs: 0.18, pitch: 0.3735, mass: 9.1, breakF: 1.62e4, ny: 5, roofKg: 800 / 38.4, roofHy: 0.09 }; // roofKg: coldsnap's hangar roof, 800 kg over (2 x 2.9 m) x (2 x 3.31 m)
-function stoneBldg(g, ent, walls, noRoof) {
+function stoneBldg(g, ent, walls, noRoof, courses) {
   const w = g.w,
     s = g.s,
     P = SBLDG.pitch,
@@ -91,7 +91,7 @@ function stoneBldg(g, ent, walls, noRoof) {
     Px = (x1 - x0 - 2 * hc) / (nx - 1), // the pitch each way, so the ring's outside is the brick walls' outside exactly: the joints open a little (0 to 6 cm) to fit
     Pz = (z1 - z0 - 2 * hc) / (nz - 1),
     Py = P,
-    ny = SBLDG.ny;
+    ny = courses || SBLDG.ny; // (version 185) courses: a taller building than the station's (places.js, the farm's barn)
   // the doorway: the gap between the two front walls (walls 3 and 4), on the face they stand on
   const fa = walls[3],
     alongX = Math.abs(fa.ax) > 0.5,

@@ -72,6 +72,10 @@ const TWISTW = {
   dry: 'the jeep comes in on its last drops',
   more: 'more of the dead than usual',
   parked: 'no drive in: the jeep is parked at the south end',
+  bell: 'a bell in the barn calls the dead to it',
+  unaware: 'the dead have not noticed you yet',
+  bitten: 'you arrive bitten',
+  onlyChem: "the only medicine is in the chemist's",
 };
 function townWords(x) {
   if (x == null) return '';

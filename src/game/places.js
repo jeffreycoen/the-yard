@@ -7,6 +7,7 @@ const PLACES = {
   road: (M, rng, R) => roadLayout(M, rng, R),
   main: (M, rng, R) => mainLayout(M, rng, R),
   hall: (M, rng, R) => hallLayout(M, rng, R),
+  farm: (M, rng, R) => farmLayout(M, rng, R),
   yard: (M, rng, R) => (typeof homeLayout === 'function' ? homeLayout : yardLayout)(M, rng, R), // home.js, the town's frame
 };
 const PLACEN = {
@@ -482,6 +483,106 @@ function hallLayout(M, rng, R) {
     }
   });
 }
+// THE FARM (version 185): a barn of the garage's make, bigger (7.0 x 7.4 m, a 2.7 m doorway toward the road), roofed, with a field wall along the yard
+// beside it and the hill with its log pile where it fits. The barn stands empty, a bell on a stand in its middle (bellBuild). barn: bricks across, along and in each front wall; wall:
+// the field wall's stones long and courses high. Every number is my choice.
+const FARMP = { barn: [31, 33, 9], wall: [7, 2], zN: 12, ny: 6 }; // ny: the barn's courses of stone, 2.24 m
+let BARNB = null;
+function barnSpec() {
+  return (BARNB =
+    BARNB ||
+    Object.assign(bldgSpec(FARMP.barn[0], FARMP.barn[1], FARMP.barn[2], 24), {
+      nm: 'Barn',
+      dead: [], // empty: the bell calls them in
+    }));
+}
+function farmLayout(M, rng, R) {
+  const L = placeBase(M, R),
+    K = placeKit(M, rng, R, L),
+    RD = M.road,
+    S0 = M.start,
+    B = barnSpec();
+  K.take(S0[0] - 1, S0[1] - 1, 1, 1);
+  K.take(L.jeep[0], L.jeep[1], 1.2, 2.2);
+  L.res.push([RD.x - RD.hw, -R, RD.x + RD.hw, R]);
+  // the barn on the road's wider side, a little north of the middle, its doorway to the road
+  const sd = RD.x <= 0 ? 1 : -1,
+    px = K.r2(RD.x + sd * (RD.hw + 2.5 + B.half - 0.4)),
+    pz = K.r2(rng.range(-1, 5));
+  const Bo = placeBldg(L, K, B, px, pz, sd > 0 ? 3 : 1, 'barn');
+  Bo.ny = FARMP.ny; // a barn's height: under the station's five courses (1.87 m) its roof plate's underside is at 1.68 m and he walks into it
+  L.res.push([px - B.half, pz - B.half, px + B.half, pz + B.half]);
+  {
+    const d = Bo.at(0, B.front - 2);
+    L.res.push([d[0] - 2, d[1] - 2, d[0] + 2, d[1] + 2]); // the ground before its doorway kept clear
+  }
+  L.barn = { x: px, z: pz, door: Bo.at(0, B.front - 0.6) };
+  {
+    const f = Bo.turn(0, -1); // the way the doorway faces
+    L.bell = [px, pz, f[0], f[1]]; // the bell's stand in the middle of the floor, facing the doorway (placeItems, bellBuild)
+  }
+  // the field wall along the farmyard, south of the barn, running out from the road
+  {
+    const n = FARMP.wall[0],
+      len = n * MASON.pitch,
+      wx = K.r2(RD.x + sd * (RD.hw + 1.5 + len / 2)),
+      wz = K.r2(pz - B.half - 2.5);
+    if (K.fits(wx, wz, len / 2, 0.5, 0.3, 4, 1)) {
+      L.stonesAt.push([wx, wz, 1, 0, n, FARMP.wall[1]]);
+      K.take(wx, wz, len / 2, 0.45);
+    }
+  }
+  delete Bo.at;
+  delete Bo.turn;
+  L.zFixed = L.z.length; // the barn's dead keep their places when hillSpot moves some of the dead to the hill's foot; placeFinish sets it again
+  L.hill = hillSpot(M, K.occ.slice(1).concat(L.res), L, R);
+  if (L.hill) {
+    const h = L.hill;
+    let x0 = 99,
+      z0 = 99,
+      x1 = -99,
+      z1 = -99;
+    for (const u of [-h.top - h.back, h.run + HILLC.out])
+      for (const v of [-(h.half + h.side), h.half + h.side]) {
+        const X2 = h.x + u * h.ux - v * h.uz,
+          Z2 = h.z + u * h.uz + v * h.ux;
+        x0 = Math.min(x0, X2);
+        x1 = Math.max(x1, X2);
+        z0 = Math.min(z0, Z2);
+        z1 = Math.max(z1, Z2);
+      }
+    L.res.push([x0, z0, x1, z1]);
+  }
+  placeKitItems(M, rng, R, L, K);
+  {
+    const rot = rng.int(2),
+      hx = rot ? YC.cont.hz : YC.cont.hx,
+      hz = rot ? YC.cont.hx : YC.cont.hz,
+      p = K.spot(hx, hz, YGEN.gap, YGEN.startClear);
+    if (p) L.cov.push({ t: 'cont', x: p[0], z: p[1], rot, col: YCOL.cont[rng.int(YCOL.cont.length)] });
+  }
+  placeFinish(M, rng, R, L, K, FARMP.zN, (ok) => {
+    // one eating in the farmyard before the barn, one face down in the road
+    for (let k = 0; k < 60; k++) {
+      const fx = L.bell[2],
+        fz = L.bell[3],
+        u = rng.range(2.5, 5), // out from the doorway, never inside the barn
+        v = rng.range(-3, 3),
+        x = K.r2(L.barn.door[0] + fx * u - fz * v),
+        z = K.r2(L.barn.door[1] + fz * u + fx * v);
+      if (!ok(x, z, 1.6)) continue;
+      const yw = K.yawR();
+      K.stood(x, z, yw);
+      const Z = L.z[L.z.length - 1];
+      L.scenes.push({ k: 'eat', x: Z[0], z: Z[1], yaw: yw, zx: Z[0], zz: Z[1] });
+      break;
+    }
+  });
+  // the barn stands empty: none of the dead set down at random inside it (its floor is open ground to the layout)
+  const hb = barnSpec().half;
+  L.z = L.z.filter((q) => Math.abs(q[0] - L.barn.x) > hb + 0.3 || Math.abs(q[1] - L.barn.z) > hb + 0.3);
+  return L;
+}
 // a steel locker standing with its back to a wall, its door to (fx, fz): as the yard's locker (yard-items.js), shut on a latch he pries with the crowbar
 function placeLocker(g, ent, x, z, fx, fz, loot, n, nm) {
   const w = g.w,
@@ -533,4 +634,83 @@ function placeItems(g, ent) {
     const q = L.chem.locker;
     g.s.chemLocker = placeLocker(g, ent, q[0], q[1], q[2], q[3], 'med', 3, 'Medicine locker').id;
   }
+  if (L.bell) bellBuild(g, ent, L);
+}
+// THE BARN'S BELL (version 185): an iron farm bell on its own timber stand in the middle of the barn's floor, touching nothing: one body of 70 kg, 1.5 m high,
+// its foot 0.5 x 0.5 m. It stands 3 m from every wall, so knocked over it cannot fall against one: a touch over 200 kg on the barn's stones wakes them, and
+// the barn does not hold its roof well once awake. He swings it with its cord standing by it (['b'], BELL.secs), and once swung it rings on by itself as it
+// swings down, a ring every BELL.every steps for BELL.swing seconds. Every one of the dead within BELL.r x 1.4 hears each ring and comes to it (noise,
+// hits-noise-blasts.js). Knocked over, it stops. Every number is my choice.
+const BELL = { kg: 70, hx: 0.25, hy: 0.75, r: 22, secs: 3, swing: 30, every: 90, reach: 1.6, after: 10 }; // after: seconds after the burst the mission counts the dead down (missions.js)
+function bellBuild(g, ent, L) {
+  const s = g.s,
+    w = g.w,
+    q = L.bell,
+    b = w.addBox(q[0], BELL.hy + 0.01, q[1], BELL.hx, BELL.hy, BELL.hx, BELL.kg, {
+      kind: K.CRATE,
+      friction: 0.7,
+      restitution: 0.05,
+      q: yawQ(q[2], q[3]),
+    }),
+    e = ent({ t: 'bell', b, st: ST.OK });
+  w.inertia(b);
+  w.I[b * NI + IO.OW] = e.id;
+  s.bell = e.id;
+}
+// whether the bell can be rung: he beside it
+function bellNear(g) {
+  const s = g.s,
+    o = op(g),
+    e = s.bell != null ? s.ents[s.bell] : null;
+  if (!e || !o) return null;
+  return Math.hypot(px(g, e.b) - px(g, o.b), pz(g, e.b) - pz(g, o.b)) < BELL.reach ? e : null;
+}
+// still standing: its stand's up axis within about 35 degrees of upright
+function bellHung(g, e) {
+  const F = g.w.F,
+    o = e.b * S,
+    qx = F[o + O.QX],
+    qz = F[o + O.QZ];
+  return 1 - 2 * (qx * qx + qz * qz) > 0.82;
+}
+function applyBell(g) {
+  const o = op(g),
+    e = bellNear(g);
+  if (!e || !busyOk(g) || o.stance === STANCE.PRONE || !bellHung(g, e)) return false;
+  busyStart(g, { k: 'bell', n: BELL.secs * 60, txt: 'Ringing the bell' });
+  return true;
+}
+// each step of his pulling (busyStep): a ring on the beat; when he has done, it swings on by itself (bellSwing)
+function bellTick(g, j) {
+  const s = g.s,
+    e = s.ents[s.bell];
+  if (!e || !bellHung(g, e)) return;
+  if (j.n % BELL.every === 0) noise(g, px(g, e.b), pz(g, e.b), BELL.r, 'bell');
+  if (j.n === 1) s.bellT = BELL.swing * 60;
+}
+// each step (tick.js): the bell swinging down after he has let go of its cord
+function bellSwing(g) {
+  const s = g.s,
+    e = s.ents[s.bell];
+  if (!e || !bellHung(g, e)) return (s.bellT = 0);
+  s.bellT--;
+  if (s.bellT % BELL.every === 0) noise(g, px(g, e.b), pz(g, e.b), BELL.r, 'bell');
+}
+function bellUse(g) {
+  const e = bellNear(g),
+    o = op(g);
+  if (!e) return null;
+  const hung = bellHung(g, e),
+    prone = o.stance === STANCE.PRONE;
+  return {
+    eid: e.id,
+    cmd: hung && !prone ? ['b'] : null,
+    name: 'Barn bell',
+    act: g.s.bellT > 0 ? 'RING AGAIN' : 'RING',
+    tool: 'Swing it with its cord for ' + BELL.secs + ' seconds; it rings on by itself for ' + BELL.swing + '.',
+    skill: '',
+    note: hung ? 'Every one of the dead in earshot will come to it.' : 'It has been knocked over.',
+    noise: BELL.r,
+    why: !hung ? 'It has been knocked over.' : prone ? 'He has to get up first.' : '',
+  };
 }

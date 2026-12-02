@@ -742,6 +742,7 @@ function busyStep(g) {
     return;
   }
   if (j.k === 'fill') jeepFillTick(g, j);
+  if (j.k === 'bell') bellTick(g, j); // (version 185) the barn's bell (places.js)
   const R = j.k === 'craft' ? RCP[j.id] : j.k === 'set' ? TRAP[j.id] : j.k === 'study' ? STUDY : null; // lifting a trap makes no noise
   if (R && R.noise && j.n % 60 === 30) noise(g, j.x, j.z, R.noise, 'work');
   if (--j.n > 0) return;
@@ -1581,6 +1582,7 @@ function useList(g) {
   }
   if (tr && c) add(trapU());
   if (hu && !huFirst) add(hu);
+  add(bellUse(g)); // (version 185) the barn's bell (places.js)
   add(chargeInfo(g));
   add(shoveInfo(g));
   return L;

@@ -63,10 +63,10 @@ const fs = require('fs');
   await p.evaluate((z) => (window.__Z = z), nm === 'phone' ? 62 : 40);
   await p.clock.runFor(600);
   await shot('4-map');
-  // the mission's own place up close: the hall, the chemist's, or the first barricade
+  // the mission's own place up close: the hall, the chemist's, the barn, or the first barricade
   const at = await p.evaluate(() => {
     const L = G.app.A.g.M.lay;
-    return L.hall ? [L.hall.x, L.hall.z] : L.chem ? [L.chem.x, L.chem.z] : L.bars ? [G.app.A.g.M.road.x, L.bars[0].z] : null;
+    return L.hall ? [L.hall.x, L.hall.z] : L.chem ? [L.chem.x, L.chem.z] : L.barn ? [L.barn.x, L.barn.z] : L.bars ? [G.app.A.g.M.road.x, L.bars[0].z] : null;
   });
   if (at) {
     await p.evaluate(([a, z]) => {

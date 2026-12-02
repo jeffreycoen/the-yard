@@ -102,7 +102,7 @@ function yardItems(g, ent) {
     Ws.forEach((q, i) => {
       if (!own.has(i)) stoneFree(g, ent, q);
     });
-    for (const Bo of Bs) shedBuild(g, ent, Bo, Ws, stoneBldg(g, ent, Ws.slice(Bo.w0, Bo.w0 + 5), Bo.noRoof));
+    for (const Bo of Bs) shedBuild(g, ent, Bo, Ws, stoneBldg(g, ent, Ws.slice(Bo.w0, Bo.w0 + 5), Bo.noRoof, Bo.ny));
   }
   stationPlace(g, ent); /* (version 104) the pumps and the canopy (station.js) */
   // CONTAINERS AND VEHICLES (version 65): solid bodies with real mass that stop sight, rounds and bodies, so some of the dead start out of his view.

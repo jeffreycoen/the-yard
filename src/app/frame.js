@@ -366,6 +366,11 @@ function fxScan(g, nb, nf) {
   for (let i = nb; i < s.noise.length; i++) {
     const n = s.noise[i];
     A.noiseFx.push({ x: n[0], z: n[1], r: n[2], t: 0 });
+    const bl = s.bell != null && s.ents[s.bell] ? s.ents[s.bell] : null;
+    if (bl && Math.abs(n[0] - F[bl.b * S]) < 0.02 && Math.abs(n[1] - F[bl.b * S + 2]) < 0.02) {
+      SFX.bell(); // (version 185) the barn's bell (places.js): its ring, not the plain noise tick
+      continue;
+    }
     if (n[2] > 3) {
       SFX.noise(n[2]);
       if (n[2] < 20) SCN.fxPuff(n[0], 0.2, n[1], 4, 0.7);

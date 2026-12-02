@@ -53,6 +53,12 @@ function tourStops(g) {
     L.push({ p: g.M.lay.kit, dur: 2000, zoom: 0.6, txt: "The surgeon's kit, just inside the doorway at the hall's far end." });
     return L;
   }
+  if (g.s.mission && Gm.missionOf(g).goal === 'crush' && g.M.lay.barn) {
+    // (version 185) Bell and Barn: the barn, its bell, then back to him
+    L.push({ p: [g.M.lay.barn.x, g.M.lay.barn.z], dur: 2600, zoom: 0.8, txt: 'The barn. Stone walls and a roof, and nothing inside but a bell.' });
+    if (g.M.lay.bell) L.push({ p: [g.M.lay.bell[0], g.M.lay.bell[1]], dur: 2000, zoom: 0.6, txt: 'The bell, on its stand in the middle of the barn. Ring it and they come.' });
+    return L;
+  }
   if (g.s.mission && Gm.missionOf(g).goal === 'cure' && g.M.lay.chem) {
     // (version 179) Medicine Run: the chemist's, then back to him
     L.push({ p: [g.M.lay.chem.x, g.M.lay.chem.z], dur: 2600, zoom: 0.8, txt: "The chemist's: no way in, and the medicine locker against its back wall." });

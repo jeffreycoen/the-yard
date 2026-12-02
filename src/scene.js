@@ -2400,6 +2400,18 @@
       }
       return;
     }
+    if (kind === K.CRATE && e && e.t === 'bell') {
+      // (version 185) the barn's bell on its timber stand (places.js): two posts and a beam across their tops, the dark iron bell hung under it, a cord down
+      const wd = [0.42, 0.3, 0.18];
+      part(-hx * 0.8, 0, 0, hx * 0.16, hy, hz * 0.16, BOXS, wd, MAT.GEAR);
+      part(hx * 0.8, 0, 0, hx * 0.16, hy, hz * 0.16, BOXS, wd, MAT.GEAR);
+      part(0, hy * 0.93, 0, hx, hy * 0.07, hz * 0.2, BOXS, wd, MAT.GEAR);
+      part(-hx * 0.8, -hy * 0.95, 0, hx * 0.2, hy * 0.05, hz, BOXS, wd, MAT.GEAR);
+      part(hx * 0.8, -hy * 0.95, 0, hx * 0.2, hy * 0.05, hz, BOXS, wd, MAT.GEAR);
+      part(0, hy * 0.62, 0, hx * 0.52, hy * 0.24, hz * 0.52, ELL, [0.2, 0.17, 0.13], MAT.GEAR);
+      part(0, hy * 0.05, 0, 0.012, hy * 0.4, 0.012, BOXS, [0.6, 0.55, 0.45], MAT.GEAR);
+      return;
+    }
     if (kind === K.CRATE && e && e.t === 'stone' && e.roof) {
       if (G._noRoof) return; // (version 158) tools/sceneshot.cjs: the roof left off to see the room
       // (version 144) a stone building's roof plate (stonewall.js): tarred boards, dark against the pale stone, a lighter lip round its edge
