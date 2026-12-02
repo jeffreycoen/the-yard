@@ -105,6 +105,14 @@ function mgOpen() {
       MG.ch +
       'px;display:block;margin:4px auto;background:rgba(255,255,255,.04);border-radius:6px}#mgp .mgh{font:600 11px system-ui;letter-spacing:.12em;color:#f6d98a}#mgp .mgh span{color:#cfd6df;letter-spacing:0;font-weight:400}#mgfire{width:100%;height:44px;border-radius:10px;border:2px solid #ff6a4a;background:#5a1a12;color:#fff;font:700 15px system-ui;letter-spacing:.1em}';
     document.head.appendChild(st);
+    // (version 159) the panel opens under the right thumb, in place of the FOCUS and ATTACK buttons, just above the aim stick that steers its reticle, so the
+    // target stays in view and FIRE is where ATTACK was; the buttons come back when it closes
+    const st2 = document.createElement('style');
+    st2.textContent =
+      'body.mgo #mgp{top:auto;left:auto;right:8px;bottom:calc(env(safe-area-inset-bottom) + 160px);transform:none}' +
+      'body.mgo #tatk,body.mgo #tfoc,body.mgo #theal{display:none!important}' +
+      '@media (min-width:900px){body.mgo #mgp{right:24px}}';
+    document.head.appendChild(st2);
     const cv = el.querySelector('canvas');
     cv.addEventListener('pointermove', (e) => {
       if (A.mg && e.pointerType === 'mouse') {
@@ -119,6 +127,7 @@ function mgOpen() {
     });
   }
   el.style.display = 'block';
+  document.body.classList.add('mgo');
   A.mg = {
     t: t.id,
     x: 12 + Math.random() * (MG.cw - 24),
@@ -137,6 +146,7 @@ function mgClose() {
   A.mg = null;
   const el = $('mgp');
   if (el) el.style.display = 'none';
+  document.body.classList.remove('mgo');
   AU.rate = 1;
   refreshHUD();
 }
@@ -365,6 +375,7 @@ function mgDraw(g) {
       ax0 += sx[a];
     }
   const mid = all ? (ax0 / all + 0.5) * cwx : MG.cw / 2;
+  const LB = [];
   for (let a = 1; a <= 6; a++) {
     if (!cnt[a]) continue;
     let tx = (sx[a] / cnt[a] + 0.5) * cwx,
@@ -377,9 +388,27 @@ function mgDraw(g) {
     }
     /* labels pushed out so they do not overlap */ const h = hp[MGP[a][1]] == null ? 100 : hp[MGP[a][1]],
       tl = (M.ch[a] == null ? '–' : M.ch[a] + '%') + ' · ' + h;
-    x.strokeText(tl, tx, ty + 3);
+    LB.push({ tl, tx, ty, w: x.measureText(tl).width + 6 });
+  }
+  // (version 159) each label kept inside the panel, and any two that would overlap pushed apart up and down, so a body lying on its side still reads
+  for (let k = 0; k < 6; k++)
+    for (let i = 0; i < LB.length; i++)
+      for (let j = i + 1; j < LB.length; j++) {
+        const A1 = LB[i],
+          B1 = LB[j];
+        if (Math.abs(A1.tx - B1.tx) < (A1.w + B1.w) / 2 && Math.abs(A1.ty - B1.ty) < 12) {
+          const d = (12 - Math.abs(A1.ty - B1.ty)) / 2 + 0.5,
+            up = A1.ty <= B1.ty ? -1 : 1;
+          A1.ty += up * d;
+          B1.ty -= up * d;
+        }
+      }
+  for (const L of LB) {
+    const tx = Math.max(L.w / 2, Math.min(MG.cw - L.w / 2, L.tx)),
+      ty = Math.max(8, Math.min(MG.ch - 6, L.ty));
+    x.strokeText(L.tl, tx, ty + 3);
     x.fillStyle = '#fff';
-    x.fillText(tl, tx, ty + 3);
+    x.fillText(L.tl, tx, ty + 3);
   }
   const sw = mgSway(g),
     rx = M.x + sw[0],
