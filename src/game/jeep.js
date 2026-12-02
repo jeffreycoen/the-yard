@@ -155,6 +155,7 @@ function jeepPlace(g, ent) {
     seg(gx + half, R + 0.5);
     M.gate = [gx, R, half];
   }
+  if (M.noJeep) return; /* (version 187) a place of the whole town that is not his home: the one jeep is at home (sectors.js) */
   // THE JEEP: a few metres from where he starts, clear ground under it, facing north into the yard
   const S0 = M.start;
   const LJ = G._jeepAt || M.lay.jeep; // G._jeepAt [x, z, yaw]: for testing, a jeep put where the test wants it
@@ -597,6 +598,7 @@ function jeepAfter(g) {
   const s = g.s,
     e = jeepOf(g),
     M = g.M;
+  if (s.town && s.town.whole) return; /* (version 187) the whole town is one world: the road runs on into the next place (sectors.js) */
   if (s.town) return townLeave(g); /* (version 176) in the town, out by either end of the road ends the visit (town.js) */
   if (!e || !s.drive || s.over || !M.gate) return;
   const F = g.w.F,

@@ -49,7 +49,7 @@ function frame(t) {
     const R = A.replay;
     R.t += dt;
     if (R.i < R.log.length && R.t > 0.25) {
-      A.prevF.set(F);
+      prevSet();
       Gm.cmd(g, R.log[R.i++]);
       R.t = 0;
       scanEnts();
@@ -86,9 +86,7 @@ function frame(t) {
     if (A.pend.length) doCmd(A.pend.shift());
     else if ((A.play || s.live === 2) && !A.modal && !A.intro && !A.run && !A.focus) {
       if (!A.carry)
-        A.prevF.set(
-          F,
-        ); /* while slices follow one another the last step's start is kept, so the picture goes on gliding between steps on screens faster than the game's 60 steps a second */
+        prevSet(); /* while slices follow one another the last step's start is kept, so the picture goes on gliding between steps on screens faster than the game's 60 steps a second */
       const sv = stickVec(),
         o = Gm.op(g),
         moving = sv || (o && o.stk),
@@ -132,7 +130,7 @@ function frame(t) {
     const t0 = performance.now();
     G.pf.on = 1;
     while (A.acc >= C.DT && g.s.res && n < 40 && performance.now() - t0 < FRAMEB) {
-      A.prevF.set(F);
+      prevSet();
       const nb = s.noise.length,
         nf = (s.fx || []).length;
       let busy;
@@ -346,7 +344,13 @@ function frame(t) {
     recAdd(RF.voice, performance.now() - tv);
   }
   const pf1 = performance.now();
-  draw(alpha, t, dt);
+  if (s.secs && A.org !== s.org) townShiftPage(); /* (version 187) the whole town: the world moved on by a place (start.js) */
+  if (s.secs) Gm.secView(g, 1); /* every thing of every place under its own kind while the frame is drawn (game/sectors.js) */
+  try {
+    draw(alpha, t, dt);
+  } finally {
+    if (s.secs) Gm.secView(g, 0);
+  }
   const pfh = performance.now();
   hud(t);
   recAdd(RF.hud, performance.now() - pfh);

@@ -41,7 +41,7 @@ function zOf(g, e) {
 } // a zombie's own body; with no zombie named, the first one
 function zEnts(g) {
   const s = g.s;
-  return s.zw ? s.ents.filter((e) => e.t === 'zdead' && e.mi != null) : [];
+  return s.zw ? s.ents.filter((e) => e.t === 'zdead' && e.mi != null && !e.zfar) : [];
 } // every zombie in the yard (version 62: three)
 function zNear(g) {
   const o = op(g);

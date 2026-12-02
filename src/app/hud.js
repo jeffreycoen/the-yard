@@ -101,7 +101,7 @@ function yardLine(s, o) {
       return b;
     },
     ze = near(vis.length ? vis : ZS) || s.ents[s.zIdx],
-    zm = Gm.zOf(A.g, ze),
+    zm = ze ? Gm.zOf(A.g, ze) : null, /* (version 187) none of the dead in the place he is in: none to tell of */
     dz = zm
       ? Math.hypot(zm.hull.pos.x * 0.25 - A.g.w.F[o.b * G.core.S], zm.hull.pos.z * 0.25 - A.g.w.F[o.b * G.core.S + 2])
       : 0,
@@ -146,7 +146,7 @@ function yardLine(s, o) {
     },
     ZN = { head: 'head', torso: 'body', Larm: 'left arm', Rarm: 'right arm', Lleg: 'left leg', Rleg: 'right leg' };
   let zl;
-  if (A.zHid && !(ze && ze.st === ST.DOWN)) zl = (many ? 'None in sight.' : 'It is not in sight.') + cnt;
+  if (A.zHid && zm && !(ze && ze.st === ST.DOWN)) zl = (many ? 'None in sight.' : 'It is not in sight.') + cnt;
   else if (!zm) zl = 'None about.' + cnt;
   else {
     const who = many ? 'The nearest' : 'It';

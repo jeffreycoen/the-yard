@@ -203,7 +203,7 @@ function braced(g, o) {
     z = F[o.b * S + O.PZ];
   for (let i = 0; i < w.n; i++) {
     const fl = I[i * NI + IO.FL];
-    if (!(fl & FL.F_ACTIVE) || fl & (FL.F_GHOST | FL.F_BULLET) || I[i * NI + IO.KD] === 1 || i === o.b) continue;
+    if (!(fl & FL.F_ACTIVE) || fl & (FL.F_GHOST | FL.F_BULLET | FL.F_FAR) || I[i * NI + IO.KD] === 1 || i === o.b) continue;
     if (!(fl & FL.F_STATIC) && !(F[i * S + O.IM] > 0 && 1 / F[i * S + O.IM] >= BRACE.m)) continue;
     {
       const oe = g.s.ents[I[i * NI + IO.OW]];

@@ -45,7 +45,8 @@ function townRoll(seed) {
     seen[k] = 1;
     return { k, i, done: 0, gone: 0, first: first ? 1 : 0 };
   });
-  return { v: 1, seed, places, at: 0, visits: 0, deaths: 0, shelves: null };
+  const rx = Math.round(rk.range(-ROAD.off, ROAD.off) * 10) / 10; /* (version 187) the one road through the whole town: how far off the middle it runs */
+  return { v: 2, seed, rx, places, at: 0, visits: 0, deaths: 0, shelves: null };
 }
 // the mission offered at place i, from the missions' table (missions.js), or null: only the first place of a kind has one, until it is done
 function townMissions() {

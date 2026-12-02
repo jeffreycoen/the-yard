@@ -85,7 +85,7 @@ function startReplay(seed, log, want) {
   A.g.fx = [];
   A.sc = SCN.build(A.g);
   A.entSeen = A.g.s.ents.length;
-  A.prevF.set(A.g.w.F);
+  prevSet();
   A.replay = { log, i: 0, want, t: 0 };
   A.lastRadio = A.g.s.radio.length;
   A.routes = {};
@@ -197,7 +197,7 @@ function showMenu() {
   if (m.querySelector('#mtm'))
     m.querySelector('#mtm').onclick = () => {
       const T = townLoad();
-      if (T) townMap(T, null, true);
+      if (T) townMap(T, null);
     };
   m.querySelector('#mp').onclick = () => {
     const out = m.querySelector('#mout');

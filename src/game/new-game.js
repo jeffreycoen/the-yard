@@ -1,24 +1,28 @@
 // game.js, part: starting a game: the map or the yard, characters, rigs, guards and the dead. The parts are joined in the order src/sources.json lists and share one scope.
 // =============================== GAME =================================
-function newGame(seed, opts) {
-  // opts.groups: how many groups of walking dead (4 unless a test asks for a bare yard)
-  seed = seed >>> 0;
-  const garrison = !!(opts && opts.garrison),
-    nGroups = garrison ? 0 : opts && opts.groups !== undefined ? opts.groups : 4; // opts.garrison: the old full guard force and a bare yard, for tests of the holdouts' own rules
-  const yard = !!(opts && opts.yard);
-  const mis = opts && opts.mission && MISSIONS[opts.mission] ? opts.mission : null; // (version 176) the mission (missions.js) names its place
-  const { w, M, ents, rng } = buildMap(
-    seed,
-    yard,
-    (opts && (opts.place || (opts.town && opts.town.k))) || (mis ? MISSIONS[mis].place : null),
-  ); /* (version 176) a visit in the town names its place (town.js) */
-  const g = { w, M, s: null, pw: null };
-  const s = {
+// what he has in the yard at the start
+function yardKit(s) {
+  s.kit.thr.brick = 2;
+  s.kit.ammo.a556 = 90;
+  s.kit.pack.push(s.kit.ready[1]);
+  s.kit.ready[1] = { id: 'ar', dur: 0, wear: 0 };
+  s.kit.thr.gren = 3;
+  s.kit.ready[0] = { id: 'p45', dur: 0, wear: 0 };
+  s.kit.ammo.a45 = 21;
+  s.kit.ammo.a22 = 0;
+  s.kit.ready[2] = s.kit.ready[1];
+  s.kit.ready[1] = s.kit.ready[0];
+  s.kit.ready[0] = { id: 'snp', dur: 0, wear: 0 };
+  s.kit.ammo.a300 = 15; // (version 117) the silenced rifle is first, in his hands at the start (three magazines of 5); then the .45, then the assault rifle
+}
+// what every game starts with, before anything is put on the map (version 187: taken out of newGame so the whole town, sectors.js, starts from the same)
+function gameState(seed, opts, ents) {
+  return {
     seed,
     turn: 1,
     ap: AP_MAX,
     phase: 'player',
-    ents,
+    ents: ents || [],
     log: [],
     over: null,
     alerts: 0,
@@ -88,6 +92,22 @@ function newGame(seed, opts) {
     maxResSteps: 0,
     capHits: 0,
   };
+}
+function newGame(seed, opts) {
+  if (opts && opts.town && opts.town.kinds) return townGame(seed, opts); /* (version 187) the whole town in one world (sectors.js) */
+  // opts.groups: how many groups of walking dead (4 unless a test asks for a bare yard)
+  seed = seed >>> 0;
+  const garrison = !!(opts && opts.garrison),
+    nGroups = garrison ? 0 : opts && opts.groups !== undefined ? opts.groups : 4; // opts.garrison: the old full guard force and a bare yard, for tests of the holdouts' own rules
+  const yard = !!(opts && opts.yard);
+  const mis = opts && opts.mission && MISSIONS[opts.mission] ? opts.mission : null; // (version 176) the mission (missions.js) names its place
+  const { w, M, ents, rng } = buildMap(
+    seed,
+    yard,
+    (opts && (opts.place || (opts.town && opts.town.k))) || (mis ? MISSIONS[mis].place : null),
+  ); /* (version 176) a visit in the town names its place (town.js) */
+  const g = { w, M, s: null, pw: null };
+  const s = gameState(seed, opts, ents);
   if (mis) s.mission = mis;
   g.s = s;
   const ent = (o) => {
@@ -278,18 +298,7 @@ function newGame(seed, opts) {
   }
   if (yard) {
     yardItems(g, ent);
-    s.kit.thr.brick = 2;
-    s.kit.ammo.a556 = 90;
-    s.kit.pack.push(s.kit.ready[1]);
-    s.kit.ready[1] = { id: 'ar', dur: 0, wear: 0 };
-    s.kit.thr.gren = 3;
-    s.kit.ready[0] = { id: 'p45', dur: 0, wear: 0 };
-    s.kit.ammo.a45 = 21;
-    s.kit.ammo.a22 = 0;
-    s.kit.ready[2] = s.kit.ready[1];
-    s.kit.ready[1] = s.kit.ready[0];
-    s.kit.ready[0] = { id: 'snp', dur: 0, wear: 0 };
-    s.kit.ammo.a300 = 15; // (version 117) the silenced rifle is first, in his hands at the start (three magazines of 5); then the .45, then the assault rifle
+    yardKit(s);
   } /* the yard: a .45 pistol (three magazines of 7) and an assault rifle ready (the .22 rifle is no longer in his starting kit; it stays in the game), the knife in his pack, three magazines of 30, three grenades */ // two bricks to throw
   if (!s.old) {
     // what everyone carries. Its own random stream, so nothing else on the map shifts.

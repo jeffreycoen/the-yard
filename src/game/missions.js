@@ -97,12 +97,20 @@ function missionStart(g) {
       ? Math.max(s.kit.tools.charge | 0, m.charges)
       : (s.kit.tools.charge | 0) + m.charges - 1;
   if (tw('onlyChem')) missionNoMed(g);
+  s.goal = { done: false, text: '' };
+  if (s.secBuild) return missionAfter(g); /* (version 187) a place of the whole town, built before he is there: what happens as he arrives waits until he does (sectors.js secEnter) */
+  missionArrive(g);
+}
+// as he arrives: the twist that happens to him then, and what Moth says of the place
+function missionArrive(g) {
+  const s = g.s,
+    m = missionOf(g),
+    tw = (k) => m.twist.indexOf(k) >= 0;
   if (tw('bitten')) {
     const o = op(g);
     if (o && alive(o))
       (opBody(o), opInfect(g, o, OPB.sick, 'You were bitten on the way in, on the forearm, through the sleeve.'));
   }
-  s.goal = { done: false, text: '' };
   missionAfter(g);
   if (m.goal === 'open')
     radio(
@@ -137,7 +145,7 @@ function missionNoMed(g) {
   const s = g.s,
     keep = s.chemLocker;
   for (const e of s.ents) {
-    if (e.id === keep) continue;
+    if (e.id === keep || e.id < (s.secE0 | 0)) continue; // (version 187) in the whole town: this place's own things only
     if (e.t === 'cache' && e.b != null) boxItems(e);
     for (const k of ['items', 'hid']) if (Array.isArray(e[k])) e[k] = e[k].filter((it) => it.k !== 'med');
     if (e.kit && e.kit.items && e.kit.items.med) delete e.kit.items.med;

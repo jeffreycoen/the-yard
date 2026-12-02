@@ -1,81 +1,61 @@
-// the town: node tools/town-test.cjs <seed> [place]
-// rolls a town, starts a visit (the Yard unless a place is named) with what he carries, lets the jeep drive in, then drives him out by the north end
-// of the road and prints what he carries out: fuel, kit, blood.
+// the whole town in one world: node tools/town-test.cjs <seed> [seconds to drive north]
+// rolls a town, builds every place into one world, prints what was made and what a step costs, then drives the jeep north along the road and prints each
+// place he comes into, how many bodies are in the area where physics runs, and how many of the dead are his to deal with.
 require('../src/join.cjs').load(['core.js', 'walker.js', 'body.js', 'lib.js', 'game.js', 'cam.js', 'tests.js']);
 const Gm = G.game,
   S = G.core.S;
 const seed = +process.argv[2] || 4242,
-  kind = process.argv[3] || 'yard';
+  secs = +process.argv[3] || 60;
 const T = Gm.townRoll(seed);
 console.log('town', seed, T.places.map((p) => p.k + (Gm.townMission(T, p.i) ? '*' : '')).join(' > '));
-const at = Math.max(
-  0,
-  T.places.findIndex((p) => p.k === kind),
-);
-const carry = {
-  fuel: 3.3,
-  kit: null,
-  trunk: [{ k: 'mat', m: 'petrol', n: 2 }],
-};
 const t0 = Date.now();
-const g = Gm.newGame(seed + 1, {
+const g = Gm.newGame(seed, {
     yard: 1,
-    town: { k: kind, at, homeL: Gm.townCost(T, at, 0), carry, shelves: [[{ k: 'mat', m: 'petrol', n: 4 }]] },
-    mission: process.argv[4] || undefined,
+    town: { kinds: T.places.map((p) => p.k), places: T.places, rx: T.rx, carry: { fuel: 5 }, shelves: [[{ k: 'mat', m: 'petrol', n: 4 }]] },
   }),
   s = g.s,
   w = g.w,
   F = w.F;
-console.log('made in', Date.now() - t0, 'ms; place', g.M.place, 'dead', Gm.zEnts(g).length, 'ents', s.ents.length);
+console.log('made in', Date.now() - t0, 'ms; bodies', w.n, 'joints', w.nj, 'hinges', w.nh, 'ents', s.ents.length, 'dead', s.zw.mechs.length, 'in the area', w.nOrder);
 console.log('radio', s.radio.map((r) => r.who + ': ' + r.txt).join(' | '));
-const e = Gm.jeepOf(g);
-console.log('jeep fuel', e.fuel, 'trunk', JSON.stringify(e.items));
-const sh = s.ents.filter((q) => q.shelf != null);
-console.log('shelves', sh.length, JSON.stringify(sh.map((q) => q.items)));
-console.log('arrive', Gm.cmd(g, ['A']));
-Gm.runToRest(g);
-Gm.cmd(g, ['l', 2]);
-Gm.runToRest(g);
-let i = 0;
-for (; i < 60 * 40 && s.arrive; i++) {
-  Gm.cmd(g, ['w', 1, 0, 0]);
+const e = Gm.jeepOf(g),
+  o = Gm.op(g);
+console.log('jeep fuel', e.fuel, 'trunk', JSON.stringify(e.items), 'he at', F[o.b * S].toFixed(1), F[o.b * S + 2].toFixed(1), 'jeep at', F[e.b * S].toFixed(1), F[e.b * S + 2].toFixed(1));
+const step = (c) => {
+  Gm.cmd(g, c);
   Gm.runToRest(g);
-}
-const hb = e.b * S;
-console.log(
-  'arrived after',
-  (i / 60).toFixed(1),
-  's at z',
-  F[hb + 2].toFixed(2),
-  'fuel',
-  e.fuel.toFixed(3),
-  'drive',
-  !!s.drive,
-);
-for (i = 0; i < 60 * 30 && !s.over; i++) {
-  const ddx = g.M.road.x - F[hb],
+};
+step(['l', 2]);
+let t1 = Date.now();
+for (let i = 0; i < 120; i++) step(['w', 1, 0, 0]);
+console.log('standing at home: ms a step', ((Date.now() - t1) / 120).toFixed(2), 'live dead', Gm.zEnts(g).length, 'steps', s.steps);
+if (process.argv[4] === 'stand') process.exit(0);
+Gm.jeepSeatNow(g, e); // he is put in the seat (the climb in is its own test)
+let last = -1,
+  tt = Date.now(),
+  n0 = s.steps;
+for (let i = 0; i < 60 * secs && !s.over; i++) {
+  const hb = e.b * S,
+    ddx = g.M.road.x - F[hb],
     ddz = 8,
     l = Math.hypot(ddx, ddz);
-  Gm.cmd(g, ['w', 1, Math.round((ddx / l) * 100), Math.round((ddz / l) * 100)]);
-  Gm.runToRest(g);
+  step(['w', 1, Math.round((ddx / l) * 100), Math.round((ddz / l) * 100)]);
+  if (s.sec !== last || i % 300 === 299) {
+    console.log(
+      (i / 60).toFixed(1) + ' s',
+      'place', s.sec, s.town.k,
+      'jeep z', F[hb + 2].toFixed(1), 'x', F[hb].toFixed(1), 'y', F[hb + 1].toFixed(2),
+      'speed', Gm.jeepSpeed ? Gm.jeepSpeed(g, e).toFixed(1) : '',
+      'fuel', e.fuel.toFixed(2),
+      'in the area', w.nOrder, 'awake', w.stats.awake, 'band', w.band.map((v) => v.toFixed(0)).join('..'),
+      'live dead', Gm.zEnts(g).length,
+      'goal', s.goal ? s.goal.text : '-',
+      'ms a step', ((Date.now() - tt) / Math.max(1, s.steps - n0)).toFixed(2),
+    );
+    last = s.sec;
+    tt = Date.now();
+    n0 = s.steps;
+  }
 }
-console.log(
-  'after',
-  (i / 60).toFixed(1),
-  's: over',
-  JSON.stringify(s.over),
-  'z',
-  F[hb + 2].toFixed(2),
-  'fuel',
-  e.fuel.toFixed(3),
-);
-const c = Gm.carryTake(g);
-console.log(
-  'carry out: fuel',
-  c.fuel.toFixed(3),
-  'blood',
-  c.body && c.body.blood,
-  'ready',
-  c.kit.ready.map((r) => r && r.id).join(','),
-);
-console.log('shelves now', JSON.stringify(Gm.homeShelves(g)));
+console.log('radio', s.radio.slice(-6).map((r) => r.who + ': ' + r.txt).join(' | '));
+console.log('over', JSON.stringify(s.over));

@@ -13,7 +13,7 @@ function doCmd(c) {
     chainClear();
     A.run = null;
   }
-  A.prevF.set(g.w.F);
+  prevSet();
   const p0 = opPos();
   const ok = Gm.cmd(g, c);
   if (ok) {

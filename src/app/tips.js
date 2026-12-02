@@ -115,7 +115,7 @@ function arriveFrame(g) {
       if (!s.res && !Gm.cmd(g, ['w', Gm.LIVE.slice])) break;
       Gm.runToRest(g);
     }
-    A.prevF.set(g.w.F);
+    prevSet();
   }
   if (s.arrive) {
     tourCap(s.arrive.die ? 'The engine coughs and dies. The tank is dry.' : 'The jeep is running on the last of its petrol.');

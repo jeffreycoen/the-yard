@@ -139,7 +139,7 @@ function zTick(g) {
     trapTouch(g, zw, (zw.dt * MS) / MRS);
     wallTouch(g, zw);
     rigTouch(g, zw, (zw.dt * MS) / MRS); /* a load let go from a rig (rigs.js) */
-    for (const m of zw.mechs) mechSync(g, m);
+    for (const m of zw.mechs) if (!m.zfar) mechSync(g, m); /* (version 187) the dead held in other places of the town have not moved */
     if (PF.on) {
       const t2 = pfNow();
       PF.zTouch += t2 - pt1;

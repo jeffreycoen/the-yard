@@ -2854,7 +2854,18 @@
       }
       return;
     }
-    if (kind === K.HILL && REAL() && g.M && g.M.hill) {
+    if (kind === K.HILL && REAL() && g.s.secs) {
+      // (version 187) in the whole town a mound belongs to the place it stands in, drawn where that place lies along the road
+      const j = g.s.sec + Math.round(CF[b * S + 2] / Gm.SEC.P),
+        Mj = g.s.secs[j] && g.s.secs[j].M;
+      if (Mj && Mj.hill) {
+        if (!(hillDrawnT & (1 << j))) {
+          hillDrawnT = (hillDrawnT < 0 ? 0 : hillDrawnT) | (1 << j);
+          RR.pushMesh(hillMesh(Mj.hill), 0, 0, (j - g.s.sec) * Gm.SEC.P, 0, 0, 0, 1, 1, 1, 1, 0.42, 0.34, 0.27, MAT.ROCK, 1);
+        }
+        return;
+      }
+    } else if (kind === K.HILL && REAL() && g.M && g.M.hill) {
       // the mound as one continuous surface instead of its boxes, each drawn tilted on its own (gaps and steps showed between them from the low camera)
       if (hillDrawnT < 0) {
         hillDrawnT = 1;
@@ -3131,7 +3142,30 @@
   }
 
   // ---- static dressing built once per map ----
+  // (version 187) THE WHOLE TOWN (game/sectors.js): the dressing of the place he is in and of the place either side of it, each laid along the road where it
+  // stands, and made again each time he goes on into the next place
   function build(g) {
+    if (g.s.secs && !build.sub) {
+      const D = [],
+        L = [],
+        M0 = g.M,
+        cur = g.s.sec;
+      build.sub = 1;
+      try {
+        for (let j = Math.max(0, cur - 1); j <= Math.min(g.s.secs.length - 1, cur + 1); j++) {
+          const oz = (j - cur) * Gm.SEC.P;
+          g.M = g.s.secs[j].M;
+          build.lamps = j === cur;
+          const B = build(g);
+          for (const d of B.decor) (d[2] += oz), D.push(d);
+          for (const l of B.lamps) (j === cur || (l[2] += oz), L.push(l));
+        }
+      } finally {
+        g.M = M0;
+        build.sub = 0;
+      }
+      return { decor: D, lamps: L, scorch: [], seed: g.s.seed };
+    }
     const M = g.M,
       D = [],
       L = [];
@@ -3220,7 +3254,7 @@
       // THE ROAD AND THE FORECOURT (version 104; drawn only, the ground under them is the same ground): old asphalt the length of the map with a broken middle line and
       // worn edge lines, the forecourt's concrete, and the two pump islands' kerbs
       const rd = M.lay.road,
-        HHm = Gm.MAPH / 2,
+        HHm = g.s.secs ? Gm.SEC.P / 2 : Gm.MAPH / 2,
         ASPH = [0.17, 0.18, 0.2],
         PAINTW = [0.78, 0.76, 0.66];
       box(rd.x, 0.006, 0, rd.hw, 0.012, HHm, ASPH, MAT.FLOOR);
@@ -3254,6 +3288,7 @@
         I = g.w.I;
       for (let b = 0; b < g.w.n; b++) {
         if (I[b * NI + IO.KD] !== K.WALL || !(I[b * NI + IO.FL] & FL.F_STATIC)) continue;
+        if (g.s.secs && (!build.lamps || Math.abs(F[b * S + 2]) > 1.5 * Gm.SEC.P)) continue; /* in the town: the walls of the three places round him, once */
         const o = b * S,
           hx = F[o + O.HX],
           hy = F[o + O.HY],
@@ -3679,6 +3714,17 @@
     return P;
   }
 
+  // (version 187) the whole town's world has been moved along the road by dz (game/sectors.js): what the page itself keeps of places goes with it
+  const DRAWFAR = 70; // m along the road from the view: further than this nothing of the town is drawn (my number)
+  function shift(SC, g, dz) {
+    for (const p of parts) p.z += dz;
+    for (const f of flashes) if (f.z != null) f.z += dz;
+    for (const k of ['scorch', 'marks', 'splat', 'tracks']) for (const q of SC[k] || []) if (Array.isArray(q)) q[1] += dz;
+    LASTP.clear();
+    const B = build(g);
+    SC.decor = B.decor;
+    SC.lamps = B.lamps;
+  }
   // ---- fill the renderer's instance list ----
   function fill(R, SC, g, prevF, alpha, t, cam, opt) {
     RR = R;
@@ -3710,10 +3756,13 @@
       cu = cull ? cam.up : null,
       pv = cull && cam.persp ? viewCone(cam) : null;
     hillDrawnT = -1; // the hill surface goes in once each time the scene is filled
+    const far = g.s.secs && cam ? DRAWFAR : 0,
+      camZ = cam ? cam.tz : 0;
     for (let pass = 0; pass < 2; pass++) {
       for (let b = 0; b < w.n; b++) {
         const fl = I[b * NI + IO.FL];
         if (!(fl & FL.F_ACTIVE)) continue;
+        if (far && (F[b * S + 2] - camZ > far || camZ - F[b * S + 2] > far) && F[b * S + O.HZ] < 10) continue; /* (version 187) the whole town: nothing further along the road than DRAWFAR is drawn */
         const isOp = I[b * NI + IO.KD] === K.OP;
         if ((pass === 0) !== isOp) continue;
         setBody(F, prevF, alpha, b, fl & FL.F_STATIC);
@@ -3838,6 +3887,7 @@
   G.scene = {
     setGun,
     build,
+    shift,
     fill,
     ghosts,
     updateParticles,

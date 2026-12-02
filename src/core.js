@@ -58,7 +58,8 @@
     F_GHOST = 16,
     F_NOSLEEP = 32,
     F_BULLET = 64,
-    F_NOSIGHT = 128;
+    F_NOSIGHT = 128,
+    F_FAR = 256; // (the yard, version 187) outside the area around him where physics runs (W.setBand): asleep, out of the sweep, unseen by rays, and not to be woken
   const SPHERE = 0,
     BOX = 1;
   const JS = 12,
@@ -413,6 +414,7 @@
   };
   W.wake = function (i) {
     const oi = i * NI;
+    if (this.I[oi + FL] & F_FAR) return;
     if (this.I[oi + FL] & F_SLEEP) {
       this.I[oi + FL] &= ~F_SLEEP;
     }
@@ -537,6 +539,52 @@
     F[o + QZ] = qz;
     quatToR(F, o);
     computeAABB(this, i);
+  };
+  // (the yard, version 187) THE WHOLE TOWN IN ONE WORLD. The town's places lie end to end along one road, and the game's own rules for a place are written about
+  // its middle. So the world's middle is kept at the place he is in: when he goes on into the next, everything in the world is moved back by one place's
+  // length, all at once and by the same amount, so nothing moves against anything else. shiftZ does that move.
+  W.shiftZ = function (dz) {
+    const F = this.F,
+      AB = this.AB;
+    for (let i = 0; i < this.n; i++) {
+      F[i * S + PZ] += dz;
+      AB[i * 6 + 2] += dz;
+      AB[i * 6 + 5] += dz;
+    }
+    for (let k = 0; k < this.nprev; k++) this.PPOS[k * 3 + 2] += dz;
+  };
+  // PHYSICS ONLY IN AN AREA AROUND HIM (Jeff: "we only run physics in a known area around the player (unless otherwise influenced)"). Every body whose box
+  // lies wholly outside z0..z1 is set aside: put to sleep as it is (its speed kept for when the area comes back to it), left out of the sweep for touching
+  // pairs, not seen by rays, and not woken by anything. Bodies inside are as they were. The game moves the area with him and widens it to hold whatever
+  // is awake and moving out of it (sectors.js), so a thing thrown, driven or blown out of the area takes the area with it.
+  W.setBand = function (z0, z1) {
+    const I = this.I,
+      F = this.F,
+      AB = this.AB;
+    let no = 0;
+    this.band = [z0, z1];
+    for (let i = 0; i < this.n; i++) {
+      const oi = i * NI,
+        fl = I[oi + FL];
+      if (!(fl & F_ACTIVE)) continue;
+      const far = AB[i * 6 + 5] < z0 || AB[i * 6 + 2] > z1;
+      if (far) {
+        if (!(fl & F_FAR)) {
+          if (!(fl & (F_STATIC | F_SLEEP))) I[oi + SC] = -7777; // it was awake: marked, to be woken as it was when the area comes back
+          I[oi + FL] = fl | F_FAR | (fl & F_STATIC ? 0 : F_SLEEP);
+        }
+      } else {
+        if (fl & F_FAR) {
+          I[oi + FL] = fl & ~F_FAR;
+          if (I[oi + SC] === -7777) {
+            I[oi + FL] &= ~F_SLEEP;
+            I[oi + SC] = 0;
+          }
+        }
+        this.order[no++] = i;
+      }
+    }
+    this.nOrder = no;
   };
   W.inertia = function (i) {
     const o = i * S,
@@ -1522,6 +1570,10 @@
       JF[o + 7] = JF[o + 8] = JF[o + 9] = 0;
       JK[this.jx[i] * 16 + 12] = JK[this.jx[i] * 16 + 13] = JK[this.jx[i] * 16 + 14] = 0;
     }
+    // (the yard, version 187) the joints at work this step are listed once, in their own order, and every pass below goes over that list: with a whole town
+    // of masonry in the one world, each pass went over thousands of joints asleep to find the few awake. The same joints are solved in the same order.
+    const aj = this._aj || (this._aj = new Int32Array(this.jcap));
+    let naj = 0;
     for (let j = 0; j < nj; j++) {
       const oj = j * JNI;
       JK[j * 16 + 15] = 0;
@@ -1536,6 +1588,7 @@
       }
       if (fa & (F_SLEEP | F_STATIC) && fb & (F_SLEEP | F_STATIC)) continue;
       prepJoint(this, j);
+      if (JK[j * 16 + 15] === 1) aj[naj++] = j;
     }
     const HI = this.HI,
       HK = this.HK,
@@ -1559,13 +1612,16 @@
     // 6. velocity iterations
     const vit = this.velIt;
     for (let it = 0; it < vit; it++) {
-      for (let j = 0; j < nj; j++) if (JI[j * JNI + JALIVE] && JK[j * 16 + 15] === 1) solveJoint(this, j);
+      for (let q = 0; q < naj; q++) if (JI[aj[q] * JNI + JALIVE] && JK[aj[q] * 16 + 15] === 1) solveJoint(this, aj[q]);
       for (let j = 0; j < nh; j++) if (HK[j * HKS + 22] === 1) solveHinge(this, j);
       for (let c = 0; c < nc; c++) solveContact(this, c);
     }
     // (version 136) and the stone welds again, with the contacts, till they have had what coldsnap gives them: twelve passes in each of its two steps to this one's
     if (this.jx.length) {
-      const jx = this.jx;
+      const jx0 = this.jx,
+        jx = this._ajx || (this._ajx = []);
+      jx.length = 0;
+      for (let i = 0; i < jx0.length; i++) if (JK[jx0[i] * 16 + 15] === 1) jx.push(jx0[i]); // the stone welds at work this step, in their own order
       let any = 0;
       for (let i = 0; i < jx.length; i++) if (JI[jx[i] * JNI + JALIVE] && JK[jx[i] * 16 + 15] === 1) any = 1;
       // (version 143) coldsnap's solver load (coldsnap core.js 2427-2434): its stone welds with an end awake, plus every contact, take 12 passes a 1/120 s step,
@@ -1582,12 +1638,15 @@
       }
     }
     for (let it = 0; it < POS_IT; it++) {
-      for (let j = 0; j < nj; j++)
+      for (let q = 0; q < naj; q++) {
+        const j = aj[q];
         if (JF[j * JS + 11] >= 2 && JI[j * JNI + JALIVE] && JK[j * 16 + 15] === 1) mortarPseudo(this, j);
+      }
       // (version 141) the stone welds have their drift taken out the same way: each weld is made toward its +x, +y or +z neighbour, so b is the stone above
       // or beyond, and each course is set back on the one below it in turn. Without it a ring of stones kept awake crept apart and tore its welds in seconds.
-      for (let i = 0; i < this.jx.length; i++) {
-        const j = this.jx[i];
+      const jxa = this._ajx || this.jx;
+      for (let i = 0; i < jxa.length; i++) {
+        const j = jxa[i];
         if (JI[j * JNI + JALIVE] && JK[j * 16 + 15] === 1) mortarPseudo(this, j);
       }
       for (let c = 0; c < nc; c++) solvePseudo(this, c);
@@ -1800,7 +1859,7 @@
       if (sa === sb) continue;
       const l = sa ? b : a,
         sl = sa ? a : b;
-      if (I[l * NI + FL] & F_STATIC) continue;
+      if (I[l * NI + FL] & F_STATIC || I[sl * NI + FL] & F_FAR) continue;
       const ol = l * S;
       const v2 = F[ol + VX] * F[ol + VX] + F[ol + VY] * F[ol + VY] + F[ol + VZ] * F[ol + VZ],
         w2 = F[ol + WX] * F[ol + WX] + F[ol + WY] * F[ol + WY] + F[ol + WZ] * F[ol + WZ];
@@ -1822,7 +1881,7 @@
       if (sa === sb) continue;
       const l = sa ? b : a,
         sl = sa ? a : b;
-      if (I[l * NI + FL] & F_STATIC) continue;
+      if (I[l * NI + FL] & F_STATIC || I[sl * NI + FL] & F_FAR) continue;
       const ol = l * S;
       const v2 = F[ol + VX] * F[ol + VX] + F[ol + VY] * F[ol + VY] + F[ol + VZ] * F[ol + VZ],
         w2 = F[ol + WX] * F[ol + WX] + F[ol + WY] * F[ol + WY] + F[ol + WZ] * F[ol + WZ];
@@ -2483,7 +2542,7 @@
       hit = -1;
     for (let i = 0; i < this.n; i++) {
       const fl = I[i * NI + FL];
-      if (!(fl & F_ACTIVE) || fl & (F_GHOST | F_NOSIGHT) || i === skipA || i === skipB) continue;
+      if (!(fl & F_ACTIVE) || fl & (F_GHOST | F_NOSIGHT | F_FAR) || i === skipA || i === skipB) continue;
       if (skipA >= 0 && I[i * NI + GR] !== 0 && I[i * NI + GR] === I[skipA * NI + GR]) continue;
       if (skipB >= 0 && I[i * NI + GR] !== 0 && I[i * NI + GR] === I[skipB * NI + GR]) continue;
       if (I[i * NI + KD] === 1) continue; // ground never blocks horizontal sight above it; handled by y
@@ -2566,7 +2625,7 @@
       mxz = oz < ez ? ez : oz;
     for (let i = 0; i < this.n; i++) {
       const fl = I[i * NI + FL];
-      if (!(fl & F_ACTIVE) || fl & (F_GHOST | F_BULLET) || i === self) continue;
+      if (!(fl & F_ACTIVE) || fl & (F_GHOST | F_BULLET | F_FAR) || i === self) continue;
       if (g !== 0 && I[i * NI + GR] === g) continue;
       const k = i * 6;
       if (AB[k] > mxx || AB[k + 3] < mnx || AB[k + 1] > mxy || AB[k + 4] < mny || AB[k + 2] > mxz || AB[k + 5] < mnz)
@@ -2659,7 +2718,7 @@
     GRAV,
     O: { PX, PY, PZ, QW, QX, QY, QZ, VX, VY, VZ, WX, WY, WZ, IM, HX, HY, HZ, FR, RE, IMPACT, MASS, R0, LD, AD },
     IO: { SH, FL, GR, KD, OW, SC, HIT },
-    FLAG: { F_ACTIVE, F_STATIC, F_SLEEP, F_LOCK, F_GHOST, F_NOSLEEP, F_BULLET, F_NOSIGHT },
+    FLAG: { F_ACTIVE, F_STATIC, F_SLEEP, F_LOCK, F_GHOST, F_NOSLEEP, F_BULLET, F_NOSIGHT, F_FAR },
     SPHERE,
     BOX,
     JNI,

@@ -1,8 +1,13 @@
 // game.js, part: the old map's grid, paths and lines of sight across cells. The parts are joined in the order src/sources.json lists and share one scope.
 // =============================== MAP =================================
-function buildMap(seed, yard, place) {
+// (version 187) tw: a place of the whole town (sectors.js): the town's one world to build into (tw.w), the one road's place across the map (tw.rx), half the
+// distance from this place's middle to the next's (tw.half, where its ground and the road's walls end and the next place's begin), and whether the road is
+// closed past it to the south (tw.capS) or the north (tw.capN), which it is only at the two ends of the town
+function buildMap(seed, yard, place, tw) {
   const rng = new RNG(seed ^ 0x5eed1234);
-  const w = new World(
+  const w = tw
+    ? tw.w
+    : new World(
     yard ? 2800 : 720,
     yard ? 8000 : 352,
   ); /* the yard: room for three grenades of 300 fragments each, and the preview of a fourth (version 65 fix; 720 ran out and the throw preview failed every frame) */
@@ -22,7 +27,7 @@ function buildMap(seed, yard, place) {
     ents.push(o);
     return o;
   };
-  w.addBox(0, -1, 0, HW, 1, HH, 0, { kind: K.GROUND, friction: 0.8, noSight: false });
+  w.addBox(0, -1, 0, HW, 1, tw ? tw.half : HH, 0, { kind: K.GROUND, friction: 0.8, noSight: false });
   const wall = (x, z, hx, hz, hy, kind, opt) => {
     hy = hy || 1.5;
     const b = w.addBox(x, hy, z, hx, hy, hz, 0, Object.assign({ kind: kind || K.WALL, friction: 0.6 }, opt || {}));
@@ -35,7 +40,8 @@ function buildMap(seed, yard, place) {
     M.yard = R;
     /* (version 104) THE ROAD: mission one's map is a gas station on a road. The road runs south to north straight through, ROAD.hw each side of its middle, which
        lies ROAD.off or less from the map's middle by the seed. The jeep comes in at the south end and leaves by the north; the wall is open where the road crosses it. */
-    const rx = Math.round(rng.range(-ROAD.off, ROAD.off) * 10) / 10;
+    let rx = Math.round(rng.range(-ROAD.off, ROAD.off) * 10) / 10;
+    if (tw) rx = tw.rx; /* the draw is still taken, so the place is laid as it is on its own */
     M.road = { x: rx, hw: ROAD.hw };
     M.start = [Math.round((rx - ROAD.start) * 10) / 10, -R + 3];
     M.lz = [];
@@ -54,12 +60,13 @@ function buildMap(seed, yard, place) {
        high: before, the jeep (or he on foot) went out through either gap, on along the road, and off the edge of the world, and fell. Static, as the yard's own
        walls are: they are where the map ends. */
     for (const sz of [-1, 1]) {
-      const z0 = R + 0.5,
-        z1 = HH - 0.6,
+      const cap = !tw || (sz < 0 ? tw.capS : tw.capN), // in the town the road runs on into the next place: closed only at the town's two ends
+        z0 = R + 0.5,
+        z1 = !tw ? HH - 0.6 : cap ? tw.half - 0.6 : tw.half,
         zm = (sz * (z0 + z1)) / 2;
       wall(rx - ROAD.hw - 0.25, zm, 0.25, (z1 - z0) / 2, 1.1);
       wall(rx + ROAD.hw + 0.25, zm, 0.25, (z1 - z0) / 2, 1.1);
-      wall(rx, sz * (z1 - 0.3), ROAD.hw, 0.3, 0.45);
+      if (cap) wall(rx, sz * (z1 - 0.3), ROAD.hw, 0.3, 0.45);
     }
     for (let z = 0; z < MAPH; z++)
       for (let x = 0; x < MAPW; x++) {

@@ -38,6 +38,11 @@ function boot1() {
       log = sv.log;
       opts = sv.opts || {};
     }
+    if (opts.town && !opts.town.kinds) {
+      seed = 0;
+      log = [];
+      opts = {};
+    } /* (version 187) a trip in a town saved before the town was one world: let go, with its town (townLoad) */
   } catch (e) {
     /* no storage */
   }
@@ -179,6 +184,7 @@ function startReady(g, brief) {
   A.heldSent = null;
   A.prevF = new Float64Array(A.g.w.F.length);
   A.prevF.set(A.g.w.F);
+  A.org = A.g.s.org || 0; /* (version 187) the whole town: where the world's middle lies along the road (townShiftPage) */
   const p = opPos();
   A.cam.tx = p[0];
   A.cam.tz = p[1] + 5;
@@ -368,7 +374,7 @@ function snapGet() {
 function snapSave(force) {
   const g = A.g;
   if (!g || !g.s || !g.s.yard || A.snapBusy || A.snapOff) return;
-  if (!force && (g.s.steps | 0) - (A.snapAt | 0) < 900)
+  if (!force && (g.s.steps | 0) - (A.snapAt | 0) < (g.s.secs ? 3600 : 900)) /* (version 187) the whole town is several times more to copy: once a minute */
     return; /* every 15 s of game time, and whenever the page is hidden or closed: taking it costs a phone a moment, so not at every 5 s save */
   if (!force && G.pf.nPhys > 0 && (g.s.steps | 0) - (A.snapAt | 0) < 3600)
     return; /* (version 168) not while any of the dead is in full physics (a fight), unless a minute has gone by: taking it and storing it held his phone's picture still for about a tenth of a second (frame report, version 165) */
@@ -423,4 +429,37 @@ function resize() {
   A.cv.style.width = w + 'px';
   A.cv.style.height = h + 'px';
   A.cam.resize(w, h);
+}
+// (version 187) the picture's memory of where every body was a step ago. In the whole town only the bodies in the area where physics runs are copied (the
+// rest have not moved), and of each only its place and its turn; elsewhere all of it, as before
+function prevSet() {
+  const w = A.g.w,
+    F = w.F,
+    P = A.prevF;
+  if (!A.g.s.secs) return P.set(F);
+  const ord = w.order,
+    S1 = C.S;
+  for (let k = 0; k < w.nOrder; k++) {
+    const o = ord[k] * S1;
+    P[o] = F[o];
+    P[o + 1] = F[o + 1];
+    P[o + 2] = F[o + 2];
+    P[o + 3] = F[o + 3];
+    P[o + 4] = F[o + 4];
+    P[o + 5] = F[o + 5];
+    P[o + 6] = F[o + 6];
+  }
+}
+// the game has moved the whole world along the road, he having gone on into the next place (game/sectors.js): the view, the picture's memory and its marks go with it
+function townShiftPage() {
+  const g = A.g,
+    dz = A.org - g.s.org;
+  A.org = g.s.org;
+  A.cam.tz += dz;
+  if (A.cam.fz != null) A.cam.fz += dz;
+  A.prevF.set(g.w.F);
+  SCN.shift(A.sc, g, dz);
+  A.trails.length = 0;
+  A.routes = {};
+  A.cam.update();
 }

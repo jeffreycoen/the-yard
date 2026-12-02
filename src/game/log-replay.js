@@ -301,6 +301,10 @@ function preview(g, verb, qx, qz, part) {
 
 G.game = {
   townRoll,
+  SEC,
+  secView,
+  secEnter,
+  secStep,
   townCan,
   townCost,
   townBlock,
@@ -385,6 +389,7 @@ G.game = {
   jeepNeed,
   PLACEN,
   jeepUse,
+  jeepSeatNow,
   jeepRel,
   jeepSpeed,
   wallBeds,
