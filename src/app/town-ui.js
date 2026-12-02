@@ -98,6 +98,7 @@ function townReward(r) {
   if (r.petrol) out.push(r.petrol + ' litres of petrol');
   if (r.med) out.push(r.med + ' doses of medicine');
   if (r.food) out.push(r.food + ' food');
+  if (r.kit) out.push('the ' + r.kit + "'s kit, brought home");
   if (r.opens) out.push('the way to ' + (Gm.PLACEN[r.opens] || r.opens).toLowerCase() + ' opens');
   return out.join(', ');
 }
