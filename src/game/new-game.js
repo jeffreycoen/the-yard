@@ -346,7 +346,7 @@ function newGame(seed, opts) {
     );
   if (yard) missionStart(g); // (version 103) the first mission: petrol for the jeep, then out through the north gate
   if (yard && s.town) townBrief(g); // (version 176) where he is in the town (home.js)
-  else {
+  if (!yard) {
     radio(
       g,
       'HALDEN',

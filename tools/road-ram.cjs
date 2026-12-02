@@ -21,7 +21,7 @@ for (const seed of seeds) {
     rx = g.M.road.x;
   Gm.cmd(g, ['l', 2]);
   Gm.runToRest(g);
-  for (const z of Gm.zEnts(g)) z.st = 5;
+  if (!process.env.AWAKE) for (const z of Gm.zEnts(g)) z.st = 5; // AWAKE=1 leaves the dead in play
   const r = hb + 39;
   w.setPos(o.b, F[hb] + F[r] * 1.3 - F[r + 2] * 0.4, 0.86, F[hb + 2] + F[r + 6] * 1.3 - F[r + 8] * 0.4);
   if (o.gun) w.setPos(o.gun.b, F[hb] + 1.3, 1.2, F[hb + 2] - 0.1);
@@ -35,7 +35,8 @@ for (const seed of seeds) {
   }
   const roadW = s.stones.filter((Wd) => Math.abs(Wd.x - rx) < 0.01),
     broken = (Wd) => Wd.js.filter((j) => !w.jOn || true).length; // placeholder replaced below
-  let mode = 'go',
+  let tms = 0,
+    mode = 'go',
     stuck = 0,
     backTo = 0,
     lastZ = F[hb + 2];
@@ -62,8 +63,10 @@ for (const seed of seeds) {
         stuck = 0;
       }
     }
+    const t0 = Date.now();
     Gm.cmd(g, ['w', 1, sx, sz]);
     Gm.runToRest(g);
+    tms += Date.now() - t0;
     if (i % 120 === 0)
       console.log(
         '  t ' +
@@ -79,7 +82,13 @@ for (const seed of seeds) {
           ' in seat ' +
           !!s.drive +
           ' goal ' +
-          s.goal.text,
+          s.goal.text +
+          ' | him ' +
+          (Gm.alive(o) ? 'blood ' + (+o.blood || 0).toFixed(2) + ' sick ' + o.sick : 'DEAD') +
+          ' | dead standing ' +
+          Gm.zEnts(g).filter((z) => z.st !== 5).length +
+          ' | step ms ' +
+          (tms / Math.max(1, i)).toFixed(1),
       );
   }
   const moved = roadW.map(

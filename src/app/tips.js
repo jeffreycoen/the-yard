@@ -47,6 +47,11 @@ function tourStops(g) {
     );
     return L;
   }
+  if (g.s.mission && Gm.missionOf(g).goal === 'cure' && g.M.lay.chem) {
+    // (version 179) Medicine Run: the chemist's, then back to him
+    L.push({ p: [g.M.lay.chem.x, g.M.lay.chem.z], dur: 2600, zoom: 0.8, txt: "The chemist's: no way in, and the medicine locker against its back wall." });
+    return L;
+  }
   const P = petrolSpots(g);
   P.forEach((c, i) =>
     L.push({

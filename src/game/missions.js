@@ -26,14 +26,32 @@ const MISSIONS = {
     charges: 2,
     blurb: 'The road north is closed by two barricades and thick with the dead. Get the jeep through.',
   },
+  // (version 179) cure: the bite he arrives with is cleared by medicine before it turns him. bitten: he arrives bitten (the infection's clock is OPB.sick,
+  // four minutes). onlyChem: the only medicine on the map is in the chemist's locker; every other place, body and trunk has had its medicine taken out.
+  medicine: {
+    name: 'Medicine Run',
+    goal: 'cure',
+    place: 'main',
+    twist: ['bitten', 'onlyChem', 'parked'],
+    reward: { med: 2 },
+    fuel: 10,
+    need: 0,
+    charges: 1,
+    blurb:
+      'You arrive bitten. The only medicine is in a locker in a chemist with its doorway bricked up. Get in before it turns you.',
+  },
 };
-const MISSION_ORDER = ['petrol', 'clear-road'];
+const MISSION_ORDER = ['petrol', 'clear-road', 'medicine'];
 function missionOf(g) {
   return MISSIONS[(g.s && g.s.mission) || 'petrol'];
 }
 function jeepNeed(g) {
   const m = missionOf(g);
-  if (g.s.town) return Math.max(g.s.town.homeL || 0, g.s.mission && m && m.goal === 'fetch' ? m.need || 0 : 0); /* (version 176) in the town: what the trip home takes from here (town.js), or what a fetch asks for */
+  if (g.s.town)
+    return Math.max(
+      g.s.town.homeL || 0,
+      g.s.mission && m && m.goal === 'fetch' ? m.need || 0 : 0,
+    ); /* (version 176) in the town: what the trip home takes from here (town.js), or what a fetch asks for */
   return m && m.need != null ? m.need : JEEP.need;
 }
 // newGame calls this once everything is set down and settled, before the briefing
@@ -42,11 +60,21 @@ function missionStart(g) {
     m = missionOf(g),
     e = jeepOf(g);
   if (!s.mission) return jeepBrief(g); // Petrol Run as it has always been
-  if (m.twist.indexOf('parked') >= 0) {
+  const tw = (k) => m.twist.indexOf(k) >= 0;
+  if (tw('parked')) {
     s.arrived = 1; // no drive-in: the jeep is where the layout put it, he beside it
-    if (e) e.fuel = Math.min(JEEP.tankL, m.fuel || 0);
+    if (e && !s.town) e.fuel = Math.min(JEEP.tankL, m.fuel || 0); // (version 179) in the town he keeps the petrol he came with
   }
-  if (m.charges) s.kit.tools.charge = (s.kit.tools.charge | 0) + m.charges - 1; // the toolbox's one is in yardExtras; the mission brings the rest
+  // the toolbox's one charge is in yardExtras; the mission tops him up to its count (in the town only up to it, so going back does not farm them)
+  if (m.charges)
+    s.kit.tools.charge = s.town
+      ? Math.max(s.kit.tools.charge | 0, m.charges)
+      : (s.kit.tools.charge | 0) + m.charges - 1;
+  if (tw('onlyChem')) missionNoMed(g);
+  if (tw('bitten')) {
+    const o = op(g);
+    if (o && alive(o)) opBody(o), opInfect(g, o, OPB.sick, 'You were bitten on the way in, on the forearm, through the sleeve.');
+  }
   s.goal = { done: false, text: '' };
   missionAfter(g);
   if (m.goal === 'open')
@@ -57,7 +85,24 @@ function missionStart(g) {
         (m.charges || 0) +
         ' demolition charges. A gap between the containers lets you through on foot, not the jeep.',
     );
-  else jeepBrief(g);
+  else if (m.goal === 'cure')
+    radio(
+      g,
+      'MOTH',
+      "The chemist's is the one with its doorway bricked up and its roof gone. The medicine is in a locker against its back wall. Nothing else here has any left: it has all been taken. Get in through a wall, with the charge, the jeep or your shoulder, pry the locker, and take a dose before the bite turns you.",
+    );
+  else if (!s.town) jeepBrief(g); // (version 179) in the town the frame's own brief says what petrol he needs
+}
+// (version 179) every dose of medicine on the map taken out, but the chemist's locker's: in places he searches, on the dead, in the jeep's trunk
+function missionNoMed(g) {
+  const s = g.s,
+    keep = s.chemLocker;
+  for (const e of s.ents) {
+    if (e.id === keep) continue;
+    if (e.t === 'cache' && e.b != null) boxItems(e);
+    for (const k of ['items', 'hid']) if (Array.isArray(e[k])) e[k] = e[k].filter((it) => it.k !== 'med');
+    if (e.kit && e.kit.items && e.kit.items.med) delete e.kit.items.med;
+  }
 }
 // after each step: the goal's state, and outside the town the end when it is met
 function missionAfter(g) {
@@ -76,6 +121,17 @@ function missionAfter(g) {
     s.goal.text = s.goal.done
       ? 'Drive out the north gap'
       : 'Barricades: ' + past + ' of ' + bars.length + ' behind the jeep';
+  } else if (m.goal === 'cure') {
+    const o = op(g);
+    if (o && o.sickT != null) s.goal.bitten = 1;
+    s.goal.done = !!(s.goal.bitten && o && alive(o) && o.sickT == null);
+    s.goal.text = s.goal.done
+      ? 'The bite is clean'
+      : o && o.sickT != null
+        ? 'Medicine before it turns you: ' + Math.floor(o.sickT / 60) + ':' + ('0' + Math.floor(o.sickT % 60)).slice(-2)
+        : 'Find the medicine';
+    if (s.goal.done && !s.town)
+      endMission(g, true, "The medicine is in and the bite is clean. You got into the chemist's and out alive.");
   } else if (m.goal === 'fetch') {
     const need = jeepNeed(g);
     s.goal.done = !!e && e.fuel >= need;

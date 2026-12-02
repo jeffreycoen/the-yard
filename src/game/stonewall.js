@@ -62,7 +62,7 @@ function stoneWallBuild(g, ent, x, z, ax, az, n, h) {
 // and a roof would hide the room, so the bare rafters the brick shed had lie across the top. walls: the brick walls the layout set down (back, two sides, two
 // fronts beside the doorway), read for where the building and its doorway are. Sizes beyond coldsnap's are my choice.
 const SBLDG = { hcs: 0.18, pitch: 0.3735, mass: 9.1, breakF: 1.62e4, ny: 5, roofKg: 800 / 38.4, roofHy: 0.09 }; // roofKg: coldsnap's hangar roof, 800 kg over (2 x 2.9 m) x (2 x 3.31 m)
-function stoneBldg(g, ent, walls) {
+function stoneBldg(g, ent, walls, noRoof) {
   const w = g.w,
     s = g.s,
     P = SBLDG.pitch,
@@ -133,8 +133,9 @@ function stoneBldg(g, ent, walls) {
   // (version 144) THE ROOF, as coldsnap roofs a building (sim.js, T4 THE SLAB): one rigid plate sized inside the ring with a 2 cm joint, its top level with the
   // ring's, welded to every stone of the top two courses. Coldsnap's is 800 kg over its hangar's 38 m2, 0.4 m thick for its 0.8 m stones: here the same weight a
   // square metre (SBLDG.roofKg) and the thickness scaled with the stones. Each weld is made at the stone's inside face, where the plate bears on it. It counts
-  // as one of the building's stones, so its welds break, it falls and it strikes as they do.
-  {
+  // as one of the building's stones, so its welds break, it falls and it strikes as they do. (version 178) noRoof: a building whose roof has gone (places.js),
+  // left open to the sky so the room can be seen from above; the bare rafters lie across it instead (masonry.js shedBuild).
+  if (!noRoof) {
     const shx = ((nx - 1) / 2) * Px - hc - 0.02,
       shz = ((nz - 1) / 2) * Pz - hc - 0.02,
       rhy = SBLDG.roofHy,
