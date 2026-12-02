@@ -236,7 +236,8 @@ function zwJoined(m, welds) {
 function zwCrawlCan(g, e, m) {
   if (!ZW.crawl || !g.s.yard || e.st === ST.DOWN || e.riseLeft || m.leap || m.right) return false;
   if (m.hold && Object.values(m.hold).some(Boolean)) return false;
-  for (const j of m.joints) if (j.torn && /waist/.test(j.name)) return false; /* in two: its physics body crawls on (a shortfall) */
+  for (const j of m.joints)
+    if (j.torn && /waist/.test(j.name)) return false; /* in two: its physics body crawls on (a shortfall) */
   return true;
 }
 function zwCrawl(g, e, m) {
@@ -318,11 +319,10 @@ function zwArmIK(m, A, sd, T, welds) {
   zwHand(m, A, sd, R.u[sd], welds);
 }
 function zwArmIK1(m, A, sd, T, welds, u) {
-  const
-    lim = ['armAb', 'armSwing', 'elbow'].map((n) => {
-      const j = zwJ(m, sd + n);
-      return n === 'armSwing' ? { lo: ZC.lo, hi: ZC.hi } : j;
-    });
+  const lim = ['armAb', 'armSwing', 'elbow'].map((n) => {
+    const j = zwJ(m, sd + n);
+    return n === 'armSwing' ? { lo: ZC.lo, hi: ZC.hi } : j;
+  });
   for (let it = 0; it < 6; it++) {
     const f = zwHand(m, A, sd, u, welds),
       e = [T.x - f.x, T.y - f.y, T.z - f.z];
@@ -631,7 +631,7 @@ function zwYawOf(q) {
   return C.fm.atan2(f.x, f.z);
 }
 function zwJ(m, n) {
-  return (m._zwJ || (m._zwJ = Object.fromEntries(m.joints.map((j) => [j.name, j]))), m._zwJ[n]);
+  return m._zwJ || (m._zwJ = Object.fromEntries(m.joints.map((j) => [j.name, j]))), m._zwJ[n];
 }
 // where one foot ends up for given hip roll, hip pitch and knee (its ankle keeps the sole level and the hip yaw is set): the leg's own chain
 function zwFoot(m, A, sd, u, welds) {
@@ -788,6 +788,7 @@ function zwStep(g, e, m) {
   if (a) a.t++;
   if (a && a.until == null && a.t >= a.dur + ZD.halt) e.act = null;
   e.run = (e.run | 0) + 1;
+  if (A.scene) return zsStep(g, e, m); /* (version 158) a scene: sitting, eating, working (zombie-scenes.js) */
   if (A.rise) return zwRiseStep(g, e, m);
   if (A.crawl) return zwCrawlStep(g, e, m);
   let v = 0;
@@ -818,14 +819,17 @@ function zwStep(g, e, m) {
           ox = A.x - qx,
           oz = A.z - qz,
           od = Math.hypot(ox, oz),
-          Rq = Q ? R : ZW.gapP / MS; /* one in its physics body reaches and sways with its arms out: kept further from */
+          Rq = Q
+            ? R
+            : ZW.gapP / MS; /* one in its physics body reaches and sways with its arms out: kept further from */
         if (od >= Rq || od < 1e-6) continue;
         const w = 1 - od / Rq;
         rx += (ox / od) * w;
         rz += (oz / od) * w;
         const ahead = -(ox * hx + oz * hz),
           side = Math.abs(ox * hz - oz * hx);
-        if (ahead > 0 && side < 0.45 / MS) slow = Math.min(slow, Math.max(0, (ahead * MS - ZW.gapMin * Rq / R) / ((Rq - ZW.gapMin * Rq / R) * MS)));
+        if (ahead > 0 && side < 0.45 / MS)
+          slow = Math.min(slow, Math.max(0, (ahead * MS - (ZW.gapMin * Rq) / R) / ((Rq - (ZW.gapMin * Rq) / R) * MS)));
       }
       if (rx || rz) {
         const dl = Math.hypot(dx, dz) || 1;
@@ -833,7 +837,10 @@ function zwStep(g, e, m) {
         dz = dz / dl + rz * ZW.gapK;
       }
     }
-    const rch = !close && e.act && e.act.corner ? ZCORNER : ZD.reach; /* (version 104) a corner of its route: walked right up to */
+    const rch =
+      !close && e.act && e.act.corner
+        ? ZCORNER
+        : ZD.reach; /* (version 104) a corner of its route: walked right up to */
     if (close || d * MS > rch) {
       let err = C.fm.atan2(dx, dz) - A.yaw;
       while (err > C.fm.PI) err -= C.fm.TAU;
@@ -1038,7 +1045,7 @@ function zwOff(g, e, m, why) {
       j.target = ang[j.name];
     }
   const st = m.state;
-  if (A.crawl) {
+  if (A.crawl || (A.scene && A.scene.sit)) {
     st.mode = 'FALLEN';
     st._limped = false;
     e.zwWhy = why;
@@ -1085,6 +1092,8 @@ function zwTouch(g, zw) {
       [c.b, c.a],
     ]) {
       if (!p || !q || !p._zm || !p._zm.zwA || q._zm === p._zm) continue;
+      if (p._zm._zwA && p._zm._zwA.scene && q.ext != null && p._zm._zwA.scene.own.includes(q.ext))
+        continue; /* (version 158) the chair it sits in */
       const e = g.s.ents[p._zm.eid];
       if (!e) continue;
       const o = op(g);
@@ -1121,8 +1130,10 @@ function zwCheck(g, e, m) {
             0,
             (e.zwR || 0) - DT,
           ); /* a moment of its body slower than 1 m/s, not lost at the first jerk of a flailing limb */
-    if (e.zwR >= ZW.riseWait) zwRise(g, e, m);
-    else if ((e.noRise || zwLegStr(m) < ZW.legMin) && zwCrawlCan(g, e, m) && dh > ZW.near + 0.4) {
+    if (e.zwR >= ZW.riseWait) {
+      if (!zsResume(g, e, m))
+        zwRise(g, e, m); /* (version 158) still in its chair: the scene again, or up out of it (zombie-scenes.js) */
+    } else if ((e.noRise || zwLegStr(m) < ZW.legMin) && zwCrawlCan(g, e, m) && dh > ZW.near + 0.4) {
       e.zwC = sp < 1.0 ? (e.zwC || 0) + DT : Math.max(0, (e.zwC || 0) - DT);
       if (e.zwC >= ZW.riseWait) {
         e.zwC = 0;

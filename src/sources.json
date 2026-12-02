@@ -18,6 +18,7 @@
       "zombie-crawl.js",
       "zombie-tick.js",
       "zombie-walk.js",
+      "zombie-scenes.js",
       "zombie-senses.js",
       "zombie-inflow.js",
       "rounds-in-flesh.js",
