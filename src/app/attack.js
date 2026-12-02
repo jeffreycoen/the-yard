@@ -54,6 +54,10 @@ function twinVerb(g) {
 }
 // the spot aimed at, in the world: the locked figure's head, else a standing zombie's chest under the reticle, else the top of whatever is there. Returned as the line from the
 // rifle's muzzle: [up or down (hundred-thousandths of a radian), range (cm), direction across the ground x and z (ten-thousandths)], or null without a held rifle
+// (version 174) a tagged zombie beyond this many metres is aimed at its chest, not its head, with these guns (Jeff picked "Head when close" for the .45). The .45's
+// hold wanders about 0.023 rad either way for his skill: at 4 m that is about 9 cm, and about 45% of rounds land on a head (about 0.16 by 0.2 m); at 6 m 25%,
+// at 10 m 10%. Within 4 m the head is a fair try. My number from that; the rifles always aim at the head
+const TAGHEAD = { p45: 4 };
 function aimSpot(g, dir) {
   const o = Gm.op(g);
   if (!o || !Gm.gunOk(g, o)) return null;
@@ -72,7 +76,8 @@ function aimSpot(g, dir) {
     return L ? [L.pos.x / 4, L.pos.y / 4, L.pos.z / 4] : null;
   };
   if (lk) {
-    const hp = part(lk, 'head');
+    const near = TAGHEAD[heldId(g)],
+      hp = part(lk, near != null && Math.hypot(F[lk.b * S] - F[ob], F[lk.b * S + 2] - F[ob + 2]) > near ? 'chest' : 'head');
     tx = hp ? hp[0] : F[lk.b * S];
     ty = hp ? hp[1] : F[lk.b * S + 1];
     tz = hp ? hp[2] : F[lk.b * S + 2];
