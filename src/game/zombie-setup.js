@@ -9,6 +9,7 @@ const ZPART = [0, 16, 13, 15, 9, 14, 3]; // its links for the picker: hull, head
 const ZD = {
   farIT: 12,
   farD: 6,
+  nearIT: 0, // solver passes for a body standing within farD of him (0: the full 20)
   downIT: 10, // (version 99) solver passes for a body on the ground, near or far: its joints carry little weight lying down, so ten passes hold it as twenty did (my number; about a fifth cheaper per body measured)
   more: 11,
   right: 1,

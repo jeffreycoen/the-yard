@@ -77,7 +77,7 @@ function zTick(g) {
       if (!o || m.frozen) continue;
       const d = Math.hypot(g.w.F[o.b * S] / MS - m.hull.pos.x, g.w.F[o.b * S + 2] / MS - m.hull.pos.z) * MS,
         far = d > (m.solveIT ? ZD.farD - 0.5 : ZD.farD);
-      m.solveIT = far ? ZD.farIT : 0;
+      m.solveIT = far ? ZD.farIT : ZD.nearIT || 0;
       if (ZD.downIT && Mx.mechFallen(m)) m.solveIT = Math.min(m.solveIT || 20, ZD.downIT);
     }
   } /* (version 71) far from him its body is solved with fewer passes: cheaper, a little softer in the joints; within ZD.farD metres it gets the full 20 */
