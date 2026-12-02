@@ -4,6 +4,7 @@ function goalLine(g) {
   const s = g.s,
     e = Gm.jeepOf ? Gm.jeepOf(g) : null;
   if (!s.yard || !e || s.over) return '';
+  if (s.town) return '<b class="goal">' + townGoal(g, false) + '</b>'; /* (version 176) town-ui.js */
   if (s.mission && s.goal) return '<b class="goal">' + s.goal.text + '.</b>'; // (version 176) the mission's own goal (missions.js)
   const need = Gm.JEEP.need,
     inT = Math.floor(e.fuel + 0.05),

@@ -7,7 +7,11 @@ function newGame(seed, opts) {
     nGroups = garrison ? 0 : opts && opts.groups !== undefined ? opts.groups : 4; // opts.garrison: the old full guard force and a bare yard, for tests of the holdouts' own rules
   const yard = !!(opts && opts.yard);
   const mis = opts && opts.mission && MISSIONS[opts.mission] ? opts.mission : null; // (version 176) the mission (missions.js) names its place
-  const { w, M, ents, rng } = buildMap(seed, yard, (opts && opts.place) || (mis ? MISSIONS[mis].place : null));
+  const { w, M, ents, rng } = buildMap(
+    seed,
+    yard,
+    (opts && (opts.place || (opts.town && opts.town.k))) || (mis ? MISSIONS[mis].place : null),
+  ); /* (version 176) a visit in the town names its place (town.js) */
   const g = { w, M, s: null, pw: null };
   const s = {
     seed,
@@ -198,9 +202,22 @@ function newGame(seed, opts) {
       }
     }
   }
+  if (yard && opts && opts.town) {
+    // (version 176) a visit in the town (town.js): where he is, and the petrol it takes to get home from here. What he carries is put in below.
+    const T = opts.town;
+    s.town = { at: T.at | 0, k: T.k || 'station', homeL: +T.homeL || 0, home: T.k === 'yard' ? 1 : 0 };
+    if (s.town.home) s.townShelves = T.shelves || [];
+  }
   if (yard) {
-    const d = spawnZ(g, M.lay.z[0][0], M.lay.z[0][1], M.lay.z[0][2], 1);
-    s.nearDead = d.id;
+    if (M.lay.z.length) {
+      const d = spawnZ(g, M.lay.z[0][0], M.lay.z[0][1], M.lay.z[0][2], 1);
+      s.nearDead = d.id;
+    } else {
+      mscale(1);
+      s.zw = Mx.makeWorld(HW / MS, HH / MS);
+      s.zw.mechs = [];
+      Mx.bindField(s.zw);
+    } /* (version 176) the Yard, his home in the town, has none of the dead in it: their world is made empty */
     s.yard = 1;
     /* two more (version 62), further off and to either side so they come at him at different times: the first clear spot from a list, clear meaning no wall, prop or other body within 1.2 m and inside the yard's walls. The spots are my choice. */
     {
@@ -316,17 +333,19 @@ function newGame(seed, opts) {
   // settle the world: run until asleep so the first frame is at rest
   for (let i = 0; i < 400; i++) if (w.step() === 0 && i > 5) break;
   w.stepCount = 0;
+  if (yard && opts && opts.town) carryApply(g, opts.town.carry); /* (version 176) his kit, wounds, petrol and trunk from the place before (town.js) */
   if (yard)
     for (let j = 0; j < w.nj; j++)
       w.JF[j * 12 + 10] =
         -30; /* the yard's welds and latches were made before the count was set back: mark them old enough to break */
-  if (yard)
+  if (yard && !s.town)
     radio(
       g,
       'HALDEN',
       'One yard, one of them, and you. It has your scent and it will keep coming with whatever it has left.',
     );
   if (yard) missionStart(g); // (version 103) the first mission: petrol for the jeep, then out through the north gate
+  if (yard && s.town) townBrief(g); // (version 176) where he is in the town (home.js)
   else {
     radio(
       g,

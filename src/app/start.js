@@ -49,10 +49,12 @@ function boot1() {
   if (q.get('seed')) {
     seed = parseInt(q.get('seed'), 10) >>> 0;
     log = [];
+    opts = null;
   }
   if (!seed) seed = freshSeed();
   requestAnimationFrame(frame);
   if (q.get('mission') && !log.length) opts = { mission: q.get('mission') }; // (version 176) ?mission=clear-road
+  if (!log.length && !Object.keys(opts).length && townBoot()) return; /* (version 176) a town under way with no visit begun goes on (town-ui.js) */
   if (!log.length) return startGame(seed, log, true, undefined, opts);
   loadCard('Restoring your game…', 0);
   snapGet().then(
@@ -101,6 +103,7 @@ function startGame(seed, log, brief, rec, opts) {
     if (why) console.warn('[restore] ' + why);
   }
   if (!g) g = Gm.newGame(seed, Object.assign({ yard: 1 }, opts || {}));
+  A.opts = opts && opts.town ? opts : null; /* (version 176) a visit in the town: saved with what it was started with (gameOpts) */
   A.snapOff = null;
   A.restore = null; /* a restore still under way is given up */
   A.g = null; /* nothing is drawn, stepped or saved until the game is ready */
@@ -305,6 +308,7 @@ function fxDrain(g) {
   g.fx.length = 0;
 }
 function save(force) {
+  if (A.g && A.g.s.town && A.g.s.over) return; /* (version 176) a finished visit in the town is not saved: the town's own save holds what came of it */
   try {
     localStorage.setItem(
       'silentthaw.save',

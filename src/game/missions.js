@@ -33,6 +33,7 @@ function missionOf(g) {
 }
 function jeepNeed(g) {
   const m = missionOf(g);
+  if (g.s.town) return Math.max(g.s.town.homeL || 0, g.s.mission && m && m.goal === 'fetch' ? m.need || 0 : 0); /* (version 176) in the town: what the trip home takes from here (town.js), or what a fetch asks for */
   return m && m.need != null ? m.need : JEEP.need;
 }
 // newGame calls this once everything is set down and settled, before the briefing

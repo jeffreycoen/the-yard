@@ -2747,6 +2747,18 @@
           part(0, -hy * 0.35, 0, hx - 0.06, 0.012, hz - 0.05, 2, [0.36, 0.26, 0.15], MAT.GEAR);
           part(hx * 0.55, hy + 0.05, -hz * 0.3, 0.07, 0.05, 0.09, 2, [0.25, 0.3, 0.4], MAT.METAL);
           part(-hx * 0.4, hy + 0.02, hz * 0.2, 0.12, 0.02, 0.05, 2, [0.7, 0.2, 0.15], MAT.METAL);
+        } else if (ce.look === 'shelf') {
+          // (version 176) the Yard's steel shelving: four uprights, five shelves, and a box on a shelf for each kind of thing kept on it
+          const ST2 = [0.4, 0.43, 0.47];
+          for (const sx of [-1, 1])
+            for (const sz of [-1, 1]) part(sx * (hx - 0.02), 0, sz * (hz - 0.02), 0.02, hy, 0.02, 2, ST2, MAT.METAL);
+          for (const k of [-0.92, -0.45, 0, 0.45, 0.92]) part(0, hy * k, 0, hx, 0.012, hz, 2, [0.3, 0.32, 0.35], MAT.METAL);
+          const n = Math.min(12, (ce.items || []).length);
+          for (let i = 0; i < n; i++) {
+            const row = i % 4,
+              col = (i / 4) | 0;
+            part(0, hy * (-0.92 + 0.45 * row) + 0.1, -hz + 0.16 + col * 0.3, hx * 0.7, 0.09, 0.12, 2, i % 2 ? [0.55, 0.12, 0.08] : [0.36, 0.3, 0.2], MAT.GEAR);
+          }
         } else if (ce.look === 'duffel') {
           part(0, -0.01, 0, hx, hy * 0.9, hz, SOFT, [0.33, 0.36, 0.24], MAT.GEAR);
           part(0, hy * 0.85, 0, hx * 0.7, 0.012, 0.02, 2, [0.16, 0.17, 0.14], MAT.GEAR);

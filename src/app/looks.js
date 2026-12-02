@@ -116,8 +116,9 @@ function lookFrame(g) {
     md = ($('mood') && $('mood').textContent) || '',
     mood = md.charAt(0) + md.slice(1).toLowerCase();
   const wd0 = $('wind') && $('wind').style.display !== 'none' ? $('wind').lastChild.textContent.replace('WIND', 'wind').replace(' m/s', '') : '';
-  const gl =
-    s.mission && s.goal
+  const gl = s.town
+    ? townGoal(g, true) /* (version 176) town-ui.js */
+    : s.mission && s.goal
       ? Q || M
         ? s.goal.text
         : s.goal.text.toUpperCase() + '<br><u>→ north gap</u>' /* (version 176) the mission's own goal (missions.js) */

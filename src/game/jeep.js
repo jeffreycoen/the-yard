@@ -254,7 +254,7 @@ function jeepBrief(g) {
 // part throttle (ARRIVE.mag of the stick) on ARRIVE.fuel litres, and when the engine dies he lets it roll and brakes only once it is slow. The engine, the tank and the wheels
 // are the real ones: where it stops is wherever its petrol runs out. The player's sticks and buttons do nothing meanwhile. The engine makes no noise the
 // dead hear while it drives in: heard, it set nearly every one of them hunting him before he had his hands on anything. Every number here is my choice.
-const ARRIVE = { z: 3.5, fuel: 0.003, mag: 0.5, look: 8, coast: 0.6, brake: 0.25, cap: 60 * 40 };
+const ARRIVE = { z: 3.5, fuel: 0.003, stop: 4, mag: 0.5, look: 8, coast: 0.6, brake: 0.25, cap: 60 * 40 };
 function applyArrive(g) {
   const s = g.s,
     e = jeepOf(g),
@@ -288,9 +288,12 @@ function applyArrive(g) {
   if (o.stance) return false;
   jeepSeatNow(g, e); // (version 146) he starts in the seat: no climb in before the game begins
   o.sitK = 1;
-  e.fuel = ARRIVE.fuel; // the last of it: enough to come up the road and in through the gap at a crawl, the engine starved and faltering
+  // (version 176) in the town he arrives with the petrol he left with, and switches off a few metres inside; only a mission that says the jeep is
+  // nearly dry (s.dry) brings him in on the last of it, as the first mission always did
+  const keep = !!(s.town && !(s.mission && missionOf(g).twist.indexOf('dry') >= 0));
+  if (!keep) e.fuel = ARRIVE.fuel; // the last of it: enough to come up the road and in through the gap at a crawl, the engine starved and faltering
   e.well = null;
-  s.arrive = { t0: s.steps | 0, x, die: 0, still: 0 };
+  s.arrive = { t0: s.steps | 0, x, die: 0, still: 0, stop: keep ? -YARD / 2 + ARRIVE.stop : null };
   return true;
 }
 // the driver's stick while he drives in: up the road's middle; after the engine dies, nothing (so it does not crank) and the wheels left to roll
@@ -299,6 +302,11 @@ function arriveStick(g, e, v) {
     A = s.arrive,
     F = g.w.F,
     h = e.b * S;
+  if (!A.die && A.stop != null && F[h + O.PZ] > A.stop) {
+    e.on = 0; /* (version 176) far enough in: he switches off and lets it roll to a stop */
+    e.crank = 0;
+    A.die = s.steps | 0;
+  }
   if (!A.die && !e.on && !(e.crank > 0) && (s.steps | 0) - A.t0 > 30) A.die = s.steps | 0;
   if (A.die) return null;
   const dx = A.x - F[h + O.PX],
@@ -589,6 +597,7 @@ function jeepAfter(g) {
   const s = g.s,
     e = jeepOf(g),
     M = g.M;
+  if (s.town) return townLeave(g); /* (version 176) in the town, out by either end of the road ends the visit (town.js) */
   if (!e || !s.drive || s.over || !M.gate) return;
   const F = g.w.F,
     o = e.b * S,
@@ -853,7 +862,9 @@ function jeepFillDone(g, j) {
       L +
       (L === 1 ? ' litre.' : ' litres.') +
       (e.fuel >= jeepNeed(g)
-        ? ' That is enough to get home. The gate is in the north wall.'
+        ? g.s.town
+          ? ' That is enough to get home.'
+          : ' That is enough to get home. The gate is in the north wall.'
         : ' I need about ' + Math.ceil(jeepNeed(g) - e.fuel) + ' more to get home.'),
   );
 }
@@ -866,7 +877,7 @@ function jeepUse(g, alt) {
   const fl = Math.floor(e.fuel + 0.05),
     note =
       (e.fuel < 0.6 ? 'The needle is on empty.' : 'About ' + fl + (fl > 1 ? ' litres' : ' litre') + ' in the tank.') +
-      (e.fuel >= jeepNeed(g) ? ' Enough to get home.' : ' He needs ' + jeepNeed(g) + ' to get home.');
+      (e.fuel >= jeepNeed(g) ? ' Enough to get home.' : ' He needs ' + jeepNeed(g).toFixed(1).replace(/\.0$/, '') + ' to get home.');
   if (s.board)
     return {
       eid: e.id,

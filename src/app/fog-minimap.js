@@ -190,7 +190,7 @@ function minimap() {
   {
     // (version 116) petrol still to be found, marked in red while the jeep needs it: a can-shaped mark with a slow pulse
     const je = Gm.jeepOf ? Gm.jeepOf(g) : null;
-    if (s.yard && je && je.fuel < Gm.JEEP.need)
+    if (s.yard && je && je.fuel < Gm.jeepNeed(g))
       for (const e of petrolSpots(g)) {
         const x = X(F[e.b * S]),
           z = Z(F[e.b * S + 2]);

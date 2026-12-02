@@ -33,7 +33,7 @@ function zinWait(s, k) {
 function zInflow(g, steps) {
   const s = g.s,
     M = g.M;
-  if (!ZIN.on || !s.yard || !M.road || !M.yard || s.over || s.peace) return;
+  if (!ZIN.on || !s.yard || !M.road || !M.yard || s.over || s.peace || (s.town && s.town.home)) return; /* (version 176) none wander into his home */
   const t = (s.liveT2 = (s.liveT2 | 0) + steps);
   if (!s.zin) s.zin = { k: 0, next: ZIN.first * 60, n: 0 };
   const Z = s.zin;

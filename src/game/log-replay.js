@@ -298,6 +298,17 @@ function preview(g, verb, qx, qz, part) {
 }
 
 G.game = {
+  townRoll,
+  townCan,
+  townCost,
+  townBlock,
+  townBuilt,
+  townMission,
+  townMissions,
+  carryTake,
+  homeShelves,
+  TOWN,
+  PLACEW,
   HIDEK,
   hideEnts,
   hideNear,

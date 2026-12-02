@@ -1,5 +1,6 @@
 // app.js, part: the end screen, replays and the menu. The parts are joined in the order src/sources.json lists and share one scope.
 function showOver() {
+  if (A.g.s.town && townOver()) return; /* (version 176) the end of a visit in the town (town-ui.js) */
   const s = A.g.s,
     ov = s.over;
   const H = Gm.hashGame(A.g).toString(16).padStart(8, '0');
@@ -36,9 +37,13 @@ function showOver() {
       ' inputs · final hash ' +
       H +
       '</p>' +
-      '<button class="big" id="rs">Retry this map</button><button class="big" id="nm">New mission</button><button class="opt" id="rp">Watch the replay</button><div id="rpres" class="mono"></div>',
+      '<button class="big" id="rs">Retry this map</button><button class="big" id="nm">New mission</button><button class="big" id="ntown">Start a town</button><button class="opt" id="rp">Watch the replay</button><div id="rpres" class="mono"></div>',
   );
   m.querySelector('#nm').onclick = showMissions; /* (version 176) which mission (missions.js) */
+  m.querySelector('#ntown').onclick = () => {
+    hideModal();
+    townNew();
+  }; /* (version 176) town-ui.js */
   m.querySelector('#rs').onclick = () => {
     hideModal();
     startGame(s.seed, [], false, undefined, gameOpts(A.g));
@@ -49,6 +54,7 @@ function showOver() {
 }
 // (version 176) NEW MISSION: the missions to pick from, each on a new map from a fresh seed. Each is a button, a line on what it asks, and where.
 function gameOpts(g) {
+  if (g && g.s.town && A.opts && A.opts.town) return A.opts; /* (version 176) a visit in the town: as it was started (town-ui.js) */
   return g && g.s.mission ? { mission: g.s.mission } : {};
 }
 function showMissions() {
@@ -68,6 +74,7 @@ function showMissions() {
         localStorage.removeItem('silentthaw.save');
       } catch (e) {}
       const id = b.getAttribute('data-mis');
+      townStore(null); /* (version 176) a single mission leaves any town behind */
       startGame(freshSeed(), [], true, undefined, id === 'petrol' ? {} : { mission: id });
     };
 }
@@ -89,7 +96,11 @@ function startReplay(seed, log, want) {
 }
 function showMenu() {
   const m = modal(
-    '<h2>Menu</h2><button class="opt" id="mlk">Interface: ' + LOOKN[LOOK] + ' (tap for the next)</button><button class="opt" id="mb">How to play</button><button class="opt" id="mr">Restart this map</button><button class="opt" id="mn">New mission (new map)</button><button class="opt" id="mcam">Camera: ' +
+    '<h2>Menu</h2><button class="opt" id="mlk">Interface: ' + LOOKN[LOOK] + ' (tap for the next)</button><button class="opt" id="mb">How to play</button>' +
+      (A.g && A.g.s.town
+        ? '<button class="opt" id="mtm">The town map</button><button class="opt" id="mtn">Give up this town and start a new one</button><button class="opt" id="mn">Leave the town: a single mission</button>'
+        : '<button class="opt" id="mr">Restart this map</button><button class="opt" id="mn">New mission (new map)</button><button class="opt" id="mtn">Start a town (new)</button>') +
+      '<button class="opt" id="mcam">Camera: ' +
       (A.chase ? 'behind him (chase)' : 'overhead') +
       ' (tap to change)</button><button class="opt" id="mres">Picture sharpness: ' +
       RESN[resScale()] +
@@ -173,11 +184,21 @@ function showMenu() {
     AU.music = !AU.music;
     hideModal();
   };
-  m.querySelector('#mn').onclick = showMissions; /* (version 176) which mission (missions.js) */
-  m.querySelector('#mr').onclick = () => {
+  m.querySelector('#mn').onclick = showMissions; /* (version 176) which mission (missions.js); picking one leaves any town behind (showMissions) */
+  if (m.querySelector('#mr'))
+    m.querySelector('#mr').onclick = () => {
+      hideModal();
+      startGame(A.g.s.seed, [], false, undefined, gameOpts(A.g));
+    };
+  m.querySelector('#mtn').onclick = () => {
     hideModal();
-    startGame(A.g.s.seed, [], false, undefined, gameOpts(A.g));
-  };
+    townNew();
+  }; /* (version 176) town-ui.js */
+  if (m.querySelector('#mtm'))
+    m.querySelector('#mtm').onclick = () => {
+      const T = townLoad();
+      if (T) townMap(T, null, true);
+    };
   m.querySelector('#mp').onclick = () => {
     const out = m.querySelector('#mout');
     out.textContent = 'Running…';
