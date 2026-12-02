@@ -110,7 +110,15 @@ const fs = require('fs');
       info.x,
       info.z,
       +(process.env.ZOOM || 1.6),
-      process.env.CAMYAW != null ? +process.env.CAMYAW : await p.evaluate(() => G.app.A.cam.yaw),
+      process.env.CAMYAW === 'side'
+        ? await p.evaluate((off) => {
+            const g = G.app.A.g,
+              m = G.game.zOf(g, g.s.ents[G._sceneE]);
+            return m._zwA.yaw + Math.PI / 2 + off;
+          }, +process.env.CAMOFF || 0)
+        : process.env.CAMYAW != null
+          ? +process.env.CAMYAW
+          : await p.evaluate(() => G.app.A.cam.yaw),
     ],
   );
   const shot = async (tag) => {
