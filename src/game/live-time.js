@@ -145,7 +145,7 @@ function applyWait(g, n, sx, sz, ax, az, fv, fq0, fq1, fp, fy, fr, hx, hz) {
         } /* the aim set down on a rig's rope where it is made fast: the shot is laid on the rope there, not on the ground under it (rigs.js) */
       }
     }
-    if (!isG || gunOnLine(g, o) || (s.steps | 0) - P.t0 >= GUNB.wait) {
+    if (!isG || gunOnLine(g, o, P.fy != null ? P.fr / 100 || 10 : 0) || (s.steps | 0) - P.t0 >= GUNB.wait) {
       s.pf = null;
       fv = P.fv;
       fq0 = P.fq0;

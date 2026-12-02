@@ -274,6 +274,7 @@ function statsText() {
   );
 }
 G.app = {
+  mgPartAt,
   stickVec,
   twinSlice0,
   chaseSet,

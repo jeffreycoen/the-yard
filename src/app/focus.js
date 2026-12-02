@@ -162,7 +162,7 @@ function mgView(g) {
     ob = o.b * S;
   const m0 = Gm.gunOk(g, o) ? Gm.gunMuzzle(g, o, heldId(g)) : null,
     eye = m0
-      ? [m0[0] - m0[3] * 1.2, m0[1] - m0[4] * 1.2 + 0.075, m0[2] - m0[5] * 1.2]
+      ? [m0[0] - m0[3] * 1.2, m0[1] - m0[4] * 1.2 + Gm.GUNB.eyeH, m0[2] - m0[5] * 1.2]
       : [F[ob], F[ob + 1] + F[ob + O.HY] * 0.65, F[ob + 2]];
   /* his eye at the scope, just above the bore's shoulder pocket */ let cx = 0,
     cy = 0,

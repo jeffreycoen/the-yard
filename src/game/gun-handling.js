@@ -5,6 +5,7 @@
 // Numbers: a .22 rifle with a suppressor and scope, about 2.6 kg and 1.2 m; motor stiffness, damping and the 60 N m limit are my guesses at a person's arms.
 const GUNB = {
   kg: 2.6,
+  eyeH: 0.075, // (version 162) his eye at the scope, this far above the bore's line through the shoulder pocket (the FOCUS panel looks from there)
   hx: 0.025,
   hy: 0.05,
   hz: 0.6,
@@ -25,6 +26,8 @@ const GUNB = {
   tau: 0.5,
   wait: 90,
   tol: 0.012,
+  tolF: 0.015, // (version 162) a FOCUS shot waits until the bore is within this many metres of the line at the target's range, and turning slower than wvF rad/s
+  wvF: 0.15, // (my numbers: a head is about 0.2 m across; at tol alone the bore could be 0.12 m off at 10 m, 0.24 m at 20 m, and the round went under the head)
   sy: 1,
   sp: -1,
   piv: [
@@ -218,7 +221,7 @@ function shotLine(g, o, wid, dx, dz, tb, sx, sy, sz) {
 }
 // each step: where he means the bore to point, then the joints are told. The point of aim wanders as a person's does (a drift with half a second's memory
 // whose spread is the shot spread for his skill, stance, movement and the rifle's wear), so the laser and the shot both show it.
-function gunOnLine(g, o) {
+function gunOnLine(g, o, X) {
   const G2 = o.gun;
   if (!G2.D) return false;
   const m = gunMuzzle(g, o),
@@ -226,6 +229,7 @@ function gunOnLine(g, o) {
     b = G2.b * S,
     c = m[3] * G2.D[0] + m[4] * G2.D[1] + m[5] * G2.D[2],
     wv = Math.hypot(F[b + O.WX], F[b + O.WY], F[b + O.WZ]);
+  if (X > 0) return c > Math.cos(Math.min(GUNB.tol, GUNB.tolF / X)) && wv < GUNB.wvF;
   return c > Math.cos(GUNB.tol) && wv < 0.6;
 } // on the line he means, and steady
 function gunStep(g) {
@@ -254,9 +258,11 @@ function gunStep(g) {
         zi = s.ents[s.zIdx],
         X = s.aimX || (zi ? Math.hypot(F[zi.b * S + O.PX] - m[0], F[zi.b * S + O.PZ] - m[2]) : 10),
         W = flyW(g, v.id),
-        p = s.aimFy + (0.5 * C.GRAV * X) / (W.v * W.v);
+        p = Math.atan(Math.tan(s.aimFy) + GUNB.eyeH / X) + (0.5 * C.GRAV * X) / (W.v * W.v);
       D = [(D[0] / h) * Math.cos(p), Math.sin(p), (D[2] / h) * Math.cos(p)];
-    } /* a FOCUS shot: the line picked, raised for the drop at the target's range as a sighted-in scope does */
+    } /* a FOCUS shot: the line picked, raised for the drop at the target's range as a sighted-in scope does. (version 162) And for the scope sitting GUNB.eyeH above
+         the bore: the line is picked from his eye, so the bore is tipped up to cross it at the target's range. Before, it ran parallel 7.5 cm under it, so a
+         round meant for the middle of a head struck the jaw, neck or chest (Jeff: "did you ever fix it so headshot with silent rifle kills?") */
     const ea = G2.e[0] * sp,
       eb = G2.e[1] * sp;
     D = [D[0] - D[2] * ea, D[1] + eb, D[2] + D[0] * ea];
