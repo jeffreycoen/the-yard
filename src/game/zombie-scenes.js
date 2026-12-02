@@ -257,6 +257,12 @@ function zsPlace(g, ent) {
       else mechSync(g, zOf(g, e));
       continue;
     }
+    if (q.k === 'prone') {
+      e.scene = { k: 'prone', x: q.x, z: q.z, yaw: q.yaw };
+      if (!zsBeginProne(g, e, zOf(g, e))) e.scene = null;
+      else mechSync(g, zOf(g, e));
+      continue;
+    }
     if (q.k === 'chair') {
       const ce = zsChairBuild(g, ent, q.x, q.z, C.fm.sin(q.yaw), C.fm.cos(q.yaw));
       e.scene = { k: 'chair', chair: ce.id };
@@ -341,6 +347,7 @@ function zsStep(g, e, m, first) {
   }
   if (S1.k === 'eat') return zsEatStep(g, e, m, first);
   if (S1.k === 'work') return zsWorkStep(g, e, m, first);
+  if (S1.k === 'prone') return zsProneStep(g, e, m, first);
   const o = op(g),
     st = S1.seat;
   // what it notices: him (it gets up), or a sound that is not his (it lifts its head toward it and settles)
@@ -1126,4 +1133,261 @@ function zsWorkStep(g, e, m, first) {
   }
   zsApply(g, m, root, rq, ang, first);
   if (S1.ph === 'out' && S1.t >= W.out[0] + W.out[1] + W.out[2]) zsStood(g, e, m);
+}
+
+// (version 170) ONE FACE DOWN IN THE ROAD: lying flat on its front where it fell, one arm reached out ahead past its head, the other down by its side.
+// Now and then the reached-out hand drags in a little along the road and slides back. Lying with its face on the road it sees nothing (it is blind as
+// any of the dead on the ground are); it hears and smells. A sound that is not his: its chest comes up off the road on its hands, its head turned toward
+// the sound a while, and it lies back down. Once it has noticed him it gets up the way a person gets up off their front: hands come in under its
+// shoulders, it pushes up and draws its knees in under it onto all fours, kneels up, brings one foot forward and stands (the eater's last two moves).
+// A hit or touch while it lies hands it to physics, limp.
+ZS.prone = {
+  tilt: 1.52, // rad its pelvis is pitched forward lying flat (a half turn would be straight; its front is not quite flat to the road)
+  knee: 0.08,
+  arch: -0.26, // rad its trunk arches back as its chest comes up off the road (its waist bends back no more than 0.3)
+  reach: [0.45, 0.4], // m: its reached-out hand ahead of its chest and out to the side (its arm raised out sideways past its head: it swings forward no more than 75 degrees)
+  side: [-0.38, 0.3], // m: its other hand behind its chest (by its hip) and out
+  drag: [7, 0.16, 1.4], // s between drags (about), m dragged in, s for one drag in and back
+  stir: [0.6, 2.2, 1.2], // s: coming up on its hands to a sound, holding, lying back down
+  // getting up once it has noticed him
+  rise: [0.3, 0.7, 1.1, 0.8], // s: it stops; hands in under its shoulders and chest up; push up onto all fours; kneel up (then the eater's foot forward and stand)
+  four: { tilt: 1.15, bow: 0.15, knee: 1.55 }, // on all fours: pelvis pitched, trunk near level, shins flat behind
+  kneel: { tilt: 0, bow: 0.45, knee: 1.5 }, // kneeling up: as the eater is when it starts to get up
+  hands: [0.22, 0.2], // m: where its hands are planted to push up, ahead of its chest and out to each side
+};
+function zsBeginProne(g, e, m) {
+  const sc = e.scene,
+    fx = C.fm.sin(sc.yaw),
+    fz = C.fm.cos(sc.yaw),
+    hx = (m.geom.hipX || 0.45) * 0.95,
+    x = sc.x / MS,
+    z = sc.z / MS;
+  if (!m._stand) return false;
+  const prints = {};
+  for (const sd of ['L', 'R']) {
+    const sx = sd === 'L' ? 1 : -1;
+    prints[sd] = { x: x + fz * sx * hx, z: z - fx * sx * hx, yaw: sc.yaw };
+  }
+  const want = {};
+  for (const sd of ['L', 'R']) want[sd] = new Set(ZWLEG[sd]);
+  m._zwA = {
+    x,
+    z,
+    h: m._stand.h,
+    yaw: sc.yaw,
+    t: 0,
+    prints,
+    u: { L: [0, -0.3, 1.8], R: [0, -0.3, 1.8] },
+    fy: { L: 0.02, R: 0.02 },
+    keep: Object.assign({}, m._stand.keep),
+    want,
+    root: null,
+    rq: null,
+    from: null,
+    bt: 0,
+    bT: 0,
+    ph: 0,
+    scene: {
+      k: 'prone',
+      ph: 'lie',
+      t: 0,
+      own: [],
+      know: e.know,
+      stir: null,
+      aU: { L: null, R: null },
+      tw: 0,
+      sit: 1,
+      cur: null,
+    },
+  };
+  m.zwA = 1;
+  m.frozen = 1;
+  for (const b of m.links) {
+    b.frozen = 1;
+    b._zm = m;
+  }
+  e.zsN = (e.zsN | 0) + 1;
+  zsStep(g, e, m, 1);
+  return true;
+}
+// a lying or kneeling pose's root: set so its lowest part (its arms left out: they reach for the road themselves) rests on the road
+function zsOnGround(m, zw, root, rq, ang) {
+  const L = m.links,
+    arms = new Set(ZWARM.L.concat(ZWARM.R)),
+    out = zwFK(m, root, rq, ang, [], null, zw.welds);
+  let low = 1e9;
+  for (let i = 0; i < L.length; i++) {
+    if (arms.has(i) || !out[i]) continue;
+    low = Math.min(low, out[i].p.y - zwDown(L[i], out[i].q) - zwGround(zw, out[i].p.x, out[i].p.z));
+  }
+  return { x: root.x, y: root.y - low + 0.005 / MS, z: root.z };
+}
+function zsProneStep(g, e, m, first) {
+  const zw = g.s.zw,
+    A = m._zwA,
+    S1 = A.scene,
+    P = ZS.prone,
+    dt = first ? 0 : DT,
+    o = op(g),
+    fx = C.fm.sin(A.yaw),
+    fz = C.fm.cos(A.yaw),
+    lxOf = (sd) => (sd === 'L' ? 1 : -1);
+  if (S1.ph === 'lie') {
+    e.downT = g.s.steps | 0; /* its face on the road: it sees nothing (wind-scent.js zSight) */
+    if (e.noticed) {
+      S1.ph = 'rise';
+      S1.t = 0;
+      S1.from = Object.assign({}, S1.cur || { bow: 0, tw: 0, prop: 0 });
+    } else if (e.know && e.know !== S1.know) {
+      S1.know = e.know;
+      S1.stir = { t: 0, x: e.know[0], z: e.know[1] };
+    }
+  }
+  // the poses it moves between: lying flat, on all fours, kneeling up; each a pelvis pitch, a trunk bow and a knee bend, the thigh set from the pelvis
+  const lie = { tilt: P.tilt, bow: 0, knee: P.knee },
+    lerpP = (a, b, k) => ({
+      tilt: a.tilt + (b.tilt - a.tilt) * k,
+      bow: a.bow + (b.bow - a.bow) * k,
+      knee: a.knee + (b.knee - a.knee) * k,
+    });
+  let pose = lie,
+    tw = 0,
+    prop = 0, // 0 its hands where they lie, 1 in under its shoulders
+    hands = 1, // 0 its arms hang as it stood
+    drag = 0;
+  if (S1.ph === 'lie') {
+    // now and then the reached-out hand drags in along the road and slides back out
+    const id = (e.id | 0) + 1,
+      ts = (g.s.steps | 0) / 60 + id * 2.3,
+      n = Math.floor(ts / P.drag[0]),
+      ph = ts - n * P.drag[0],
+      at = P.drag[0] * 0.6 * zsVary(e.id, n, 1);
+    if (ph > at && ph < at + P.drag[2])
+      drag = C.fm.sin((C.fm.PI * (ph - at)) / P.drag[2]) * (0.5 + 0.5 * zsVary(e.id, n, 2));
+    if (S1.stir) {
+      const R = S1.stir,
+        [a, b, c] = P.stir;
+      R.t += dt;
+      const k = R.t < a ? zsSm(R.t / a) : R.t < a + b ? 1 : 1 - zsSm((R.t - a - b) / c);
+      pose = { tilt: P.tilt, bow: P.arch * k, knee: P.knee };
+      tw = zsTurnTo(A, R.x, R.z) * k;
+      prop = k;
+      drag *= 1 - k;
+      if (R.t > a + b + c) S1.stir = null;
+    }
+  } else {
+    const [t0, t1, t2, t3] = P.rise,
+      t = S1.t,
+      F0 = S1.from,
+      tt = o ? zsTurnTo(A, px(g, o.b), pz(g, o.b)) : 0;
+    pose = { tilt: P.tilt, bow: F0.bow, knee: P.knee };
+    tw = F0.tw;
+    prop = F0.prop;
+    if (t > t0) {
+      // hands in under its shoulders, its chest coming up off the road, its head toward him
+      const k = zsSm((t - t0) / t1);
+      pose = { tilt: P.tilt, bow: F0.bow + (P.arch - F0.bow) * k, knee: P.knee };
+      tw = F0.tw + (tt * 0.5 - F0.tw) * k;
+      prop = F0.prop + (1 - F0.prop) * k;
+    }
+    if (t > t0 + t1) {
+      // it pushes up and draws its knees in under it, onto all fours
+      const k = zsSm((t - t0 - t1) / t2);
+      pose = lerpP({ tilt: P.tilt, bow: P.arch, knee: P.knee }, P.four, k);
+      tw = tt * 0.5;
+      prop = 1;
+    }
+    if (t > t0 + t1 + t2) {
+      // it kneels up, its hands coming off the road
+      const k = zsSm((t - t0 - t1 - t2) / t3);
+      pose = lerpP(P.four, P.kneel, k);
+      tw = tt * (0.5 + 0.2 * k);
+      hands = 1 - k;
+    }
+  }
+  S1.cur = { bow: pose.bow, tw, prop };
+  S1.tw = tw;
+  const ang = Object.assign({}, A.keep);
+  if (ang.waistBow != null) ang.waistBow = Math.max(-0.28, Math.min(1.55, pose.bow));
+  if (ang.waist != null) ang.waist = Math.max(-0.85, Math.min(0.85, tw));
+  const rq = zwQM(zwQ({ x: 0, y: 1, z: 0 }, A.yaw), zwQ({ x: 1, y: 0, z: 0 }, pose.tilt));
+  // its feet: the way that lies flattest behind it, found once for lying and once for kneeling
+  const legsSet = (ank) => {
+    for (const sd of ['L', 'R']) {
+      ang[sd + 'hipYaw'] = 0;
+      ang[sd + 'hipRoll'] = 0;
+      ang[sd + 'hipPitch'] = 0;
+      ang[sd + 'knee'] = pose.knee;
+      ang[sd + 'anklePitch'] = ank;
+      ang[sd + 'ankleRoll'] = 0;
+    }
+  };
+  // the thigh: flat behind it lying, upright on all fours and kneeling; between, as far as the knee has bent
+  const thighK = Math.max(0, Math.min(1, (pose.knee - P.knee) / (P.four.knee - P.knee)));
+  const flatAnk = (tl) => {
+    let best = -1e9,
+      pick = 0;
+    for (const ank of [-1.4, 0, 1.4]) {
+      legsSet(ank);
+      for (const sd of ['L', 'R']) ang[sd + 'hipPitch'] = Math.max(-1.23, -tl * thighK);
+      const out = zwFK(m, { x: A.x, y: 50, z: A.z }, rq, ang, [], null, zw.welds),
+        lo =
+          Math.min(...[6, 12].map((i) => out[i].p.y - zwDown(m.links[i], out[i].q))) -
+          Math.min(out[0].p.y, out[13].p.y);
+      if (lo > best) {
+        best = lo;
+        pick = ank;
+      }
+    }
+    return pick;
+  };
+  if (A.pAnk == null) A.pAnk = flatAnk(pose.tilt);
+  legsSet(A.pAnk);
+  for (const sd of ['L', 'R']) ang[sd + 'hipPitch'] = Math.max(-1.23, -pose.tilt * thighK);
+  if (A.kAnk == null && thighK > 0.5) A.kAnk = A.pAnk;
+  const root = zsOnGround(m, zw, { x: A.x, y: zwGround(zw, A.x, A.z) + 3 / MS, z: A.z }, rq, ang);
+  A.root = root;
+  A.rq = rq;
+  // its hands on the road: one reached out ahead and one by its side, or in under its shoulders to push
+  if (hands > 0) {
+    const out = zwFK(m, root, rq, ang, [], null, zw.welds),
+      ch = out[13].p,
+      gy = zwGround(zw, ch.x, ch.z);
+    for (const sd of ['L', 'R']) {
+      const sx = lxOf(sd),
+        lx = C.fm.cos(A.yaw) * sx,
+        lz = -C.fm.sin(A.yaw) * sx,
+        rest = sd === 'L' ? [P.reach[0] - P.drag[1] * drag, P.reach[1]] : P.side,
+        f = rest[0] + (P.hands[0] - rest[0]) * prop,
+        s = rest[1] + (P.hands[1] - rest[1]) * prop,
+        T = {
+          x: ch.x + fx * (f / MS) + lx * (s / MS),
+          y: gy + m.links[ZWARM[sd][2]].hx + (0.05 / MS) * C.fm.sin(C.fm.PI * prop) * (S1.ph === 'rise' ? 1 : 0),
+          z: ch.z + fz * (f / MS) + lz * (s / MS),
+        };
+      if (S1.ph === 'rise' && S1.t > P.rise[0] + P.rise[1]) {
+        if (!S1.plant) S1.plant = {};
+        if (!S1.plant[sd]) S1.plant[sd] = { x: T.x, y: T.y, z: T.z };
+        Object.assign(T, S1.plant[sd]); /* planted: its hands stay where they pushed from */
+      }
+      if (!S1.aU[sd]) S1.aU[sd] = sd === 'L' ? [2.2, -0.3, -0.3] : [-0.3, 0.3, -0.2];
+      zsArmIK(m, ang, sd, T, zw.welds, S1.aU[sd]);
+      for (const nn of ['armAb', 'armSwing', 'elbow'])
+        ang[sd + nn] = A.keep[sd + nn] + (ang[sd + nn] - A.keep[sd + nn]) * hands;
+    }
+  }
+  zsApply(g, m, root, rq, ang, first);
+  // knelt up: from here it gets up as the eater does, one foot forward and up
+  if (S1.ph === 'rise' && S1.t >= P.rise.reduce((a, b) => a + b, 0)) {
+    const E = ZS.eat;
+    A.kAnk = A.pAnk;
+    A.kneelY = root.y;
+    S1.k = 'eat';
+    S1.food = null;
+    S1.t = E.rise[0] + E.rise[1] - DT;
+    S1.from = { tilt: 0, bow: P.kneel.bow, tw, pull: 0 };
+    S1.lead = e.id & 1 ? 'R' : 'L';
+    S1.p0 = Object.assign({}, A.prints[S1.lead]);
+    S1.aU = { L: null, R: null };
+  }
 }

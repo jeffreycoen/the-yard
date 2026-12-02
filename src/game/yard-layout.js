@@ -495,6 +495,24 @@ function yardLayout(M, rng, R) {
       // (version 165) this one kneels in the road over a body, eating (zombie-scenes.js); the body lies across in front of it
       const Z = L.z[L.z.length - 1];
       L.scenes.push({ k: 'eat', x: Z[0], z: Z[1], yaw: yw, zx: Z[0], zz: Z[1] });
+      // (version 170) one lies face down in the road a few metres off along it (zombie-scenes.js). No random draw: the first spot that fits, so nothing
+      // else on the map moves (the last of the dead set down anywhere is the one left out)
+      const py = r2(yw + 2.1);
+      for (const [dx, dz] of [
+        [0.5, -6],
+        [-0.5, 6],
+        [0.5, -9],
+        [-0.5, 9],
+        [0.5, -4.5],
+        [-0.5, 4.5],
+      ]) {
+        const x2 = r2(RD.x + dx),
+          z2 = r2(Z[1] + dz);
+        if (!ok(x2, z2) || !ok(x2 + 0.8 * Math.sin(py), z2 + 0.8 * Math.cos(py))) continue;
+        L.z.push([x2, z2, py]);
+        L.scenes.push({ k: 'prone', x: x2, z: z2, yaw: py, zx: x2, zz: z2 });
+        break;
+      }
       break;
     }
   }
