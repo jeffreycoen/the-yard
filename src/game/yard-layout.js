@@ -463,7 +463,26 @@ function yardLayout(M, rng, R) {
       const x = X(u + rng.range(-0.4, 0.4)),
         z = r2(zc + rng.range(-dz, dz));
       if (ok(x, z)) {
-        stood(x, z, yawR());
+        const yw = yawR();
+        if (u === (STA.isl[0] + STA.isl[1]) / 2) {
+          // (version 166) the first among the pumps still works the pump: it stands in the lane beside the first island's pump, the pump on its left,
+          // facing along the lane where a car would stand (zombie-scenes.js). The random draws above are kept so nothing else on the map moves
+          const ax = X(STA.isl[0] + ZS.work.off),
+            az = r2(zc + STA.pumps + 0.1),
+            ay = sd > 0 ? Math.round(Math.PI * 1000) / 1000 : 0;
+          L.z.push([ax, az, ay]);
+          L.scenes.push({
+            k: 'work',
+            x: ax,
+            z: az,
+            yaw: ay,
+            zx: ax,
+            zz: az,
+            pump: [X(STA.isl[0]), r2(zc + STA.pumps)],
+          });
+          break;
+        }
+        stood(x, z, yw);
         break;
       }
     }
