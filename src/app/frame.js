@@ -1,6 +1,8 @@
 // app.js, part: each frame: the game step and effects. The parts are joined in the order src/sources.json lists and share one scope.
 function frame(t) {
   requestAnimationFrame(frame);
+  if (A.g && A.g.s.town && A.g.s.over && !A.modal && !A.replay)
+    showOver(); /* (version 181) a visit in the town that has ended always shows what comes next (town-ui.js), however it ended */
   const pf0 = performance.now();
   recStart(t, A.pfLast != null ? t - A.pfLast : 16.7); /* (version 163) the frame recorder (frame-report.js) */
   {

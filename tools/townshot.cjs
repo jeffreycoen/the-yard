@@ -72,6 +72,8 @@ const path = require('path');
   );
   // death ends the town
   await p.evaluate(() => G.game.killEnt(G.app.A.g, G.game.op(G.app.A.g), 'test'));
+  await p.waitForTimeout(3000);
+  console.log('after kill', await p.evaluate(() => JSON.stringify({ over: G.app.A.g.s.over, modal: G.app.A.modal, live: G.app.A.g.s.live, m: document.getElementById('modal').innerText.slice(0, 200) })));
   await p.waitForSelector('#tnew', { timeout: 120000 });
   await p.waitForTimeout(500);
   await p.screenshot({ path: out + '/' + nm + '-town-7-lost.png' });

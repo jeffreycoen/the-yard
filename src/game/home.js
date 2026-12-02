@@ -87,7 +87,7 @@ function townBrief(g) {
     'MOTH',
     (PLACEN[T.k] || 'Here') +
       '. ' +
-      (s.goal && s.goal.text ? s.goal.text + ' ' : '') +
+      (s.goal && s.goal.text ? s.goal.text.replace(/[.!?]?$/, '.') + ' ' : '') +
       'Drive out by the road when you are done.' +
       back,
   );

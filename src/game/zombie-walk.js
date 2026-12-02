@@ -788,7 +788,13 @@ function zwStep(g, e, m) {
   if (a) a.t++;
   if (a && a.until == null && a.t >= a.dur + ZD.halt) e.act = null;
   e.run = (e.run | 0) + 1;
-  if (A.scene) return zsStep(g, e, m); /* (version 158) a scene: sitting, eating, working (zombie-scenes.js) */
+  if (A.scene) {
+    const t0 = PF.on ? pfNow() : 0;
+    zsStep(g, e, m);
+    if (PF.on)
+      PF.zScene = (PF.zScene || 0) + pfNow() - t0; /* (version 183) what the scenes cost, for the frame recorder */
+    return;
+  } /* (version 158) a scene: sitting, eating, working (zombie-scenes.js) */
   if (A.rise) return zwRiseStep(g, e, m);
   if (A.crawl) return zwCrawlStep(g, e, m);
   let v = 0;
