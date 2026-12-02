@@ -104,7 +104,7 @@ function townCss() {
   st.textContent =
     '.tmap h1{margin-bottom:2px}.tmap .tstat{color:var(--dim);font-size:13px;margin:0 0 10px}.tmap .trd{position:relative;margin:6px 0 4px;padding-left:22px}' +
     '.tmap .trd:before{content:"";position:absolute;left:8px;top:10px;bottom:10px;width:4px;border-radius:2px;background:#3a4148}' +
-    '.tmap button.tpl{position:relative;display:block;width:100%;margin:6px 0;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#132232;color:var(--ink);text-align:left;font-size:15px;min-height:52px}' +
+    '.tmap button.tpl{position:relative;display:block;width:100%;margin:5px 0;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:#132232;color:var(--ink);text-align:left;font-size:15px;min-height:46px}' +
     '.tmap button.tpl:before{content:"";position:absolute;left:-19px;top:50%;margin-top:-6px;width:12px;height:12px;border-radius:50%;background:#55606a;border:2px solid #0c141d}' +
     '.tmap button.tpl.here:before{background:var(--acc)}.tmap button.tpl.done:before{background:#6fae6a}.tmap button.tpl.shut{opacity:.55}' +
     '.tmap button.tpl.sel{border-color:var(--acc)}.tmap .tnm{font-weight:700}.tmap .tms{display:block;font-size:13px;color:var(--dim);margin-top:2px}' +
@@ -209,7 +209,9 @@ function townMap(T, note, view) {
     pet = tr.reduce((a, it) => a + (it.k === 'mat' && it.m === 'petrol' ? it.n : 0), 0),
     med = tr.reduce((a, it) => a + (it.k === 'med' ? it.n : 0), 0),
     food = tr.reduce((a, it) => a + (it.k === 'food' ? it.n : 0), 0),
-    trw = [pet ? pet + ' L of petrol' : '', med ? med + ' medicine' : '', food ? food + ' food' : ''].filter(Boolean).join(', ');
+    trw = [pet ? pet + ' L of petrol' : '', med ? med + ' medicine' : '', food ? food + ' food' : '']
+      .filter(Boolean)
+      .join(', ');
   const m = modal(
     '<div class="tmap"><h1>THE TOWN</h1><p class="tstat">' +
       stat +
@@ -231,6 +233,11 @@ function townMap(T, note, view) {
       townMap(T, note, view);
     };
   });
+  const dt = m.querySelector('.tdet');
+  if (dt && dt.scrollIntoView)
+    dt.scrollIntoView({
+      block: 'end',
+    }); /* on a phone the list fills the card: the picked place's card and its button are brought into view */
   if (m.querySelector('#tgo'))
     m.querySelector('#tgo').onclick = () => {
       const i = A.townSel,
