@@ -821,11 +821,19 @@ precision mediump float; in vec4 vc; out vec4 o; void main(){ float d = length(g
       const nm = this.meshes.length,
         cnt = (this.mCnt = new Int32Array(nm * 2 + 2));
       // runs: [ops part, rest] each sorted by mesh
-      const order = [];
-      for (let i = 0; i < this.mn; i++) order.push(i);
-      const ops = this.mOps | 0;
-      order.sort((p, q) => (p < ops) - (q < ops) || this.mids[p] - this.mids[q] || p - q);
-      this.mOrder = order;
+      // (version 163) put in order by counting, not by a sort that compares pairs (the same order as before: the rest, then his, each by mesh, then as pushed)
+      const ops = this.mOps | 0,
+        mn = this.mn,
+        order = this.mOrder || (this.mOrder = new Int32Array(MCAP)),
+        at = (this.mAt && this.mAt.length >= 2 * nm ? this.mAt : (this.mAt = new Int32Array(2 * nm))).fill(0, 0, 2 * nm),
+        ids = this.mids;
+      for (let i = 0; i < mn; i++) at[(i < ops ? nm : 0) + ids[i]]++;
+      for (let k = 0, sum = 0; k < 2 * nm; k++) {
+        const c = at[k];
+        at[k] = sum;
+        sum += c;
+      }
+      for (let i = 0; i < mn; i++) order[at[(i < ops ? nm : 0) + ids[i]]++] = i;
       for (let j = 0; j < order.length; j++) this.msort.set(this.minst.subarray(order[j] * 16, order[j] * 16 + 16), j * 16);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.mbuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.msort, 0, this.mn * 16);

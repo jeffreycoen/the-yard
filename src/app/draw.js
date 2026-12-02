@@ -19,6 +19,7 @@ function dOp() {
   return [dpos(b, 0), dpos(b, 2)];
 }
 function draw(alpha, t, dt) {
+  const tdrS = performance.now(); /* (version 163) the frame recorder's clocks (frame-report.js) */
   A.ipA = alpha;
   const g = A.g,
     w = g.w,
@@ -87,6 +88,7 @@ function draw(alpha, t, dt) {
     const og = Gm.op(g) && Gm.op(g).gun;
     SCN.setGun(kw ? kw.id : 'r22', Gm.gunProf(og && og.wid), og && og.wid);
   }
+  const tdr0 = performance.now();
   SCN.fill(r, A.sc, g, A.prevF, alpha, t, cam, {
     hideZ: A.zHidS,
     noLamps: A.lampsOff,
@@ -102,6 +104,8 @@ function draw(alpha, t, dt) {
           })()
         : !!A.aim),
   }); /* two-stick play: the rifle comes up while the aim stick is held, a shot is fired or called, and stays up 1.2 s after; otherwise Rook walks with it slung */
+  const tdr1 = performance.now();
+  recAdd(RF.fill, tdr1 - tdr0);
   if (A.prev && A.aim && s.live !== 2) SCN.ghosts(r, g, A.prev.gw, A.prev.ghosts, [0.45, 0.95, 1.0, 0.5], t);
   ov.clear();
   const top = A.ovTop || (A.ovTop = new G.render.Overlay(30000));
@@ -817,7 +821,12 @@ function draw(alpha, t, dt) {
   }
   ov.top = top;
   const parts = SCN.updateParticles(dt, cam);
+  const tdr2 = performance.now();
+  recGpuBegin();
   r.draw(cam, ov, parts);
+  recGpuEnd();
+  const tdr3 = performance.now();
+  recAdd(RF.submit, tdr3 - tdr2);
   const tag = $('aimtag');
   if (A.aim && canAim()) {
     const c = aimCost(),
@@ -881,7 +890,10 @@ function draw(alpha, t, dt) {
       }
     }
   } else tag.style.display = 'none';
+  const tdr4 = performance.now();
   labels();
+  recAdd(RF.labels, performance.now() - tdr4);
+  recAdd(RF.marks, tdr4 - tdr1 - (tdr3 - tdr2) + (tdr0 - tdrS));
   if (shx || shz) {
     cam.tx -= shx;
     cam.tz -= shz;

@@ -94,6 +94,7 @@
       "fuel-gauge.js",
       "looks.js",
       "frame.js",
+      "frame-report.js",
       "draw.js",
       "labels.js",
       "fog-minimap.js"

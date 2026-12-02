@@ -86,11 +86,12 @@ function showMenu() {
       '</button><button class="opt" id="mm">Music: ' +
       (AU.music ? 'on' : 'off') +
       '</button>' +
-      '<button class="opt" id="mt">Run the test suite on this device</button><button class="opt" id="mp">Prove: compare this device\'s hash with mine</button><button class="opt" id="md">Engine view: ' +
+      '<button class="opt" id="mrec">Frame report: where each frame\'s time goes</button><button class="opt" id="mt">Run the test suite on this device</button><button class="opt" id="mp">Prove: compare this device\'s hash with mine</button><button class="opt" id="md">Engine view: ' +
       (A.debug ? 'on' : 'off') +
       '</button><button class="opt" id="mx">Close</button><div id="mout" class="mono"></div>',
   );
   m.querySelector('#mx').onclick = hideModal;
+  m.querySelector('#mrec').onclick = showRec; /* (version 163) frame-report.js */
   m.querySelector('#mlk').onclick = () => {
     const K = Object.keys(LOOKN);
     setLook(K[(K.indexOf(LOOK) + 1) % K.length]);

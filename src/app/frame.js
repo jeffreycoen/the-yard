@@ -2,6 +2,7 @@
 function frame(t) {
   requestAnimationFrame(frame);
   const pf0 = performance.now();
+  recStart(t, A.pfLast != null ? t - A.pfLast : 16.7); /* (version 163) the frame recorder (frame-report.js) */
   {
     const F = A.fps || (A.fps = { n: 0, t0: t, st: 0, dr: 0, gap: 0, wSt: 0, wDr: 0 });
     F.n++;
@@ -14,7 +15,16 @@ function frame(t) {
           Math.round((F.n * 1000) / (t - F.t0)) +
           ' fps' +
           (A.perf
-            ? ' · game ' + (F.st / F.n).toFixed(1) + '/' + F.wSt.toFixed(0) + ' · draw ' + (F.dr / F.n).toFixed(1) + '/' + F.wDr.toFixed(0) + ' · gap ' + F.gap.toFixed(0)
+            ? ' · game ' +
+              (F.st / F.n).toFixed(1) +
+              '/' +
+              F.wSt.toFixed(0) +
+              ' · draw ' +
+              (F.dr / F.n).toFixed(1) +
+              '/' +
+              F.wDr.toFixed(0) +
+              ' · gap ' +
+              F.gap.toFixed(0)
             : '');
       F.n = F.st = F.dr = F.gap = F.wSt = F.wDr = 0;
       F.t0 = t;
@@ -22,7 +32,10 @@ function frame(t) {
   } /* frames drawn per second, counted over each half second. (version 129) With ?perf=1 in the address, over each second: the game's steps this frame and the
        drawing (mean / worst, ms of the page's own work), and the longest gap between frames, which also holds what the graphics chip took */
   const g = A.g;
-  if (!g) return;
+  if (!g) {
+    REC.cur = null;
+    return;
+  }
   const dt = Math.min(0.1, (t - (A.last || t)) / 1000);
   A.last = t;
   A.frameN++;
@@ -109,6 +122,7 @@ function frame(t) {
     A.acc += dt * rate;
     let n = 0;
     const t0 = performance.now();
+    G.pf.on = 1;
     while (A.acc >= C.DT && g.s.res && n < 40 && performance.now() - t0 < FRAMEB) {
       A.prevF.set(F);
       const nb = s.noise.length,
@@ -146,6 +160,9 @@ function frame(t) {
       )
         break; /* a slice that ends with steps still owed this frame: the next slice starts at once, so the picture never waits a frame at a slice's end */
     }
+    G.pf.on = 0;
+    recAdd(RF.game, performance.now() - t0);
+    recAdd(RF.steps, n);
     if (A.acc >= C.DT && performance.now() - t0 >= FRAMEB) A.behind = 60;
     else if (A.behind)
       A.behind--; /* (version 80) while the page is behind, slices are cut to 2 steps so the sticks and buttons are read every couple of steps (attack.js twinSlice) */
@@ -190,18 +207,27 @@ function frame(t) {
     A.acc = 0;
     A.quiet = false;
   }
-  if (g.zbg && !A.replay)
+  if (g.zbg && !A.replay) {
+    const tz = performance.now();
     Gm.zWork(
       g,
       s.res && !A.focus ? 8 : 20,
     ); /* the zombie's search is worked on a few ms each frame while time runs, more while it stands still */
+    recAdd(RF.zWork, performance.now() - tz);
+  }
   A.carry = !s.res && runsOn();
   const alpha = s.res || A.carry ? Math.min(1, A.acc / C.DT) : 1;
   if (s.yard) {
     hurtShow(g);
     sickShow(g);
   }
-  if (!A.replay && (A.arr || s.arrive)) arriveFrame(g); // (version 128) the jeep driving in (tips.js)
+  if (!A.replay && (A.arr || s.arrive)) {
+    const ta = performance.now();
+    G.pf.on = 1;
+    arriveFrame(g);
+    G.pf.on = 0; // (version 128) the jeep driving in (tips.js)
+    recAdd(RF.game, performance.now() - ta); /* its game steps are counted with the game's */
+  }
   if (A.cam.persp && !chaseOn()) {
     A.cam.persp = 0;
     A.cam.update();
@@ -308,7 +334,9 @@ function frame(t) {
   zVoices(g); // the zombies' voices, read from the game's state
   const pf1 = performance.now();
   draw(alpha, t, dt);
+  const pfh = performance.now();
   hud(t);
+  recAdd(RF.hud, performance.now() - pfh);
   if (A.fps) {
     const pf2 = performance.now();
     A.fps.st += pf1 - pf0;
@@ -316,6 +344,7 @@ function frame(t) {
     A.fps.wSt = Math.max(A.fps.wSt, pf1 - pf0);
     A.fps.wDr = Math.max(A.fps.wDr, pf2 - pf1);
   }
+  recEnd();
 }
 function fxScan(g, nb, nf) {
   const s = g.s,

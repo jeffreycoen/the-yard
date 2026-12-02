@@ -3682,7 +3682,8 @@
     R.map[1] = Gm.MAPH / 2;
     const cull = !!(cam && cam.right && cam.up && cam.halfW > 0 && !(opt && opt.noCull)),
       cr = cull ? cam.right : null,
-      cu = cull ? cam.up : null;
+      cu = cull ? cam.up : null,
+      pv = cull && cam.persp ? viewCone(cam) : null;
     hillDrawnT = -1; // the hill surface goes in once each time the scene is filled
     for (let pass = 0; pass < 2; pass++) {
       for (let b = 0; b < w.n; b++) {
@@ -3701,6 +3702,7 @@
             Math.abs(cu[0] * dx + cu[1] * by + cu[2] * dz) > cam.halfH + ext
           )
             continue;
+          if (pv && !inCone(pv, bx, by, bz, ext)) continue; /* (version 163) the chase camera: nor is one behind the lens or off to its sides */
         }
         drawBody(g, w, b, t, opt);
       }
@@ -3767,10 +3769,29 @@
         dx = l[0] - cam.tx,
         dz = l[2] - cam.tz;
       if (Math.abs(dx * cam.right[0] + dz * cam.right[2]) > cam.halfW + l[3] * 0.9) continue;
+      if (pv && !inCone(pv, l[0], l[1], l[2], l[3] * 0.9)) continue; /* (version 163) the chase camera: a lamp whose light cannot reach what the lens sees is left unlit */
       if (Math.abs(dx * cam.back[0] + dz * cam.back[2]) / fl > vd + l[3] * 0.9)
         continue; /* a lamp whose light cannot reach the view is left unlit, so it costs nothing */
       R.light(l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
     }
+  }
+  // (version 163) THE CHASE CAMERA'S VIEW, for leaving out what it cannot see (drawn only): the lens's eye, its axes, and how wide it sees each way.
+  // A body is drawn when a ball round it of radius r reaches into the view; r is the body's size plus room for its moon shadow, as in the flat view.
+  function viewCone(cam) {
+    const e = cam.eyeAt(),
+      tv = cam.ten,
+      th = cam.ten * (cam.w / cam.h);
+    return { e, r: cam.right, u: cam.up, b: cam.back, tv, th, kv: Math.sqrt(1 + tv * tv), kh: Math.sqrt(1 + th * th) };
+  }
+  function inCone(V, x, y, z, r) {
+    const dx = x - V.e[0],
+      dy = y - V.e[1],
+      dz = z - V.e[2],
+      zv = -(V.b[0] * dx + V.b[1] * dy + V.b[2] * dz);
+    if (zv < -r) return false;
+    const xv = V.r[0] * dx + V.r[1] * dy + V.r[2] * dz,
+      yv = V.u[0] * dx + V.u[1] * dy + V.u[2] * dz;
+    return Math.abs(xv) <= zv * V.th + r * V.kh && Math.abs(yv) <= zv * V.tv + r * V.kv;
   }
   // ghosts of the previewed result, appended after the solid instances
   function ghosts(R, g, gw, list, color, t) {

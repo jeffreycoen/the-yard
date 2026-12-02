@@ -73,7 +73,11 @@ function tick(g) {
       e.lv = [F[o + O.VX], F[o + O.VY], F[o + O.VZ]];
     } // what a blow or a thrown thing is doing just before it may strike
   if (s.walls) wallPre(g); /* (version 106) how each piece of wall moves before the step (masonry.js) */
-  w.step();
+  if (PF.on) {
+    const t0 = pfNow();
+    w.step();
+    PF.yard += pfNow() - t0;
+  } else w.step(); /* (version 163) the yard's own world, timed for the frame recorder */
   if (s.walls) wallStep(g); /* (version 106) and what the step did to its mortar */
   if (s.walls || s.stones) wallOnHim(g); /* (version 130) masonry lying on him crushes what it lies on (masonry.js) */
   if (s.stones) {

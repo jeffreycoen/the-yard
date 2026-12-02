@@ -57,6 +57,7 @@ function zTick(g) {
   const Z = zEnts(g);
   if (!Z.length || Z.every((e) => e.park)) return;
   mscale(1);
+  const pt0 = PF.on ? pfNow() : 0;
   for (const e of Z) if (e.riseLeft) zRiseStep(g, e); /* (version 74) one stood up by rule settles a part at a time */
   for (const e of Z) {
     const m = zOf(g, e);
@@ -80,6 +81,26 @@ function zTick(g) {
       if (ZD.downIT && Mx.mechFallen(m)) m.solveIT = Math.min(m.solveIT || 20, ZD.downIT);
     }
   } /* (version 71) far from him its body is solved with fewer passes: cheaper, a little softer in the joints; within ZD.farD metres it gets the full 20 */
+  if (PF.on) {
+    PF.nPhys = PF.nNear = PF.nDown = PF.nScript = PF.nHeld = 0;
+    for (const e of Z) {
+      const m = zOf(g, e);
+      if (!m) continue;
+      if (m.frozen || e.park) PF.nHeld++;
+      else if (m.zwA) PF.nScript++;
+      else {
+        PF.nPhys++;
+        if (!m.solveIT || m.solveIT === ZD.downIT) {
+          const o = op(g),
+            d = o ? Math.hypot(g.w.F[o.b * S] / MS - m.hull.pos.x, g.w.F[o.b * S + 2] / MS - m.hull.pos.z) * MS : 99;
+          if (d <= ZD.farD) {
+            PF.nNear++;
+            if (m.solveIT === ZD.downIT) PF.nDown++;
+          }
+        }
+      }
+    }
+  } /* (version 163) the frame recorder's count of the dead: held still, walking by script, in full physics, and of those within ZD.farD of him, lying down */
   const all = { links: [] };
   for (const m of zw.mechs) for (const b of m.links) all.links.push(b);
   const rising = [];
@@ -90,9 +111,20 @@ function zTick(g) {
       m.frozen = 1;
       for (const b of m.links) b.frozen = 1;
     } /* still settling: held where it is while the others take their steps */
+  let pt1 = PF.on ? pfNow() : 0;
+  if (PF.on) PF.zThink += pt1 - pt0;
   for (let k = 0; k < MSUB; k++) {
     Mx.stepWorld(zw, (cw) => mechContacts(g, cw, all));
-    mechAfter(g, zw, zw.mechs[0]); /* (version 130) always: it hands every body the dead touched its new speed. Before, it ran only while the first of them was not held still, so once that one lay dead and frozen, walls, crates and loads went through the rest in the yard's world while the dead's world stopped them again at every one of its steps */
+    if (PF.on) {
+      const t2 = pfNow();
+      PF.zPhys += t2 - pt1;
+      pt1 = t2;
+    }
+    mechAfter(
+      g,
+      zw,
+      zw.mechs[0],
+    ); /* (version 130) always: it hands every body the dead touched its new speed. Before, it ran only while the first of them was not held still, so once that one lay dead and frozen, walls, crates and loads went through the rest in the yard's world while the dead's world stopped them again at every one of its steps */
     for (let i = 1; i < zw.mechs.length; i++)
       if (zw.mechs[i].zd && s.yard && !zw.mechs[i].frozen) zHold(g, zw, zw.mechs[i]);
     zTouch(g, zw);
@@ -101,6 +133,11 @@ function zTick(g) {
     wallTouch(g, zw);
     rigTouch(g, zw, (zw.dt * MS) / MRS); /* a load let go from a rig (rigs.js) */
     for (const m of zw.mechs) mechSync(g, m);
+    if (PF.on) {
+      const t2 = pfNow();
+      PF.zTouch += t2 - pt1;
+      pt1 = t2;
+    }
   }
   for (const [m, f, L] of rising) {
     m.frozen = f;
@@ -119,6 +156,7 @@ function zTick(g) {
   for (const e of Z) if (!e.riseLeft) zwCheck(g, e, zOf(g, e));
   for (const e of Z) if (!e.riseLeft) zDeadRest(g, e, zOf(g, e));
   mscale(0);
+  if (PF.on) PF.zThink += pfNow() - pt1;
 }
 // FROZEN (version 65): a zombie that has not yet seen, heard or smelt him is held by rule where it stands: its body is not stepped, its joints not solved,
 // its controller not run. Its links stay solid, so rounds, blows and bodies still meet it. It wakes into full physics when its senses pick him up,
@@ -314,7 +352,10 @@ function zPre(g, e, mech) {
       while (err < -C.fm.PI) err += C.fm.TAU;
       const standing = mech.state.mode === 'STAND',
         over = a.until == null && a.t >= a.dur; // with time running (until set) its order runs on until time stops
-      if (over || d < (a.corner ? ZCORNER : s.yard && ZW.on && ZW.stand ? Math.max(ZD.reach, ZW.stopD + ZW.standD) : ZD.reach)) {
+      if (
+        over ||
+        d < (a.corner ? ZCORNER : s.yard && ZW.on && ZW.stand ? Math.max(ZD.reach, ZW.stopD + ZW.standD) : ZD.reach)
+      ) {
         // (version 82) in the yard its physics body does not walk the last steps to him: the cycle brings it within ZW.stopD and there it stands, bows and reaches. The physics walk fell within 1 to 7 s of every handover.
         Mx.mechCommand(mech, { travel: 0, lateral: 0 });
         if (mech.state.aboutFace && mech.state.afLive) zEndPivot(mech);
