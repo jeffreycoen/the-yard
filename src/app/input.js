@@ -40,21 +40,8 @@ function setupTwin() {
     if (A.focus) focusClose(false);
     else focusOpen();
   });
-  press('tuse', () => {
-    const u = Gm.useInfo(A.g);
-    /* (version 90) what is in reach first; treating himself only when nothing is (it has its own button) */ if (
-      u &&
-      !u.busy &&
-      u.verb != null
-    )
-      doCmd(['a', u.verb, 0, 0]);
-    else if (u && !u.busy && u.cmd) doCmd(u.cmd);
-    else
-      showRadio(
-        'YOU',
-        u && u.why ? u.why.replace(/\.?$/, '.') : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.',
-      );
-  });
+  press('tuse', useGo); // (version 160) what NEXT has picked, else what is nearest (craft-ui.js)
+  press('tnext', useNext);
   press('theal', () => {
     const h = Gm.healInfo(A.g);
     if (!h) return;

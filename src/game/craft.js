@@ -1273,6 +1273,7 @@ function trapNear(g) {
         t = Math.max(0, Math.min(1, (ux * (x - A[0]) + uz * (z - A[1])) / (ux * ux + uz * uz)));
       d = Math.hypot(x - A[0] - ux * t, z - A[1] - uz * t);
     } else d = Math.hypot(px(g, e.b) - x, pz(g, e.b) - z);
+    if (d < 1.5 && e.id === g.s.useT) return e; // (version 160) picked with NEXT
     if (d < bd) {
       bd = d;
       best = e;
@@ -1472,20 +1473,24 @@ function healInfo(g) {
     };
   return null;
 }
-function useInfo(g) {
+// (version 160) EVERYTHING IN REACH: useList gives each thing USE could do where he stands, first the one USE does by itself (as useInfo always has),
+// then the rest. The NEXT button steps through them (useAll).
+function useList(g) {
+  const L = [],
+    add = (u) => u && L.push(u);
   const s = g.s,
     o = op(g);
-  if (!s.yard || !o || !alive(o)) return null;
-  if (s.busy) return { busy: 1, name: s.busy.txt, left: Math.ceil(s.busy.n / 60), frac: 1 - s.busy.n / s.busy.n0 };
-  if (s.drive) return jeepUse(g); // (version 103) in the jeep: getting out is all USE does
-  if (s.hide) return hideUse(g); // (version 109) hidden: getting out, or the box off, is all USE does
+  if (!s.yard || !o || !alive(o)) return L;
+  if (s.busy) return [{ busy: 1, name: s.busy.txt, left: Math.ceil(s.busy.n / 60), frac: 1 - s.busy.n / s.busy.n0 }];
+  if (s.drive) return [jeepUse(g)].filter(Boolean); // (version 103) in the jeep: getting out is all USE does
+  if (s.hide) return [hideUse(g)].filter(Boolean); // (version 109) hidden: getting out, or the box off, is all USE does
   const prone = o.stance === STANCE.PRONE;
   const rg = rigNear(g);
-  if (rg) return rigUse(g, rg); // a rope to cut (rigs.js)
+  if (rg) add(rigUse(g, rg)); // a rope to cut (rigs.js)
   const pin = liftT(g);
   if (pin) {
     const c = liftChance(g);
-    return {
+    add({
       eid: pin.id,
       verb: prone ? null : VERB.LIFT,
       name: 'Crate under a shelf',
@@ -1496,13 +1501,13 @@ function useInfo(g) {
       note: 'The shelf is heavy' + (!c ? '.' : c.p < 50 ? ' and he may not manage it.' : ', but he can shift it.'), // (version 145) no chance yet while he walks (pry-lift.js chanceKey)
       noise: LIFT.noise,
       why: prone ? 'He has to get up first.' : '',
-    };
+    });
   }
   const lat = pryT(g);
   if (lat) {
     const has = s.kit.tools.crowbar > 0,
       c = has ? pryChance(g) : null;
-    return {
+    add({
       eid: lat.id,
       verb: has && !prone ? VERB.PRY : null,
       name: placeName(lat),
@@ -1514,16 +1519,17 @@ function useInfo(g) {
       note: !c ? 'It is locked shut.' : c.tip >= c.latch ? 'He is strong enough to force it.' : 'The latch is stiff. It may take a few tries.',
       noise: PRY.noiseOk,
       why: !has ? 'Find a crowbar first.' : prone ? 'He has to get up first.' : '',
-    };
+    });
   }
   const hu = hideUse(g),
     cn = hu ? cacheNear(g) : null;
-  if (hu && !(cn && entD(g, cn) < entD(g, s.ents[hu.eid]))) return hu; // (version 109) before a door to hide behind, or by a carton (hide.js). (version 157) Unless something to search is nearer
+  const huFirst = hu && !(cn && entD(g, cn) < entD(g, s.ents[hu.eid]));
+  if (huFirst) add(hu); // (version 109) before a door to hide behind, or by a carton (hide.js). (version 157) Unless something to search is nearer
   // (version 157) a wall's charge or shove comes after everything else in reach (below): inside a building the walls are always in reach, and they took USE from
   // the cans, drums and bodies in there
   const gl = opNear(g, ['cache'], 1.8, (e) => e.st === ST.OK && glazed(g, e));
   if (gl)
-    return {
+    add({
       eid: gl.id,
       verb: null,
       name: placeName(gl),
@@ -1533,13 +1539,13 @@ function useInfo(g) {
       note: 'The glass is in the way.',
       noise: GLASS.noise,
       why: 'Break the glass first.',
-    };
+    });
   const jp = jeepUse(g);
-  if (jp) return jp; // (version 103) beside the jeep: get in, or pour petrol in
+  add(jp);
+  if (jp && jp.cmd && jp.cmd[0] === 'G') add(jeepUse(g, 1)); // (version 160) or get in without pouring // (version 103) beside the jeep: get in, or pour petrol in
   const c = cacheNear(g),
-    tr = c ? null : trapNear(g);
-  if (tr)
-    return {
+    tr = trapNear(g),
+    trapU = () => ({
       eid: tr.id,
       cmd: ['U'],
       name: TRAP[tr.k].n + (tr.sprung ? ', sprung' : ', set'),
@@ -1552,11 +1558,12 @@ function useInfo(g) {
           ? 'Something hit it.'
           : 'Nothing has touched it.',
       noise: 0,
-    };
+    });
+  if (tr && !c) add(trapU());
   if (c) {
     const n = (c.hid || []).length,
       seen = !!c.seen;
-    return {
+    add({
       eid: c.id,
       verb: VERB.SEARCH,
       name: placeName(c) + (c.t === 'zdead' && c.life && seen ? ', once ' + LIFEN[c.life] : ''),
@@ -1570,11 +1577,54 @@ function useInfo(g) {
           (n ? ' There may be more.' : ''),
       noise: PACK.searchNoise,
       study: !!studyT(g),
-    };
+    });
   }
-  const ch = chargeInfo(g);
-  if (ch) return ch;
-  const sh = shoveInfo(g);
-  if (sh) return sh;
-  return healInfo(g); // nothing in reach: USE treats him, if he needs it. (version 132) The box goes on from the kit, not from USE
+  if (tr && c) add(trapU());
+  if (hu && !huFirst) add(hu);
+  add(chargeInfo(g));
+  add(shoveInfo(g));
+  return L;
+}
+// every action in reach: useList as it stands, then what each other thing in reach offers when it is the one picked. Each has a key (what it does, to what),
+// which the page holds on to while the player steps through them
+function useAll(g) {
+  const s = g.s,
+    o = op(g);
+  if (!s.yard || !o || !alive(o)) return [];
+  const out = [],
+    seen = {},
+    put = (u) => {
+      if (!u || u.busy) return;
+      u.key = u.act + '|' + (u.eid == null ? '' : u.eid) + '|' + (u.cmd ? u.cmd[0] : u.verb);
+      if (!seen[u.key]) {
+        seen[u.key] = 1;
+        out.push(u);
+      }
+    };
+  const L0 = useList(g);
+  if (L0.length === 1 && L0[0].busy) return L0;
+  L0.forEach(put);
+  if (s.drive || s.hide) return out;
+  const x = px(g, o.b),
+    z = pz(g, o.b),
+    T0 = s.useT;
+  const near = s.ents
+    .filter((e) => (e.t === 'cache' || e.t === 'zdead' || e.t === 'hide' || e.t === 'trap') && e.b != null && Math.hypot(px(g, e.b) - x, pz(g, e.b) - z) < 2.6)
+    .sort((a, b) => entD(g, a) - entD(g, b));
+  for (const e of near) {
+    s.useT = e.id;
+    try {
+      for (const u of useList(g)) if (u.eid === e.id) put(u);
+    } finally {
+      s.useT = T0;
+    }
+  }
+  const wall = (u) => (u.cmd && (u.cmd[0] === 'E' || u.cmd[0] === 'V') ? 1 : 0);
+  return out.slice(0, 1).concat(out.slice(1).sort((a, b) => wall(a) - wall(b))); // a wall's charge and shove after the things in reach, as in useList
+}
+function useInfo(g) {
+  const o = op(g);
+  if (!g.s.yard || !o || !alive(o)) return null;
+  const L = useList(g);
+  return L.length ? L[0] : healInfo(g); // nothing in reach: USE treats him, if he needs it. (version 132) The box goes on from the kit, not from USE
 }

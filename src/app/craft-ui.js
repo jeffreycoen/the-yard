@@ -56,7 +56,7 @@ function useCard() {
     A.uinfo = null;
     return;
   }
-  const u = Gm.useInfo(g);
+  const u = useSel(g).u;
   A.uinfo = u;
   const key = u ? JSON.stringify(u) + (u.busy ? '' : '') : '';
   if (key === A.ukey) return;
@@ -128,6 +128,46 @@ function tabWire(m) {
       hideModal();
       refreshHUD();
     };
+}
+// (version 160) NEXT: what USE is to do, of everything in reach. A.useK holds the player's pick (what, to what) while it stays in reach; otherwise
+// USE does what it always has (the first). The list is worked out every sixth frame, as the card is (about 3 ms on a desktop), and at once on NEXT.
+function useSel(g) {
+  if (!A.useSL || A.frameN - A.useSN >= 6 || A.frameN < A.useSN) {
+    A.useSN = A.frameN;
+    const L = Gm.useAll(g);
+    let i = A.useK ? L.findIndex((u) => u.key === A.useK) : 0;
+    if (i < 0) {
+      i = 0;
+      A.useK = null;
+    }
+    A.useSL = { L, i, u: L.length ? L[i] : Gm.useInfo(g) };
+  }
+  return A.useSL;
+}
+function useNext() {
+  const g = A.g,
+    S0 = useSel(g);
+  if (S0.L.length < 2) return;
+  A.useK = S0.L[(S0.i + 1) % S0.L.length].key;
+  A.useSL = null;
+  A.ukey = '';
+  A.uinfo = useSel(g).u; /* the label over the thing picked follows at once */
+  SFX.blip();
+  refreshHUD();
+}
+// USE: the picked thing first named to the game (['N', id]), so the command acts on it and not on whatever is nearest
+function useGo() {
+  const S0 = useSel(A.g),
+    u = S0.u,
+    go = (c) => {
+      if (S0.i > 0 && u.eid != null) doCmd(['N', u.eid]);
+      doCmd(c);
+      A.useK = null;
+      A.useSL = null;
+    };
+  if (u && !u.busy && u.verb != null) go(['a', u.verb, 0, 0]);
+  else if (u && !u.busy && u.cmd) go(u.cmd);
+  else showRadio('YOU', u && u.why ? u.why.replace(/\.?$/, '.') : u && u.busy ? 'Busy: ' + u.name.toLowerCase() + '.' : 'Nothing here to use.');
 }
 function startWork(c) {
   // work is done in the yard, with time running: the screen closes and the card by the stick shows it

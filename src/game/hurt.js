@@ -142,6 +142,8 @@ function opNear(g, kinds, maxD, filter) {
     oz = pz(g, o.b);
   let best = null,
     bd = maxD * maxD;
+  const pk = g.s.useT != null ? g.s.ents[g.s.useT] : null; // (version 160) the thing picked with NEXT, when it is one of these and in reach
+  if (pk && pk !== o && pk.b != null && kinds.indexOf(pk.t) >= 0 && (!filter || filter(pk)) && (px(g, pk.b) - ox) ** 2 + (pz(g, pk.b) - oz) ** 2 < bd) return pk;
   for (const e of g.s.ents) {
     if (kinds.indexOf(e.t) < 0 || e === o) continue;
     if (filter && !filter(e)) continue;

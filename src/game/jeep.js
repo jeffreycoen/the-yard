@@ -863,7 +863,7 @@ function jeepFillDone(g, j) {
   );
 }
 // the USE card for the jeep: get out when in it; beside it, pour petrol if he has some, else get in
-function jeepUse(g) {
+function jeepUse(g, alt) {
   const s = g.s,
     e = jeepOf(g),
     o = op(g);
@@ -906,7 +906,7 @@ function jeepUse(g) {
   if (jeepTrunk(g)) return null; // the trunk is searched like a place (cacheNear)
   const r = jeepRel(g, e);
   if (r.d > JEEP.getIn) return null;
-  if (jeepCanFill(g)) {
+  if (!alt && jeepCanFill(g)) { // (version 160) alt: GET IN, for NEXT, while he could pour
     const L = Math.min(s.kit.mats.petrol | 0, Math.floor(JEEP.tankL - e.fuel));
     return {
       eid: e.id,

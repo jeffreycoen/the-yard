@@ -5,6 +5,23 @@ function cmd(g, c) {
   // apply one logged command; start resolution (caller runs ticks)
   const s = g.s;
   if (s.arrive && c[0] !== 'w' && c[0] !== 'l' && c[0] !== 'm') return false; // (version 128) driving in: nothing he does counts until the jeep has stopped (jeep.js)
+  if (c[0] === 'N') {
+    // (version 160) NEXT: the thing the next command is to act on, picked by the player among what is in reach; it holds for that one command only
+    const e = s.ents[c[1] | 0];
+    if (!s.yard || !e) return false;
+    s.useT = e.id;
+    s.log.push(c);
+    return true;
+  }
+  const pick = s.useT;
+  try {
+    return cmdRun(g, c);
+  } finally {
+    if (pick != null) s.useT = null;
+  }
+}
+function cmdRun(g, c) {
+  const s = g.s;
   if (c[0] !== 'T' && c[0] !== 'P' && c[0] !== 'k' && c[0] !== 'x') s.open = null; // anything else Rook does closes the container he had open
   if (c[0] === 'a') {
     const ap0 = s.ap;
@@ -324,6 +341,7 @@ G.game = {
   studyT,
   benchNear,
   jeepTrunk,
+  useAll,
   ARRIVE,
   hasBlade,
   scavChance,

@@ -537,9 +537,10 @@ function hideNear(g) {
               const P = hideSpot(e, A);
               return Math.hypot(ox - P[0], oz - P[1]);
             })();
-    if (d < HIDEC.reach && d < bd) {
+    if (d < HIDEC.reach && (d < bd || e.id === s.useT)) { // (version 160) the place picked with NEXT wins, once in reach
       bd = d;
       best = e;
+      if (e.id === s.useT) break;
     }
   }
   return best;

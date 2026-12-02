@@ -457,8 +457,15 @@ function refreshAct() {
           ? 'SHUT IT'
           : 'LOOK OUT'
         : ['STAND', 'CROUCH', 'PRONE'][Gm.op(g).stance | 0]; /* (version 120) shut in a place to hide, this button holds the door or lid open a crack to see out */
-    const ui = Gm.useInfo(g),
+    const US = useSel(g),
+      ui = US.u,
       hi = Gm.healInfo(g);
+    { // (version 160) NEXT shows while more than one thing is in reach, with which of them USE does
+      const nx = $('tnext'), many = US.L.length > 1 && !(ui && ui.busy);
+      nx.style.display = many ? '' : 'none';
+      if (many) nx.innerHTML = 'NEXT ▸ ' + (US.i + 1) + '/' + US.L.length;
+      $('tuse').classList.toggle('two', many);
+    }
     $('tuse').disabled = !ui || ui.busy || (ui.verb == null && !ui.cmd);
     // (version 137) while he is busy the button itself says so, with the seconds left and a bar filling across it: the looks that hide the card (Quiet,
     // Between) showed nothing at all, so pouring the petrol looked like the button had done nothing, and walking off then stopped it
@@ -471,7 +478,8 @@ function refreshAct() {
     $('tuse').innerHTML =
       ui && !ui.busy && ui.act
         ? (ui.cmd && ui.cmd[0] === 'X' ? 'CUT' : ui.act.replace(' AGAIN', '').replace(' IT', '')) +
-          (ui.p != null && ui.verb !== VERB.SEARCH && ui.verb !== VERB.BAND ? ' ' + ui.p + '%' : '')
+          (ui.p != null && ui.verb !== VERB.SEARCH && ui.verb !== VERB.BAND ? ' ' + ui.p + '%' : '') +
+          (US.L.length > 1 ? '<small>' + useWhat(ui) + '</small>' : '')
         : 'USE';
     // (version 90) treating himself has its own button, shown while there is something to treat
     const he = $('theal');
@@ -550,4 +558,9 @@ function refreshAct() {
         ? 'In the box. Still is safe. Moving in sight is not. '
         : '') + (VHINT[A.verb] || '').replace(/Moth/g, Gm.op(g).name || 'Moth');
   $('hint').textContent = h;
+}
+// (version 160) the thing USE acts on, in a word or two under the action, while NEXT can change it
+function useWhat(u) {
+  const w = (u.name || '').replace(/, .*$/, '').trim().split(/\s+/);
+  return w[w.length - 1] || ''; // the last word: body, can, drum, cupboard, wall
 }

@@ -46,6 +46,7 @@ function lookApply() {
   $('tswp').textContent = 'SWAP';
   // (version 140) Quiet moves USE and the treat button beside him by an inline shift; a look picked after it must drop that shift, or USE sits off the screen
   $('tuse').style.transform = '';
+  $('tnext').style.transform = '';
   $('theal').style.transform = '';
   A.lookK = '';
 }
@@ -91,7 +92,10 @@ function lookFrame(g) {
         if (x < 8) x = Math.min(W - 8 - w, P[0] + 44);
         el.style.transform = 'translate(' + (Math.max(8, x) | 0) + 'px,' + ((P[1] + dy) | 0) + 'px)';
       };
-    if (Q) side(u, -20, 1);
+    if (Q) {
+      side(u, -20, 1);
+      side($('tnext'), -52, 1); // (version 160) NEXT just above USE
+    }
     side(h, 26, -1);
   }
   if (Q) {
@@ -238,6 +242,7 @@ const LOOKCSS =
   'body[data-look=quiet].lkon #twin .tsm{position:static;transform:none}' +
   'body[data-look=quiet].lkon #tuse{position:fixed;left:0;top:0;height:auto!important;padding:9px 16px;border-radius:22px;background:rgba(0,0,0,.66);border:1.5px solid rgba(255,255,255,.55);font-size:14px;color:#fff;white-space:nowrap;z-index:9}' +
   'body[data-look=quiet].lkon #tuse:disabled{display:none}' +
+  'body[data-look=quiet].lkon #twin .tsm #tnext{position:fixed;left:0;top:0;right:auto;bottom:auto;width:auto;margin:0;padding:0 12px;border-radius:14px;background:rgba(0,0,0,.66);border:1.5px solid rgba(255,255,255,.55);color:#fff;z-index:9}' +
   // (version 137) busy, the USE button shows the job and the seconds left in every look, never hidden or greyed (hud.js)
   'body #tuse.busyb,body #tuse.busyb:disabled{display:block!important;opacity:1!important;color:#fff!important}' +
   'body[data-look=quiet].lkon #theal{position:fixed;left:0;top:0;right:auto;bottom:auto;width:auto;height:auto;padding:8px 16px;border-radius:22px;background:rgba(0,0,0,.66);border:1.5px solid #ff6b57;color:#ffb3a8;animation:none;box-shadow:none;z-index:9;white-space:nowrap}' +
