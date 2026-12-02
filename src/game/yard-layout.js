@@ -471,7 +471,11 @@ function yardLayout(M, rng, R) {
     const x = r2(RD.x + rng.range(-RD.hw + 0.8, RD.hw - 0.8)),
       z = r2(rng.range(Math.max(zc + 4, -2), R - 3));
     if (ok(x, z)) {
-      stood(x, z, yawR());
+      const yw = yawR();
+      stood(x, z, yw);
+      // (version 165) this one kneels in the road over a body, eating (zombie-scenes.js); the body lies across in front of it
+      const Z = L.z[L.z.length - 1];
+      L.scenes.push({ k: 'eat', x: Z[0], z: Z[1], yaw: yw, zx: Z[0], zz: Z[1] });
       break;
     }
   }
