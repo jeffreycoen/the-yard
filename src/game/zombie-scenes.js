@@ -52,6 +52,17 @@ const ZS = {
     step: 0.12, // m ahead of its hips that foot is set down
     lift: 0.1, // m the foot is raised coming forward
   },
+  // (version 166) the pump attendant: still serving, with nothing in its hand and no car there. One round: it turns to the pump and reaches for the
+  // nozzle, lifts it across to where a car's filler would be, holds it there filling, takes it back and hangs it up, waits, and starts again. Each
+  // round a little wrong: how long it fills, how high it holds, and now and then it jabs at the filler twice or misses the holster and tries again
+  work: {
+    off: 0.72, // m from the pump's middle to where it stands, across the lane
+    holster: [0.27, 1.05, 0.0], // m from the pump's middle: toward it (its side face), height, along the lane
+    filler: [0.15, 0.95, 0.5], // m from its hips: to its right, height, ahead along the lane
+    times: [1.1, 0.5, 1.3, 3.6, 1.3, 0.6, 0.6, 1.0], // s: reach, grip, lift across, fill, take back, hang up, arm down, wait
+    twist: [0.55, -0.3], // rad its trunk turns toward the pump and toward the car
+    out: [0.3, 0.6, 0.4], // s noticing him: it stops dead, its head comes round as its arm drops, it steps off
+  },
 };
 // THE CHAIR: built where the layout put it (yard-layout.js L.scenes), facing (fx, fz)
 function zsChairBuild(g, ent, x, z, fx, fz) {
@@ -240,6 +251,12 @@ function zsPlace(g, ent) {
       else mechSync(g, zOf(g, e));
       continue;
     }
+    if (q.k === 'work') {
+      e.scene = { k: 'work', x: q.x, z: q.z, yaw: q.yaw, pump: q.pump };
+      if (!zsBeginWork(g, e, zOf(g, e))) e.scene = null;
+      else mechSync(g, zOf(g, e));
+      continue;
+    }
     if (q.k === 'chair') {
       const ce = zsChairBuild(g, ent, q.x, q.z, C.fm.sin(q.yaw), C.fm.cos(q.yaw));
       e.scene = { k: 'chair', chair: ce.id };
@@ -323,6 +340,7 @@ function zsStep(g, e, m, first) {
     return;
   }
   if (S1.k === 'eat') return zsEatStep(g, e, m, first);
+  if (S1.k === 'work') return zsWorkStep(g, e, m, first);
   const o = op(g),
     st = S1.seat;
   // what it notices: him (it gets up), or a sound that is not his (it lifts its head toward it and settles)
@@ -885,4 +903,227 @@ function zsEatStep(g, e, m, first) {
   }
   zsApply(g, m, root, rq, ang, first);
   if (S1.ph === 'rise' && S1.t >= E.rise.reduce((a, b) => a + b, 0)) zsStood(g, e, m);
+}
+
+function zsBeginWork(g, e, m) {
+  const sc = e.scene,
+    fx = C.fm.sin(sc.yaw),
+    fz = C.fm.cos(sc.yaw),
+    hx = (m.geom.hipX || 0.45) * 0.95,
+    x = sc.x / MS,
+    z = sc.z / MS;
+  if (!m._stand) return false;
+  const pe = g.s.ents.find(
+    (q) => q.t === 'pump' && q.b != null && Math.hypot(px(g, q.b) - sc.pump[0], pz(g, q.b) - sc.pump[1]) < 0.3,
+  );
+  if (!pe) return false;
+  const prints = {};
+  for (const sd of ['L', 'R']) {
+    const sx = sd === 'L' ? 1 : -1;
+    prints[sd] = { x: x + fz * sx * hx, z: z - fx * sx * hx, yaw: sc.yaw };
+  }
+  const want = {};
+  for (const sd of ['L', 'R']) want[sd] = new Set(ZWLEG[sd]);
+  m._zwA = {
+    x,
+    z,
+    h: m._stand.h,
+    yaw: sc.yaw,
+    t: 0,
+    prints,
+    u: { L: [0, -0.2, 0.3], R: [0, -0.2, 0.3] },
+    fy: { L: 0.02, R: 0.02 },
+    keep: Object.assign({}, m._stand.keep),
+    want,
+    root: null,
+    rq: null,
+    from: null,
+    bt: 0,
+    bT: 0,
+    ph: 0,
+    scene: {
+      k: 'work',
+      ph: 'work',
+      t: 0,
+      own: [pe.b],
+      pump: sc.pump,
+      know: e.know,
+      stir: null,
+      aU: { L: null, R: null },
+      tw: 0,
+      sit: 0,
+      n: 0,
+      rt: 0,
+      cur: null,
+    },
+  };
+  m.zwA = 1;
+  m.frozen = 1;
+  for (const b of m.links) {
+    b.frozen = 1;
+    b._zm = m;
+  }
+  e.zsN = (e.zsN | 0) + 1;
+  zsStep(g, e, m, 1);
+  return true;
+}
+function zsWorkStep(g, e, m, first) {
+  const zw = g.s.zw,
+    A = m._zwA,
+    S1 = A.scene,
+    W = ZS.work,
+    dt = first ? 0 : DT,
+    o = op(g),
+    fx = C.fm.sin(A.yaw),
+    fz = C.fm.cos(A.yaw),
+    rx = -C.fm.cos(A.yaw), // its right
+    rz = C.fm.sin(A.yaw);
+  if (S1.ph === 'work') {
+    if (e.noticed) {
+      S1.ph = 'out';
+      S1.t = 0;
+      S1.from = { tw: S1.tw, hand: S1.hand, w: S1.w || 0, bow: S1.bow || 0 };
+    } else if (e.know && e.know !== S1.know) {
+      S1.know = e.know;
+      S1.stir = { t: 0, x: e.know[0], z: e.know[1] };
+    }
+  }
+  // where the holster on the pump's side is, and where a car's filler would be, in its own units
+  const P = S1.pump,
+    px0 = P[0] / MS,
+    pz0 = P[1] / MS,
+    dxp = A.x - px0,
+    dzp = A.z - pz0,
+    dl = Math.hypot(dxp, dzp) || 1,
+    gy = zwGround(zw, A.x, A.z),
+    hol = {
+      x: px0 + (dxp / dl) * (W.holster[0] / MS) + fx * (W.holster[2] / MS),
+      y: gy + W.holster[1] / MS,
+      z: pz0 + (dzp / dl) * (W.holster[0] / MS) + fz * (W.holster[2] / MS),
+    },
+    n = S1.n,
+    v = (k) => zsVary(e.id, n, k),
+    fil = {
+      x: A.x + rx * (W.filler[0] / MS) + fx * ((W.filler[2] + 0.1 * (v(3) - 0.5)) / MS),
+      y: gy + (W.filler[1] + 0.12 * (v(4) - 0.5)) / MS,
+      z: A.z + rz * (W.filler[0] / MS) + fz * ((W.filler[2] + 0.1 * (v(3) - 0.5)) / MS),
+    };
+  const T = W.times.map((t, i) => (i === 3 ? t * (0.6 + 0.9 * v(5)) : i === 7 ? t * (0.4 + 1.6 * v(6)) : t)),
+    TT = T.reduce((a, b) => a + b, 0),
+    lerp = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
+  let tw = 0,
+    hand = null,
+    w = 0,
+    bow = 0;
+  if (S1.ph === 'work') {
+    if (!S1.stir) S1.rt += dt; /* listening, it stops where it is */
+    if (S1.rt >= TT) {
+      S1.rt -= TT;
+      S1.n++;
+    }
+    const t = S1.rt,
+      c = [0];
+    for (const x of T) c.push(c[c.length - 1] + x);
+    const seg = c.findIndex((x, i) => i > 0 && t < x) - 1,
+      k = zsSm((t - c[seg]) / T[seg]),
+      hang = { x: hol.x * 0.0 + A.x, y: gy + 0.7 / MS, z: A.z }; /* where the hand starts from, hanging */
+    const [tp, tc] = W.twist;
+    if (seg === 0) {
+      tw = tp * k;
+      w = k;
+      hand = hol;
+    } else if (seg === 1) {
+      tw = tp;
+      w = 1;
+      hand = {
+        x: hol.x,
+        y: hol.y - (0.03 / MS) * C.fm.sin(C.fm.PI * k),
+        z: hol.z,
+      }; /* its fingers close on the nozzle that is not there */
+    } else if (seg === 2) {
+      tw = tp + (tc - tp) * k;
+      w = 1;
+      hand = lerp(hol, fil, k);
+      hand.y += (0.1 / MS) * C.fm.sin(C.fm.PI * k);
+    } else if (seg === 3) {
+      tw = tc;
+      w = 1;
+      bow = 0.08;
+      const jab =
+        v(7) < 0.35 && k > 0.2 && k < 0.45
+          ? C.fm.sin(((k - 0.2) / 0.25) * C.fm.TAU)
+          : 0; /* now and then it jabs at the filler again */
+      hand = {
+        x: fil.x - fx * (0.05 / MS) * jab,
+        y: fil.y + (0.01 / MS) * C.fm.sin(t * 7),
+        z: fil.z - fz * (0.05 / MS) * jab,
+      };
+    } else if (seg === 4) {
+      tw = tc + (tp - tc) * k;
+      w = 1;
+      hand = lerp(fil, hol, k);
+      hand.y += (0.1 / MS) * C.fm.sin(C.fm.PI * k);
+    } else if (seg === 5) {
+      tw = tp;
+      w = 1;
+      const miss = v(8) < 0.3 ? C.fm.sin(C.fm.PI * k) : 0; /* now and then it misses the holster and puts it up again */
+      hand = { x: hol.x, y: hol.y + (0.08 / MS) * miss, z: hol.z };
+    } else if (seg === 6) {
+      tw = tp * (1 - k);
+      w = 1 - k;
+      hand = hol;
+    } else {
+      tw = 0;
+      w = 0;
+      void hang;
+    }
+    if (S1.stir) {
+      const R = S1.stir;
+      R.t += dt;
+      const kk = R.t < 0.5 ? zsSm(R.t / 0.5) : R.t < 2.3 ? 1 : 1 - zsSm((R.t - 2.3) / 1.0);
+      tw += (zsTurnTo(A, R.x, R.z) - tw) * kk;
+      if (R.t > 3.3) S1.stir = null;
+    }
+  } else {
+    // it has noticed him: it stops dead with its hand where it was, then its head comes round and the arm drops, and it walks
+    const [o0, o1, o2] = W.out,
+      t = S1.t,
+      F0 = S1.from,
+      tt = o ? zsTurnTo(A, px(g, o.b), pz(g, o.b)) : 0,
+      k = zsSm((t - o0) / o1);
+    hand = F0.hand;
+    w = t < o0 ? F0.w : F0.w * (1 - k);
+    tw = t < o0 ? F0.tw : F0.tw + (tt * 0.8 - F0.tw) * k;
+    bow = F0.bow * (1 - k);
+  }
+  S1.tw = tw;
+  S1.hand = hand;
+  S1.w = w;
+  S1.bow = bow;
+  // standing on its two feet, swaying a little as the dead do
+  const id = (e.id | 0) + 1,
+    ts = (g.s.steps | 0) / 60 + id * 1.7,
+    sw = (0.015 / MS) * C.fm.sin((C.fm.TAU / 3.8) * ts),
+    root = { x: A.x - rx * sw, y: gy + A.h, z: A.z - rz * sw },
+    rq = zwQ({ x: 0, y: 1, z: 0 }, A.yaw),
+    ang = Object.assign({}, A.keep);
+  if (ang.waist != null) ang.waist = Math.max(-0.85, Math.min(0.85, tw));
+  if (ang.waistBow != null) ang.waistBow = (A.keep.waistBow || 0) + bow;
+  A.root = root;
+  A.rq = rq;
+  for (const sd of ['L', 'R']) {
+    const Pp = A.prints[sd];
+    ang[sd + 'hipYaw'] = 0;
+    zwLegIK(m, ang, sd, { x: Pp.x, y: zwGround(zw, Pp.x, Pp.z) + A.fy[sd], z: Pp.z }, zw.welds);
+  }
+  // its left hand to the pump and across (the pump is on its left), the right hanging
+  if (w > 0 && hand) {
+    const sd = 'L';
+    if (!S1.aU[sd]) S1.aU[sd] = [ang[sd + 'armAb'] || 0, ang[sd + 'armSwing'] || 0, -0.5];
+    zsArmIK(m, ang, sd, hand, zw.welds, S1.aU[sd]);
+    for (const nn of ['armAb', 'armSwing', 'elbow'])
+      ang[sd + nn] = A.keep[sd + nn] + (ang[sd + nn] - A.keep[sd + nn]) * w;
+  }
+  zsApply(g, m, root, rq, ang, first);
+  if (S1.ph === 'out' && S1.t >= W.out[0] + W.out[1] + W.out[2]) zsStood(g, e, m);
 }
