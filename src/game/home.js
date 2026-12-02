@@ -41,6 +41,14 @@ function homeItems(g, ent) {
     c.items = JSON.parse(JSON.stringify(kept[i] || []));
   });
   delete s.townShelves;
+  // what yardExtras gives every game (craft.js), since the Yard does not call it: what he knows how to make, a spray can and one charge. A visit from
+  // elsewhere puts back what he carried instead (carryApply)
+  s.kit.mats = {};
+  s.kit.books = {};
+  s.kit.traps = {};
+  s.kit.tools.spray = TOOL.spray.dur;
+  s.kit.tools.charge = 1;
+  s.know = { rcp: { bandage: 1, grip: 1, spikes: 1, firebottle: 1, cord: 1 }, read: {}, dead: 0 };
   {
     const B = YXB.bench,
       b = w.addBox(L.bench[0], B.hy, L.bench[1], B.hx, B.hy, B.hz, B.kg, {
